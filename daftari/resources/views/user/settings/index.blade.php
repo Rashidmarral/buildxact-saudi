@@ -258,6 +258,16 @@
                 </select>
                 <p class="text-xs text-slate-400 mt-2">{{ __('Preview:') }} <span id="format-preview" class="font-mono font-medium text-slate-600"></span></p>
             </div>
+            <div>
+                <label class="block text-sm font-medium text-slate-700">{{ __('Rounding mode') }}</label>
+                <select name="rounding_mode" class="mt-1 w-full max-w-xs rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+                    <option value="half_up" @selected(old('rounding_mode', $company->rounding_mode ?? 'half_up') === 'half_up')>{{ __('Half up (recommended)') }}</option>
+                    <option value="half_even" @selected(old('rounding_mode', $company->rounding_mode) === 'half_even')>{{ __('Half even (banker\'s)') }}</option>
+                    <option value="always_up" @selected(old('rounding_mode', $company->rounding_mode) === 'always_up')>{{ __('Always up') }}</option>
+                    <option value="always_down" @selected(old('rounding_mode', $company->rounding_mode) === 'always_down')>{{ __('Always down') }}</option>
+                </select>
+                <p class="text-xs text-slate-400 mt-1">{{ __('How a line\'s VAT and total round to :decimals decimal places. Applies to new or edited lines going forward — already-saved documents keep the figures they were calculated with.', ['decimals' => 2]) }}</p>
+            </div>
 
             <h3 class="font-semibold text-slate-900 pt-2">{{ __('Regional preferences') }}</h3>
             <p class="text-sm text-slate-500 -mt-2">{{ __('Overrides the platform-wide defaults for your company only. Leave on "Platform default" to follow whatever the platform is currently set to.') }}</p>

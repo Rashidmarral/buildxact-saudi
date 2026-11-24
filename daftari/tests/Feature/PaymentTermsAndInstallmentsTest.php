@@ -51,6 +51,7 @@ class PaymentTermsAndInstallmentsTest extends TestCase
             'default_payment_terms_days' => 45,
             'primary_customer_type' => 'mixed',
             'negative_number_format' => 'minus',
+            'rounding_mode' => 'half_up',
         ]);
 
         $response->assertSessionDoesntHaveErrors();

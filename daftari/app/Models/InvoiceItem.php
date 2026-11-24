@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Money;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -67,7 +68,8 @@ class InvoiceItem extends Model
     public function recalculate(): void
     {
         $lineSubtotal = $this->quantity * $this->unit_price;
-        $this->vat_amount = round($lineSubtotal * ($this->vat_rate / 100), 2);
-        $this->line_total = round($lineSubtotal + $this->vat_amount, 2);
+        $companyId = $this->invoice?->company_id;
+        $this->vat_amount = Money::roundForCompany($lineSubtotal * ($this->vat_rate / 100), 2, $companyId);
+        $this->line_total = Money::roundForCompany($lineSubtotal + $this->vat_amount, 2, $companyId);
     }
 }

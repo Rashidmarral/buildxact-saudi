@@ -85,6 +85,7 @@ class RegionalPreferencesTest extends TestCase
             'invoice_prefix' => 'INV-',
             'primary_customer_type' => 'mixed',
             'negative_number_format' => 'minus',
+            'rounding_mode' => 'half_up',
             'date_format' => 'Y-m-d',
             'time_format' => '12h',
             'fiscal_year_start' => 4,
@@ -104,6 +105,7 @@ class RegionalPreferencesTest extends TestCase
             'invoice_prefix' => 'INV-',
             'primary_customer_type' => 'mixed',
             'negative_number_format' => 'minus',
+            'rounding_mode' => 'half_up',
             'date_format' => '',
             'time_format' => '',
             'fiscal_year_start' => '',
@@ -126,6 +128,7 @@ class RegionalPreferencesTest extends TestCase
             'invoice_prefix' => 'INV-',
             'primary_customer_type' => 'mixed',
             'negative_number_format' => 'minus',
+            'rounding_mode' => 'half_up',
             'vat_filing_frequency' => 'monthly',
         ]);
 

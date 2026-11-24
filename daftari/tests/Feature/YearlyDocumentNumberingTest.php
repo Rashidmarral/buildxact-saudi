@@ -119,6 +119,7 @@ class YearlyDocumentNumberingTest extends TestCase
             'invoice_prefix' => $company->invoice_prefix,
             'primary_customer_type' => 'mixed',
             'negative_number_format' => 'minus',
+            'rounding_mode' => 'half_up',
             'document_numbering_resets_yearly' => '1',
         ]);
         $response->assertSessionDoesntHaveErrors();

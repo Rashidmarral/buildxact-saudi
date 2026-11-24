@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Services\Limits\UsageLimitService;
 use App\Support\LimitRegistry;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
@@ -29,6 +30,15 @@ class Company extends Model
 
     public const ZATCA_MODES = [self::ZATCA_MODE_DISABLED, self::ZATCA_MODE_PHASE1, self::ZATCA_MODE_PHASE2];
 
+    /**
+     * How a line's vat_amount/line_total rounds to the currency's decimal
+     * places (see Money::roundWithMode()) — 'half_up' matches plain
+     * round()'s own default behaviour, so it's both the column default
+     * and every existing company's (and test's) unchanged prior
+     * behaviour.
+     */
+    public const ROUNDING_MODES = ['half_up', 'half_even', 'always_up', 'always_down'];
+
     protected $fillable = [
         'name', 'name_ar', 'organization_size', 'industry', 'slug', 'vat_number', 'cr_number', 'address', 'city',
         'building_number', 'street_name', 'district', 'postal_code', 'additional_number', 'short_address',
@@ -46,7 +56,7 @@ class Company extends Model
         'currency', 'locale', 'timezone', 'date_format', 'time_format', 'fiscal_year_start', 'document_numbering_resets_yearly',
         'status', 'is_demo', 'trial_ends_at', 'default_branch_id',
         'default_bank_account_id', 'alternative_seller_id_type', 'alternative_seller_id',
-        'primary_customer_type', 'negative_number_format',
+        'primary_customer_type', 'negative_number_format', 'rounding_mode',
         'vat_makes_exempt_supplies', 'vat_recovery_percentage', 'vat_filing_frequency',
         'po_approval_threshold', 'expense_approval_threshold', 'accounting_lock_date',
         'invoice_approval_threshold', 'quotation_approval_threshold', 'manual_journal_approval_threshold',
@@ -459,7 +469,7 @@ class Company extends Model
      * show net income for the stretch actually being closed, not an
      * arbitrary calendar year.
      */
-    public function fiscalYearStartFor(\Carbon\Carbon $date): \Carbon\Carbon
+    public function fiscalYearStartFor(Carbon $date): Carbon
     {
         $startMonth = (int) ($this->fiscal_year_start ?: Setting::get('general_fiscal_year_start', 1));
         $startMonth = $startMonth >= 1 && $startMonth <= 12 ? $startMonth : 1;

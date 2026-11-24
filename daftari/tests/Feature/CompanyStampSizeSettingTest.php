@@ -26,6 +26,7 @@ class CompanyStampSizeSettingTest extends TestCase
             'invoice_prefix' => 'INV',
             'primary_customer_type' => 'mixed',
             'negative_number_format' => 'minus',
+            'rounding_mode' => 'half_up',
         ];
     }
 
