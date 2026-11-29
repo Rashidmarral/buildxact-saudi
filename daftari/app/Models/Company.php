@@ -58,7 +58,7 @@ class Company extends Model
         'default_bank_account_id', 'alternative_seller_id_type', 'alternative_seller_id',
         'primary_customer_type', 'negative_number_format', 'rounding_mode',
         'vat_makes_exempt_supplies', 'vat_recovery_percentage', 'vat_filing_frequency',
-        'po_approval_threshold', 'expense_approval_threshold', 'accounting_lock_date',
+        'po_approval_threshold', 'expense_approval_threshold', 'accounting_lock_date', 'last_anomaly_alert_sent_at',
         'invoice_approval_threshold', 'quotation_approval_threshold', 'manual_journal_approval_threshold',
         'payment_voucher_approval_threshold', 'receipt_voucher_approval_threshold', 'bill_approval_threshold', 'invoice_dunning_enabled',
         'cost_center_required_on_sales', 'cost_center_required_on_expenses', 'cost_center_scope',
@@ -186,6 +186,7 @@ class Company extends Model
             'financial_statements_auto_email_enabled' => 'boolean',
             'default_payment_terms_days' => 'integer',
             'accounting_lock_date' => 'date',
+            'last_anomaly_alert_sent_at' => 'date',
         ];
     }
 

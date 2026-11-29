@@ -12,6 +12,7 @@ use App\Models\JournalEntry;
 use App\Services\Reports\FinancialReportService;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 
 /**
@@ -41,6 +42,8 @@ class CompanyAuditService
         $sections = array_values(array_filter([
             $this->booksBalanceSection($company, $from, $to),
             $this->ledgerPostingSection($company, $from, $to),
+            $this->negativeBalancesSection($company, $from, $to),
+            $this->expenseSpikeSection($company, $from, $to),
             $this->zatcaComplianceSection($company, $from, $to),
             $this->companyProfileSection($company),
         ]));
@@ -110,7 +113,7 @@ class CompanyAuditService
             'debit_note' => 'app.debit-notes.show',
         ];
 
-        if (! isset($routes[$entry->source_type]) || ! \Illuminate\Support\Facades\Route::has($routes[$entry->source_type])) {
+        if (! isset($routes[$entry->source_type]) || ! Route::has($routes[$entry->source_type])) {
             return null;
         }
 
@@ -237,6 +240,114 @@ class CompanyAuditService
                 ? __('Every posted document in this period has a matching ledger entry.')
                 : __(':count document(s) are marked posted but have no matching ledger entry — this needs technical investigation.', ['count' => $missing->count()]),
             'items' => $missing,
+        ];
+    }
+
+    /**
+     * "Flag any Cash/Bank account that goes below zero" / "Flag any asset
+     * account with a negative balance (cash, inventory)" — a healthy
+     * asset account carries a balance on its own normal_balance side
+     * (accountBalanceAsOf() returns a positive 'balance' when it does);
+     * a negative one here means the account has actually flipped onto
+     * its abnormal side (an overdrawn bank account, inventory gone
+     * negative from a stock issue posted before its receipt, and so
+     * on) — never correct by itself, always either a real cash problem
+     * or a posting made in the wrong order or amount.
+     *
+     * Also checks the mirror image on the income side: "any income
+     * account with a debit balance" — an ordinary revenue account only
+     * ever carries a credit balance; one sitting in debit (excluding a
+     * deliberate contra-revenue account like Sales Returns/Discounts,
+     * which is SUPPOSED to be debit-normal — see Account::is_contra)
+     * means more was reversed or refunded against it than was ever
+     * earned in this period.
+     */
+    private function negativeBalancesSection(Company $company, Carbon $from, Carbon $to): array
+    {
+        $negativeAssets = $this->reports->balanceSheet($company, $to)['assets']
+            ->filter(fn (array $row) => $row['account'] && $row['balance'] < -0.005)
+            ->map(fn (array $row) => [
+                'label' => __(':account is overdrawn (:balance)', ['account' => $row['account']->label(), 'balance' => number_format($row['balance'], 2)]),
+                'url' => route('app.ledger.index', ['account_id' => $row['account']->id]),
+            ]);
+
+        $debitRevenue = $this->reports->incomeStatement($company, $from, $to)['revenueLines']
+            ->filter(fn (array $row) => ! $row['account']->is_contra && $row['amount'] < -0.005)
+            ->map(fn (array $row) => [
+                'label' => __(':account carries a debit balance (:amount) for this period', ['account' => $row['account']->label(), 'amount' => number_format($row['amount'], 2)]),
+                'url' => route('app.ledger.index', ['account_id' => $row['account']->id]),
+            ]);
+
+        $items = $negativeAssets->merge($debitRevenue)->values();
+
+        return [
+            'key' => 'negative_balances',
+            'label' => __('Negative or abnormal account balances'),
+            'status' => $items->isEmpty() ? 'ok' : 'critical',
+            'summary' => $items->isEmpty()
+                ? __('No asset account is overdrawn and no revenue account carries an abnormal debit balance.')
+                : __(':count account(s) are sitting on the wrong side of their normal balance.', ['count' => $items->count()]),
+            'items' => $items,
+        ];
+    }
+
+    /**
+     * "flag expenses that are 300% higher than the 3-month average for
+     * that supplier" — for each vendor with at least one expense before
+     * this period (so there's an actual baseline to compare against — a
+     * brand-new vendor's very first expense has nothing to be "unusually
+     * high" relative to yet), flags any expense in the selected period
+     * that is more than 300% higher (4x) than that vendor's own average
+     * approved-expense amount over the 3 months immediately before the
+     * period started. Expense::vendor_name is free text, not a Supplier
+     * link, so vendors are grouped by that name (trimmed, case
+     * -insensitive) — the same identifier the Expense form itself asks
+     * for.
+     */
+    private function expenseSpikeSection(Company $company, Carbon $from, Carbon $to): array
+    {
+        $vendorKey = fn (Expense $expense) => mb_strtolower(trim($expense->vendor_name));
+
+        $baselineAverages = Expense::where('company_id', $company->id)
+            ->where('status', 'approved')
+            ->whereNotNull('vendor_name')
+            ->where('vendor_name', '!=', '')
+            ->whereBetween('expense_date', [$from->copy()->subMonths(3), $from->copy()->subDay()])
+            ->get()
+            ->groupBy($vendorKey)
+            ->map(fn (Collection $group) => (float) $group->avg('gross_amount'));
+
+        $flagged = Expense::where('company_id', $company->id)
+            ->where('status', 'approved')
+            ->whereNotNull('vendor_name')
+            ->where('vendor_name', '!=', '')
+            ->whereBetween('expense_date', [$from, $to])
+            ->get()
+            ->map(function (Expense $expense) use ($vendorKey, $baselineAverages) {
+                $expense->audit_baseline = $baselineAverages->get($vendorKey($expense));
+
+                return $expense;
+            })
+            ->filter(fn (Expense $expense) => $expense->audit_baseline > 0.005 && (float) $expense->gross_amount > $expense->audit_baseline * 4)
+            ->map(fn (Expense $expense) => [
+                'label' => __(':vendor — :amount is :times times its 3-month average of :baseline', [
+                    'vendor' => $expense->vendor_name,
+                    'amount' => number_format((float) $expense->gross_amount, 2),
+                    'times' => number_format((float) $expense->gross_amount / $expense->audit_baseline, 1),
+                    'baseline' => number_format($expense->audit_baseline, 2),
+                ]),
+                'url' => route('app.expenses.edit', $expense),
+            ])
+            ->values();
+
+        return [
+            'key' => 'expense_spikes',
+            'label' => __('Unusually large expenses'),
+            'status' => $flagged->isEmpty() ? 'ok' : 'warning',
+            'summary' => $flagged->isEmpty()
+                ? __('No expense in this period is more than 300% above its vendor\'s recent average.')
+                : __(':count expense(s) are more than 300% above their vendor\'s average over the prior 3 months.', ['count' => $flagged->count()]),
+            'items' => $flagged,
         ];
     }
 
