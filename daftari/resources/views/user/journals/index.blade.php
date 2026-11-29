@@ -20,6 +20,9 @@
 </div>
 
 <form method="GET" class="bg-white rounded-xl border border-slate-100 p-4 mb-6 flex flex-wrap items-center gap-3">
+    {{-- Preserves whichever column sort is active across a filter change — otherwise submitting this form would silently reset it to the default date-descending order. --}}
+    <input type="hidden" name="sort" value="{{ request('sort') }}">
+    <input type="hidden" name="direction" value="{{ request('direction') }}">
     <select name="source_type" class="rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
         <option value="">{{ __('All sources') }}</option>
         @foreach ($sourceTypes as $type)
@@ -32,16 +35,30 @@
     <button type="submit" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Filter') }}</button>
 </form>
 
+@php
+    // Clicking a column header toggles asc/desc on that column, defaulting
+    // to asc the first time a different column is picked — lets a user
+    // find, say, the largest entry or everything from one source without
+    // paging through the whole (date-descending) list by hand.
+    $sort = request('sort', 'entry_date');
+    $direction = request('direction') === 'asc' ? 'asc' : 'desc';
+    $sortUrl = fn (string $field) => route('app.journals.index', array_merge(request()->query(), [
+        'sort' => $field,
+        'direction' => ($sort === $field && $direction === 'asc') ? 'desc' : 'asc',
+    ]));
+    $sortArrow = fn (string $field) => $sort === $field ? ($direction === 'asc' ? '▲' : '▼') : '';
+@endphp
+
 <x-list-toolbar>
 <div class="bg-white rounded-xl border border-slate-100">
     <table class="w-full text-sm">
         <thead>
             <tr class="text-left text-slate-500 border-b border-slate-100">
-                <th class="px-5 py-3 font-medium">{{ __('Entry') }}</th>
-                <th class="px-5 py-3 font-medium">{{ __('Date') }}</th>
+                <th class="px-5 py-3 font-medium"><a href="{{ $sortUrl('entry_number') }}" class="inline-flex items-center gap-1 hover:text-slate-700">{{ __('Entry') }} <span class="text-[10px] text-slate-400 w-2.5">{{ $sortArrow('entry_number') }}</span></a></th>
+                <th class="px-5 py-3 font-medium"><a href="{{ $sortUrl('entry_date') }}" class="inline-flex items-center gap-1 hover:text-slate-700">{{ __('Date') }} <span class="text-[10px] text-slate-400 w-2.5">{{ $sortArrow('entry_date') }}</span></a></th>
                 <th class="px-5 py-3 font-medium">{{ __('Description') }}</th>
-                <th class="px-5 py-3 font-medium">{{ __('Source') }}</th>
-                <th class="px-5 py-3 font-medium text-end">{{ __('Amount') }}</th>
+                <th class="px-5 py-3 font-medium"><a href="{{ $sortUrl('source_type') }}" class="inline-flex items-center gap-1 hover:text-slate-700">{{ __('Source') }} <span class="text-[10px] text-slate-400 w-2.5">{{ $sortArrow('source_type') }}</span></a></th>
+                <th class="px-5 py-3 font-medium text-end"><a href="{{ $sortUrl('total_debit') }}" class="inline-flex items-center justify-end gap-1 hover:text-slate-700">{{ __('Amount') }} <span class="text-[10px] text-slate-400 w-2.5">{{ $sortArrow('total_debit') }}</span></a></th>
             </tr>
         </thead>
         <tbody>

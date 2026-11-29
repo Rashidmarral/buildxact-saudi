@@ -39,4 +39,41 @@ class JournalEntry extends Model
     {
         return (float) $this->lines->sum('credit');
     }
+
+    /**
+     * Where to send the user to actually fix this entry's underlying
+     * document — editing or deleting a posted ledger entry directly would
+     * destroy the audit trail, so a document-generated entry is corrected
+     * by voiding or editing the document that created it instead (see
+     * journals/show.blade.php). Only mapped for the source types a user
+     * is realistically going to want to fix by hand; anything else —
+     * cheque clearances, payroll, POS sales, VAT return netting, and
+     * other batch/system-generated postings — has no single document to
+     * send them to, so this returns null and the view falls back to a
+     * plain explanation with no link.
+     */
+    public function sourceDocumentLink(): ?array
+    {
+        if (! $this->source_id) {
+            return null;
+        }
+
+        $map = [
+            'invoice' => ['route' => 'app.invoices.show', 'label' => __('Invoice')],
+            'bill' => ['route' => 'app.bills.show', 'label' => __('Bill')],
+            'credit_note' => ['route' => 'app.credit-notes.show', 'label' => __('Credit note')],
+            'debit_note' => ['route' => 'app.debit-notes.show', 'label' => __('Debit note')],
+            // Expense/Income have no dedicated "show" page of their own —
+            // editing is where a mistake actually gets fixed.
+            'expense' => ['route' => 'app.expenses.edit', 'label' => __('Expense')],
+            'income' => ['route' => 'app.incomes.edit', 'label' => __('Income')],
+            'receipt_voucher' => ['route' => 'app.receipt-vouchers.show', 'label' => __('Receipt voucher')],
+            'payment_voucher' => ['route' => 'app.payment-vouchers.show', 'label' => __('Payment voucher')],
+            'bank_transfer' => ['route' => 'app.bank-transfers.show', 'label' => __('Bank transfer')],
+        ];
+
+        $mapped = $map[$this->source_type] ?? null;
+
+        return $mapped ? ['url' => route($mapped['route'], $this->source_id), 'label' => $mapped['label']] : null;
+    }
 }

@@ -9,15 +9,29 @@
     <div>
         <h2 class="text-lg font-semibold text-slate-900">{{ $journalEntry->entry_number }}</h2>
         <p class="text-sm text-slate-500 mt-1">{{ $journalEntry->description }}</p>
+        @if ($journalEntry->source_type !== 'manual')
+            {{--
+                Posted entries are never edited or deleted directly — that
+                would destroy the audit trail a double-entry ledger exists
+                to preserve. A document-generated entry is corrected by
+                voiding or editing the document that created it instead,
+                which reverses or re-posts this entry automatically.
+            --}}
+            <p class="text-sm text-slate-400 mt-1">{{ __('Generated automatically — to correct a mistake, fix or void the record that created it rather than editing this entry.') }}</p>
+        @endif
     </div>
     <div class="flex items-center gap-2">
-        @if ($journalEntry->source_type === 'manual' && ! $alreadyReversed)
-            <form method="POST" action="{{ route('app.journals.reverse', $journalEntry) }}" onsubmit="return confirm('{{ __('Post a reversing entry for this journal entry?') }}')">
-                @csrf
-                <button type="submit" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Reverse') }}</button>
-            </form>
-        @elseif ($alreadyReversed)
-            <span class="rounded-lg bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-500">{{ __('Reversed') }}</span>
+        @if ($journalEntry->source_type === 'manual')
+            @if (! $alreadyReversed)
+                <form method="POST" action="{{ route('app.journals.reverse', $journalEntry) }}" onsubmit="return confirm('{{ __('Post a reversing entry for this journal entry?') }}')">
+                    @csrf
+                    <button type="submit" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Reverse') }}</button>
+                </form>
+            @else
+                <span class="rounded-lg bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-500">{{ __('Reversed') }}</span>
+            @endif
+        @elseif ($sourceDocumentLink = $journalEntry->sourceDocumentLink())
+            <a href="{{ $sourceDocumentLink['url'] }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Open :label', ['label' => $sourceDocumentLink['label']]) }}</a>
         @endif
         <a href="{{ route('app.journals.index') }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Back to journals') }}</a>
     </div>

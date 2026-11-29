@@ -14,9 +14,20 @@ class JournalController extends Controller
 {
     use ExportsCsv, ResolvesPerPage;
 
+    /**
+     * Columns a user can actually sort the journal by — not just the
+     * default newest-first order — so a specific entry (or the biggest/
+     * smallest, or everything from one source) is easy to find instead of
+     * paging through everything in date order.
+     */
+    private const SORTABLE_COLUMNS = ['entry_number', 'entry_date', 'source_type', 'total_debit'];
+
     public function index(Request $request)
     {
         $company = Auth::user()->company;
+
+        $sort = in_array($request->query('sort'), self::SORTABLE_COLUMNS, true) ? $request->query('sort') : 'entry_date';
+        $direction = $request->query('direction') === 'asc' ? 'asc' : 'desc';
 
         $filtered = $company->journalEntries()
             ->withSum('lines as total_debit', 'debit')
@@ -24,7 +35,7 @@ class JournalController extends Controller
             ->when($request->filled('source_type'), fn ($q) => $q->where('source_type', $request->query('source_type')))
             ->when($request->filled('from'), fn ($q) => $q->whereDate('entry_date', '>=', $request->query('from')))
             ->when($request->filled('to'), fn ($q) => $q->whereDate('entry_date', '<=', $request->query('to')))
-            ->orderByDesc('entry_date')
+            ->orderBy($sort, $direction)
             ->orderByDesc('id');
 
         if ($request->query('export') === 'csv') {
