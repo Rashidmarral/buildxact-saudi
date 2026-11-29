@@ -2,6 +2,7 @@
 
 namespace App\Services\Audit;
 
+use App\Models\AdvanceCreditApplication;
 use App\Models\Bill;
 use App\Models\Company;
 use App\Models\CreditNote;
@@ -9,6 +10,9 @@ use App\Models\DebitNote;
 use App\Models\Expense;
 use App\Models\Invoice;
 use App\Models\JournalEntry;
+use App\Models\PrepaymentInvoice;
+use App\Models\PrepaymentInvoiceApplication;
+use App\Models\VatReturnPeriod;
 use App\Services\Reports\FinancialReportService;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
@@ -44,6 +48,7 @@ class CompanyAuditService
             $this->ledgerPostingSection($company, $from, $to),
             $this->negativeBalancesSection($company, $from, $to),
             $this->expenseSpikeSection($company, $from, $to),
+            $this->vatReconciliationSection($company, $from, $to),
             $this->zatcaComplianceSection($company, $from, $to),
             $this->companyProfileSection($company),
         ]));
@@ -348,6 +353,98 @@ class CompanyAuditService
                 ? __('No expense in this period is more than 300% above its vendor\'s recent average.')
                 : __(':count expense(s) are more than 300% above their vendor\'s average over the prior 3 months.', ['count' => $flagged->count()]),
             'items' => $flagged,
+        ];
+    }
+
+    /**
+     * "Compare the total VAT Output and Input for the year with the
+     * amounts filed in ZATCA returns, flag differences" — the gap this
+     * closes is a documented, known one (docs/audit/VAT_RECONCILIATION_
+     * GUIDE.md): VatReturnPeriod stores the output/input tax Daftari
+     * computed at the moment a period was filed, and the live Tax Report
+     * (ReportController::vat()) computes the same figures live from
+     * today's data — nothing ever diffs the two, so a filed period can
+     * silently drift from what the books now say (an invoice edited or
+     * voided after filing, a bill entered late, …) with no warning.
+     *
+     * Only rendered once a company has actually recorded at least one
+     * filed VAT return period — before that, this is an unused feature,
+     * not a finding; nagging every VAT-registered company that has never
+     * recorded a filing (including a brand-new one mid-way through its
+     * very first, still-ongoing quarter) would be noise, not a real gap.
+     * Once a company has started using it, a sub-period within the
+     * audited range that was never filed shows up the same way an
+     * already-filed-but-now-stale one does: as a plain variance between
+     * what's on file and what the books currently total.
+     *
+     * Deliberately recomputes "live" output/input tax here with the
+     * *exact* same formula as ReportController::vat() (including its
+     * advance-credit/prepayment adjustment — summarize() in
+     * VatReturnPeriodController, used when a period is first filed, does
+     * NOT apply that adjustment, which is itself one real source of the
+     * drift this flags) rather than calling into the controller, matching
+     * every other check in this service being a self-contained query
+     * against this app's own data. If that formula ever changes, this
+     * must change with it.
+     */
+    private function vatReconciliationSection(Company $company, Carbon $from, Carbon $to): ?array
+    {
+        if (! $company->vat_number || ! VatReturnPeriod::where('company_id', $company->id)->exists()) {
+            return null;
+        }
+
+        $filedPeriods = VatReturnPeriod::where('company_id', $company->id)
+            ->whereDate('period_start', '>=', $from)
+            ->whereDate('period_end', '<=', $to)
+            ->get();
+
+        $filedOutputTax = round((float) $filedPeriods->sum('output_tax'), 2);
+        $filedInputTax = round((float) $filedPeriods->sum('input_tax_purchases') + (float) $filedPeriods->sum('expense_tax'), 2);
+
+        $salesRows = Invoice::where('company_id', $company->id)
+            ->whereBetween('issue_date', [$from, $to])
+            ->whereNotIn('status', ['draft', 'cancelled'])
+            ->get();
+
+        $prepaymentVatDue = (float) PrepaymentInvoice::where('company_id', $company->id)
+            ->whereBetween('issue_date', [$from, $to])
+            ->where('status', 'issued')
+            ->sum('vat_amount');
+        $advanceCreditVatAlreadyReported = (float) AdvanceCreditApplication::whereIn('invoice_id', $salesRows->pluck('id'))->sum('vat_amount');
+        $prepaymentVatApplied = (float) PrepaymentInvoice::whereHas('appliedToInvoice', fn ($q) => $q->whereIn('id', $salesRows->pluck('id')))->sum('vat_amount')
+            + (float) PrepaymentInvoiceApplication::whereIn('invoice_id', $salesRows->pluck('id'))->sum('vat_amount');
+
+        $liveOutputTax = round((float) $salesRows->sum('vat_total') + $prepaymentVatDue - $advanceCreditVatAlreadyReported - $prepaymentVatApplied, 2);
+        $liveInputTax = round(
+            (float) Bill::where('company_id', $company->id)->whereBetween('bill_date', [$from, $to])->whereNotIn('status', ['draft', 'void'])->sum('vat_total')
+            + (float) Expense::where('company_id', $company->id)->whereBetween('expense_date', [$from, $to])->where('status', '!=', 'rejected')->sum('vat_amount'),
+            2
+        );
+
+        $items = collect();
+
+        if (abs($filedOutputTax - $liveOutputTax) > 0.01) {
+            $items->push([
+                'label' => __('Output tax filed (:filed) does not match what the books currently show (:live) for this date range.', ['filed' => number_format($filedOutputTax, 2), 'live' => number_format($liveOutputTax, 2)]),
+                'url' => route('app.reports.vat-returns.index'),
+            ]);
+        }
+
+        if (abs($filedInputTax - $liveInputTax) > 0.01) {
+            $items->push([
+                'label' => __('Input tax filed (:filed) does not match what the books currently show (:live) for this date range.', ['filed' => number_format($filedInputTax, 2), 'live' => number_format($liveInputTax, 2)]),
+                'url' => route('app.reports.vat-returns.index'),
+            ]);
+        }
+
+        return [
+            'key' => 'vat_reconciliation',
+            'label' => __('VAT reconciliation'),
+            'status' => $items->isEmpty() ? 'ok' : 'warning',
+            'summary' => $items->isEmpty()
+                ? __('Filed VAT return period(s) for this date range match what the books currently show.')
+                : __(':count VAT difference(s) found for this date range.', ['count' => $items->count()]),
+            'items' => $items,
         ];
     }
 
