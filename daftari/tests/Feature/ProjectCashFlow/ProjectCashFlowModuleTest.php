@@ -18,7 +18,10 @@ use App\Models\ReceiptVoucher;
 use App\Models\Subscription;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Services\Accounting\LedgerPostingService;
+use App\Support\Money;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
 
 /**
  * Project Cash Flow: a paid module layered on top of the existing,
@@ -29,7 +32,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
  * underlying ReceiptVoucher/PaymentVoucher/BankTransfer CRUD must keep
  * working exactly as before for a company that hasn't bought this module.
  */
-class ProjectCashFlowModuleTest extends \Tests\TestCase
+class ProjectCashFlowModuleTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -210,9 +213,9 @@ class ProjectCashFlowModuleTest extends \Tests\TestCase
 
         $response = $this->actingAs($owner)->get(route('app.project-cash-flow.show', $project));
         $response->assertOk();
-        $response->assertSee(\App\Support\Money::format(105007.07));
-        $response->assertSee(\App\Support\Money::format(20000));
-        $response->assertSee(\App\Support\Money::format(15000));
+        $response->assertSee(Money::format(105007.07));
+        $response->assertSee(Money::format(20000));
+        $response->assertSee(Money::format(15000));
         $response->assertDontSee('999,999');
 
         // Running balance after all three counted rows, in date order:
@@ -220,7 +223,7 @@ class ProjectCashFlowModuleTest extends \Tests\TestCase
         // leave this account) but does not reduce the total, since nothing
         // has been paid out of the destination account in this scenario —
         // 105007.07 - 20000 = 85007.07, not 70007.07.
-        $response->assertSee(\App\Support\Money::format(85007.07));
+        $response->assertSee(Money::format(85007.07));
     }
 
     public function test_a_bank_account_statement_shows_the_opening_and_running_balance(): void
@@ -240,8 +243,8 @@ class ProjectCashFlowModuleTest extends \Tests\TestCase
 
         $response = $this->actingAs($owner)->get(route('app.project-cash-flow.bank-account.show', $account));
         $response->assertOk();
-        $response->assertSee(\App\Support\Money::format(5000));
-        $response->assertSee(\App\Support\Money::format(15000));
+        $response->assertSee(Money::format(5000));
+        $response->assertSee(Money::format(15000));
     }
 
     // ------------------------------------------------------------------
@@ -322,27 +325,31 @@ class ProjectCashFlowModuleTest extends \Tests\TestCase
         $owner = $this->makeOwner($company);
         $bank = $this->makeBankAccount($company, 'SNB Current Account');
         $cash = BankAccount::create(['company_id' => $company->id, 'name' => 'Petty Cash', 'type' => 'cash', 'currency' => 'SAR', 'is_active' => true]);
+        $ledger = app(LedgerPostingService::class);
 
         // Withdraw 5,000 SAR from the bank into petty cash.
-        BankTransfer::create([
+        $transfer = BankTransfer::create([
             'company_id' => $company->id, 'from_bank_account_id' => $bank->id, 'to_bank_account_id' => $cash->id,
             'amount' => 5000, 'date' => now()->toDateString(), 'created_by' => $owner->id,
         ]);
+        $ledger->postBankTransfer($transfer);
 
         // Spend part of that cash on a site expense.
-        PaymentVoucher::create([
+        $payment = PaymentVoucher::create([
             'company_id' => $company->id, 'bank_account_id' => $cash->id, 'party_type' => 'manual',
             'voucher_number' => 'PV-CASH-1', 'date' => now()->toDateString(), 'payee_name' => 'Site labourers',
             'amount' => 1800, 'method' => 'cash', 'status' => 'issued',
         ]);
+        $ledger->postPaymentVoucher($payment);
 
+        $cash = $cash->fresh();
         $this->assertEqualsWithDelta(3200.0, $cash->currentBalance(), 0.01);
 
         // The picker shows the cash account's remaining balance inline.
         $this->actingAs($owner)->get(route('app.project-cash-flow.index'))
             ->assertOk()
             ->assertSee('Petty Cash')
-            ->assertSee(\App\Support\Money::format(3200));
+            ->assertSee(Money::format(3200));
 
         // Its own statement shows the withdrawal in, the spend out, and
         // exactly who it was paid to.
@@ -351,7 +358,7 @@ class ProjectCashFlowModuleTest extends \Tests\TestCase
             ->assertSee(__('Withdrawal'))
             ->assertSee(__('Payment'))
             ->assertSee('Site labourers')
-            ->assertSee(\App\Support\Money::format(3200));
+            ->assertSee(Money::format(3200));
     }
 
     /**
@@ -399,7 +406,7 @@ class ProjectCashFlowModuleTest extends \Tests\TestCase
         // No intermediate negative balance: the lowest running balance on
         // this two-row statement is the final 12,500, never -7,500.
         $response->assertDontSee('-7,500.00');
-        $response->assertSee(\App\Support\Money::format(12500));
+        $response->assertSee(Money::format(12500));
     }
 
     /**
@@ -417,11 +424,13 @@ class ProjectCashFlowModuleTest extends \Tests\TestCase
         $bank = $this->makeBankAccount($company, 'SNB Current Account');
         $cash = BankAccount::create(['company_id' => $company->id, 'name' => 'Petty Cash', 'type' => 'cash', 'currency' => 'SAR', 'is_active' => true]);
         $project = Project::create(['company_id' => $company->id, 'code' => 'PRJ-JAMUM', 'name' => 'Jamum', 'status' => 'active']);
+        $ledger = app(LedgerPostingService::class);
 
-        BankTransfer::create([
+        $transfer = BankTransfer::create([
             'company_id' => $company->id, 'from_bank_account_id' => $bank->id, 'to_bank_account_id' => $cash->id,
             'amount' => 70000, 'date' => now()->toDateString(), 'created_by' => $owner->id, 'project_id' => $project->id,
         ]);
+        $ledger->postBankTransfer($transfer);
 
         $partsExpense = Expense::create([
             'company_id' => $company->id, 'bank_account_id' => $cash->id, 'project_id' => $project->id,
@@ -429,19 +438,24 @@ class ProjectCashFlowModuleTest extends \Tests\TestCase
             'amount' => 20000, 'gross_amount' => 20000, 'vat_amount' => 0, 'tax_category' => 'zero_rated',
             'expense_date' => now()->toDateString(), 'status' => 'approved',
         ]);
+        $ledger->postExpense($partsExpense);
 
         // An unpaid expense (no bank_account_id) is a payable, not yet a
         // cash movement — it must not touch the balance until it's later
-        // settled by a Payment Voucher.
-        Expense::create([
+        // settled by a Payment Voucher. Still posts to the GL (debit
+        // expense / credit Accounts Payable), just never touches cash.
+        $unpaidExpense = Expense::create([
             'company_id' => $company->id, 'project_id' => $project->id,
             'vendor_name' => 'Unrelated unpaid bill', 'description' => 'Not yet paid',
             'amount' => 99999, 'gross_amount' => 99999, 'vat_amount' => 0, 'tax_category' => 'zero_rated',
             'expense_date' => now()->toDateString(), 'status' => 'approved',
         ]);
+        $ledger->postExpense($unpaidExpense);
 
         // A pending-approval expense hasn't posted to the ledger yet
-        // either, even though it already names Petty Cash as its account.
+        // either, even though it already names Petty Cash as its account —
+        // so, matching ExpenseController::store(), it gets no postExpense()
+        // call at all here.
         Expense::create([
             'company_id' => $company->id, 'bank_account_id' => $cash->id, 'project_id' => $project->id,
             'vendor_name' => 'Awaiting approval', 'description' => 'Not yet approved',
@@ -449,7 +463,7 @@ class ProjectCashFlowModuleTest extends \Tests\TestCase
             'expense_date' => now()->toDateString(), 'status' => 'pending_approval',
         ]);
 
-        $this->assertEquals(50000, $cash->currentBalance());
+        $this->assertEquals(50000, $cash->fresh()->currentBalance());
         $this->assertEquals(20000, $project->fresh()->cashPaid());
 
         $response = $this->actingAs($owner)->get(route('app.project-cash-flow.bank-account.show', $cash));
@@ -458,15 +472,16 @@ class ProjectCashFlowModuleTest extends \Tests\TestCase
             ->assertSee('Al Jeul Building Materials')
             ->assertDontSee('Unrelated unpaid bill')
             ->assertDontSee('Awaiting approval')
-            ->assertSee(\App\Support\Money::format(50000));
+            ->assertSee(Money::format(50000));
 
         // Labour salary paid from the same withdrawn cash, tagged the same
         // way — both categories of spend end up on the one statement.
-        Expense::create([
+        $salariesExpense = Expense::create([
             'company_id' => $company->id, 'bank_account_id' => $cash->id, 'project_id' => $project->id,
             'vendor_name' => 'Site labour salaries', 'amount' => 15000, 'gross_amount' => 15000,
             'vat_amount' => 0, 'tax_category' => 'zero_rated', 'expense_date' => now()->toDateString(), 'status' => 'approved',
         ]);
+        $ledger->postExpense($salariesExpense);
 
         $this->assertEquals(35000, $cash->fresh()->currentBalance());
 
@@ -483,8 +498,8 @@ class ProjectCashFlowModuleTest extends \Tests\TestCase
         $projectResponse->assertOk()
             ->assertSee('Al Jeul Building Materials')
             ->assertSee('Site labour salaries')
-            ->assertSee(\App\Support\Money::format(-35000))
-            ->assertDontSee(\App\Support\Money::format(-105000));
+            ->assertSee(Money::format(-35000))
+            ->assertDontSee(Money::format(-105000));
     }
 
     /**
@@ -519,12 +534,12 @@ class ProjectCashFlowModuleTest extends \Tests\TestCase
         $this->actingAs($owner)->get(route('app.project-cash-flow.show', $project))
             ->assertOk()
             ->assertSee('INV-1')
-            ->assertSee(\App\Support\Money::format(105007.08));
+            ->assertSee(Money::format(105007.08));
 
         $this->actingAs($owner)->get(route('app.project-cash-flow.bank-account.show', $account))
             ->assertOk()
             ->assertSee('INV-1')
-            ->assertSee(\App\Support\Money::format(105007.08));
+            ->assertSee(Money::format(105007.08));
     }
 
     /**
@@ -607,9 +622,9 @@ class ProjectCashFlowModuleTest extends \Tests\TestCase
         $this->assertEqualsWithDelta(5000, $project->fresh()->cashReceived(), 0.01);
 
         $this->actingAs($owner)->get(route('app.project-cash-flow.show', $project))
-            ->assertOk()->assertSee('Scrap buyer')->assertSee(\App\Support\Money::format(5000));
+            ->assertOk()->assertSee('Scrap buyer')->assertSee(Money::format(5000));
 
         $this->actingAs($owner)->get(route('app.project-cash-flow.bank-account.show', $account))
-            ->assertOk()->assertSee('Scrap buyer')->assertSee(\App\Support\Money::format(5000));
+            ->assertOk()->assertSee('Scrap buyer')->assertSee(Money::format(5000));
     }
 }

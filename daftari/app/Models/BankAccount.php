@@ -141,21 +141,37 @@ class BankAccount extends Model
         return $this->hasMany(Income::class);
     }
 
+    /**
+     * "i have create some manual entries in journal but there is no
+     * transaction or balance shows in bank accounts" — this used to
+     * hand-sum one whitelisted transaction type at a time (receipt
+     * vouchers, invoice payments, incomes, payment vouchers, expenses,
+     * bank transfers), each needing its own line here kept in sync by
+     * hand. That list was already stale: it never counted a bill
+     * payment, a payroll run settlement, a card/POS settlement, a GL
+     * opening balance transfer, or — the reported bug — a manual
+     * journal entry, even though every one of those really does post to
+     * this account's own dedicated ledger line via
+     * LedgerPostingService::bankOrCashAccount(). Summing that ledger
+     * line directly instead is both the fix and the only version of
+     * this that can't silently fall behind the next transaction type
+     * someone adds.
+     *
+     * Reads account_id directly rather than calling glAccount() (which
+     * creates the ledger line on first use) — a bank account nothing
+     * has ever posted to yet correctly has no ledger history to sum,
+     * and a balance display must never have the side effect of writing
+     * a new Account row just by being viewed.
+     */
     public function currentBalance(): float
     {
-        $received = $this->receiptVouchers()->where('status', 'issued')->sum('amount')
-            + $this->invoicePayments()->sum('amount')
-            + $this->incomes()->sum('gross_amount');
-        $issuedPaymentVoucherIds = $this->paymentVouchers()->where('status', 'issued')->pluck('id');
-        // Extra lines (bank charges, VAT on them, ...) are real cash that
-        // left this account alongside the main payment — see
-        // PaymentVoucher::totalAmount() — so they count here too.
-        $paid = (float) $this->paymentVouchers()->where('status', 'issued')->sum('amount')
-            + (float) PaymentVoucherLine::whereIn('payment_voucher_id', $issuedPaymentVoucherIds)->sum('amount');
-        $expensesPaid = $this->expenses()->where('status', 'approved')->sum('gross_amount');
-        $transfersIn = BankTransfer::where('to_bank_account_id', $this->id)->where('status', 'issued')->sum('amount');
-        $transfersOut = BankTransfer::where('from_bank_account_id', $this->id)->where('status', 'issued')->sum('amount');
+        if (! $this->account_id) {
+            return (float) $this->opening_balance;
+        }
 
-        return (float) $this->opening_balance + $received - $paid - $expensesPaid + $transfersIn - $transfersOut;
+        $debit = (float) JournalEntryLine::where('account_id', $this->account_id)->sum('debit');
+        $credit = (float) JournalEntryLine::where('account_id', $this->account_id)->sum('credit');
+
+        return (float) $this->opening_balance + $debit - $credit;
     }
 }
