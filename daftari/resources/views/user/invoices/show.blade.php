@@ -6,7 +6,7 @@
 <div class="flex items-center justify-between mb-6 print:hidden">
     <div class="flex items-center gap-3">
         <h2 class="text-lg font-semibold text-slate-900">{{ $invoice->invoice_number }}</h2>
-        @include('user.invoices.partials.status-badge', ['status' => $invoice->status])
+        @include('user.invoices.partials.status-badge', ['status' => $invoice->status, 'amountPaid' => $invoice->amount_paid])
         @if ($invoice->isZatcaLocked())
             <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
                 @include('partials.icon', ['name' => 'shield', 'class' => 'h-3.5 w-3.5'])

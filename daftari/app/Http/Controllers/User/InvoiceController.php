@@ -8,6 +8,7 @@ use App\Http\Controllers\User\Concerns\ExportsCsv;
 use App\Http\Controllers\User\Concerns\ResolvesPerPage;
 use App\Jobs\SyncInvoiceToZatca;
 use App\Mail\InvoiceMail;
+use App\Models\AdvanceCreditPortion;
 use App\Models\Attachment;
 use App\Models\AuditLog;
 use App\Models\BankAccount;
@@ -18,23 +19,28 @@ use App\Models\InvoiceItem;
 use App\Models\InvoicePayment;
 use App\Models\Item;
 use App\Models\ItemStock;
+use App\Models\PrepaymentInvoice;
 use App\Models\Project;
 use App\Models\Salesperson;
 use App\Models\SmsConfig;
 use App\Models\TaxRate;
-use App\Rules\VatRateMatchesLinkedTaxRate;
 use App\Models\Unit;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Models\Webhook;
 use App\Models\WhatsappConfig;
 use App\Notifications\GenericNotification;
-use App\Services\ApprovalChainService;
+use App\Rules\VatRateMatchesLinkedTaxRate;
 use App\Services\Accounting\LedgerPostingService;
+use App\Services\ApprovalChainService;
+use App\Services\CompanyMailService;
 use App\Services\MpdfRenderer;
 use App\Services\SmsService;
 use App\Services\WhatsAppService;
 use App\Support\Currencies;
+use App\Support\Money;
+use App\Support\RecordRetentionPolicy;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -70,7 +76,13 @@ class InvoiceController extends Controller
         // lets Invoice's own total methods sum the already-loaded
         // collections instead.
         $query = Invoice::with('client', 'salesperson', 'creditNotes', 'advanceCreditApplications', 'prepaymentInvoiceApplications', 'appliesPrepaymentInvoice')
-            ->when($request->status, fn ($q, $status) => $q->where('status', $status))
+            // "Unpaid" isn't its own stored status (see
+            // invoices.partials.status-badge) — it's a sent invoice with
+            // nothing paid against it yet, so filtering by it means the
+            // same thing the badge itself now shows.
+            ->when($request->status, fn ($q, $status) => $status === 'unpaid'
+                ? $q->where('status', 'sent')->where('amount_paid', '<=', 0)
+                : $q->where('status', $status))
             ->when($request->filled('salesperson_id'), fn ($q) => $q->where('salesperson_id', $request->integer('salesperson_id')))
             // "Global Billing: cross-project filtered view of project
             // invoices" — lets the project Billing tab link out to "every
@@ -183,7 +195,7 @@ class InvoiceController extends Controller
             'bankAccounts' => BankAccount::where('is_active', true)->where('is_personal', false)->orderBy('name')->get(),
             'warehouses' => Warehouse::orderBy('name')->get(),
             'currencies' => Currencies::catalog(),
-            'availablePrepaymentInvoices' => \App\Models\PrepaymentInvoice::with('client')
+            'availablePrepaymentInvoices' => PrepaymentInvoice::with('client')
                 ->where('status', 'issued')
                 ->whereDoesntHave('appliedToInvoice')
                 ->orderByDesc('issue_date')
@@ -248,7 +260,7 @@ class InvoiceController extends Controller
                 $amountPaid = (float) ($data['amount_paid'] ?? 0);
                 if ($amountPaid <= 0 || $amountPaid >= (float) $invoice->total) {
                     throw ValidationException::withMessages([
-                        'amount_paid' => __('Amount paid must be greater than zero and less than the invoice total of :total.', ['total' => \App\Support\Money::format($invoice->total)]),
+                        'amount_paid' => __('Amount paid must be greater than zero and less than the invoice total of :total.', ['total' => Money::format($invoice->total)]),
                     ]);
                 }
             }
@@ -326,16 +338,16 @@ class InvoiceController extends Controller
         $whatsappEnabled = (bool) WhatsappConfig::where('is_enabled', true)->exists();
         $smsEnabled = (bool) SmsConfig::where('is_enabled', true)->exists();
         $paymentBankAccounts = BankAccount::where('is_active', true)->orderBy('name')->get();
-        $availableAdvancePortions = \App\Models\AdvanceCreditPortion::with('advanceCredit.sourceInvoice')
+        $availableAdvancePortions = AdvanceCreditPortion::with('advanceCredit.sourceInvoice')
             ->whereHas('advanceCredit', fn ($q) => $q->where('client_id', $invoice->client_id))
             ->get()
-            ->filter(fn (\App\Models\AdvanceCreditPortion $portion) => $portion->remainingTotal() > 0.009)
+            ->filter(fn (AdvanceCreditPortion $portion) => $portion->remainingTotal() > 0.009)
             ->values();
-        $availablePrepaymentInvoices = \App\Models\PrepaymentInvoice::where('client_id', $invoice->client_id)
+        $availablePrepaymentInvoices = PrepaymentInvoice::where('client_id', $invoice->client_id)
             ->where('status', 'issued')
             ->whereDoesntHave('appliedToInvoice')
             ->get()
-            ->filter(fn (\App\Models\PrepaymentInvoice $prepayment) => $prepayment->remainingTotal() > 0.009)
+            ->filter(fn (PrepaymentInvoice $prepayment) => $prepayment->remainingTotal() > 0.009)
             ->values();
 
         return view('user.invoices.show', compact('invoice', 'template', 'whatsappEnabled', 'smsEnabled', 'paymentBankAccounts', 'availableAdvancePortions', 'availablePrepaymentInvoices'));
@@ -351,7 +363,7 @@ class InvoiceController extends Controller
         ]);
     }
 
-    public function emailInvoice(Invoice $invoice, Request $request, MpdfRenderer $renderer, \App\Services\CompanyMailService $mailService)
+    public function emailInvoice(Invoice $invoice, Request $request, MpdfRenderer $renderer, CompanyMailService $mailService)
     {
         if (! $invoice->client) {
             return back()->withErrors(['invoice' => __('This client record no longer exists.')]);
@@ -608,7 +620,7 @@ class InvoiceController extends Controller
      * until the hold is released on the client record. Returns a
      * response to short-circuit the caller, or null when unblocked.
      */
-    private function blockedByCreditHold(Invoice $invoice): ?\Illuminate\Http\RedirectResponse
+    private function blockedByCreditHold(Invoice $invoice): ?RedirectResponse
     {
         if (! $invoice->client?->credit_hold) {
             return null;
@@ -624,7 +636,7 @@ class InvoiceController extends Controller
      * one place a tag is ever recorded today). Off by default, so a
      * company that never visits Cost Center settings is unaffected.
      */
-    private function blockedByMissingCostCentre(Invoice $invoice): ?\Illuminate\Http\RedirectResponse
+    private function blockedByMissingCostCentre(Invoice $invoice): ?RedirectResponse
     {
         if (! $invoice->company->cost_center_required_on_sales) {
             return null;
@@ -651,7 +663,7 @@ class InvoiceController extends Controller
      * hasn't reached that point yet isn't under this obligation in the
      * first place, so it isn't newly blocked from emailing invoices.
      */
-    private function blockedByMissingClearance(Invoice $invoice): ?\Illuminate\Http\RedirectResponse
+    private function blockedByMissingClearance(Invoice $invoice): ?RedirectResponse
     {
         if (! $invoice->requiresZatcaClearanceBeforeDelivery()) {
             return null;
@@ -672,7 +684,7 @@ class InvoiceController extends Controller
      * cancel). Returns a response to short-circuit the caller, or null
      * when unblocked.
      */
-    private function blockedByMissingSeniorApproval(): ?\Illuminate\Http\RedirectResponse
+    private function blockedByMissingSeniorApproval(): ?RedirectResponse
     {
         $chain = app(ApprovalChainService::class);
         $seniorStep = $chain->highestConfiguredStep('invoice');
@@ -997,7 +1009,7 @@ class InvoiceController extends Controller
         $sum = round(collect($data['installments'])->sum('amount'), 2);
 
         if (abs($sum - round((float) $invoice->total, 2)) > 0.01) {
-            return back()->withErrors(['installments' => __('The installment amounts must add up to the invoice total (:total).', ['total' => \App\Support\Money::format($invoice->total)])])->withInput();
+            return back()->withErrors(['installments' => __('The installment amounts must add up to the invoice total (:total).', ['total' => Money::format($invoice->total)])])->withInput();
         }
 
         DB::transaction(function () use ($invoice, $data) {
@@ -1053,8 +1065,8 @@ class InvoiceController extends Controller
     {
         abort_unless($attachment->attachable_type === Invoice::class && $attachment->attachable_id === $invoice->id, 404);
 
-        if (! in_array($invoice->status, ['draft', 'cancelled'], true) && \App\Support\RecordRetentionPolicy::isWithinRetentionWindow($invoice->issue_date)) {
-            return back()->withErrors(['attachment' => __('This invoice is within the :years-year record retention period required by Saudi VAT law — its attachments cannot be removed.', ['years' => \App\Support\RecordRetentionPolicy::RETENTION_YEARS])]);
+        if (! in_array($invoice->status, ['draft', 'cancelled'], true) && RecordRetentionPolicy::isWithinRetentionWindow($invoice->issue_date)) {
+            return back()->withErrors(['attachment' => __('This invoice is within the :years-year record retention period required by Saudi VAT law — its attachments cannot be removed.', ['years' => RecordRetentionPolicy::RETENTION_YEARS])]);
         }
 
         Storage::disk('public')->delete($attachment->path);
@@ -1270,7 +1282,7 @@ class InvoiceController extends Controller
                 if (! $value) {
                     return;
                 }
-                $prepayment = \App\Models\PrepaymentInvoice::where('company_id', $companyId)->find($value);
+                $prepayment = PrepaymentInvoice::where('company_id', $companyId)->find($value);
                 if (! $prepayment || $prepayment->status !== 'issued') {
                     $fail(__('This prepayment invoice is not available to apply — it must be issued (not draft/cancelled).'));
                 } elseif ((string) $prepayment->client_id !== (string) $request->input('client_id')) {

@@ -139,4 +139,26 @@ class Bill extends Model
     {
         return $this->balanceDue() <= 0;
     }
+
+    /**
+     * "Add a default 'Unpaid' status for new... bills (currently only
+     * 'Paid' and 'Partially Paid' exist)" — unlike Invoice, a Bill's own
+     * `status` column never tracked payment progress at all (draft/
+     * pending_approval/posted/void only); amount_paid/balanceDue() were
+     * shown as bare numbers with no status label. Null for a draft/void/
+     * pending-approval bill — there's no real payable to speak of until
+     * it's actually posted.
+     */
+    public function paymentStatus(): ?string
+    {
+        if ($this->status !== 'posted') {
+            return null;
+        }
+
+        return match (true) {
+            (float) $this->amount_paid <= 0.004 => 'unpaid',
+            $this->isFullyPaid() => 'paid',
+            default => 'partially_paid',
+        };
+    }
 }

@@ -135,7 +135,7 @@
                 </div>
                 <div class="grid sm:grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Financial account') }}</label>
+                        <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Credit Account (Money Out)') }}</label>
                         <select name="bank_account_id" required class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
                             <option value="">{{ __('Select an account') }}</option>
                             @foreach ($accounts as $account)
@@ -144,7 +144,7 @@
                         </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Counter account (optional)') }}</label>
+                        <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Debit Account (optional)') }}</label>
                         <select name="counter_account_id" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
                             <option value="">{{ __('Automatic') }}</option>
                             @foreach ($glAccounts as $gl)

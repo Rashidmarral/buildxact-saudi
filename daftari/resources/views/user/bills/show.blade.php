@@ -7,6 +7,7 @@
     <div class="flex items-center gap-3">
         <h2 class="text-lg font-semibold text-slate-900">{{ $bill->bill_number }}</h2>
         @include('user.bills.partials.status-badge', ['status' => $bill->status])
+        @include('user.bills.partials.payment-status-badge', ['paymentStatus' => $bill->paymentStatus()])
     </div>
     <div class="flex items-center gap-3">
         @if ($bill->status === 'draft')

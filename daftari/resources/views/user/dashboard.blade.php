@@ -449,7 +449,7 @@
                         <td class="px-6 py-3">{{ $invoice->displayClientName() }}</td>
                         <td class="px-6 py-3 text-slate-500">{{ \App\Support\PlatformFormat::date($invoice->issue_date) }}</td>
                         <td class="px-6 py-3 font-medium">{{ \App\Support\Money::format($invoice->total) }}</td>
-                        <td class="px-6 py-3">@include('user.invoices.partials.status-badge', ['status' => $invoice->status])</td>
+                        <td class="px-6 py-3">@include('user.invoices.partials.status-badge', ['status' => $invoice->status, 'amountPaid' => $invoice->amount_paid])</td>
                     </tr>
                 @endforeach
             </tbody>

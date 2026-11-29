@@ -7,7 +7,7 @@
     <form method="GET" class="flex items-center gap-2">
         <select name="status" onchange="this.form.submit()" class="rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
             <option value="">{{ __('All statuses') }}</option>
-            @foreach (['draft' => __('Draft'), 'sent' => __('Sent'), 'paid' => __('Paid'), 'partially_paid' => __('Partially paid'), 'overdue' => __('Overdue'), 'cancelled' => __('Cancelled')] as $value => $label)
+            @foreach (['draft' => __('Draft'), 'sent' => __('Sent'), 'unpaid' => __('Unpaid'), 'paid' => __('Paid'), 'partially_paid' => __('Partially paid'), 'overdue' => __('Overdue'), 'cancelled' => __('Cancelled')] as $value => $label)
                 <option value="{{ $value }}" @selected(request('status') === $value)>{{ $label }}</option>
             @endforeach
         </select>
@@ -69,7 +69,7 @@
                             <td class="px-6 py-3">{{ $invoice->issue_date->format('Y-m-d') }}</td>
                             <td class="px-6 py-3">{{ \App\Support\Money::format($invoice->total) }}</td>
                             <td class="px-6 py-3">{{ \App\Support\Money::format(max($invoice->balanceDue(), 0)) }}</td>
-                            <td class="px-6 py-3">@include('user.invoices.partials.status-badge', ['status' => $invoice->status])</td>
+                            <td class="px-6 py-3">@include('user.invoices.partials.status-badge', ['status' => $invoice->status, 'amountPaid' => $invoice->amount_paid])</td>
                             <td class="px-6 py-3" onclick="event.stopPropagation()">
                                 <x-row-actions>
                                     <x-icon-button menu href="{{ route('app.invoices.show', $invoice) }}" icon="eye" title="{{ __('View') }}" />

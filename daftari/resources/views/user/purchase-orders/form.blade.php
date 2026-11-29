@@ -275,18 +275,16 @@ function populateUnitOptions(tr, itemId, selectedUnitId) {
     const catalogItem = CATALOG.find(c => String(c.id) === String(itemId));
 
     if (catalogItem) {
-        // A previously-saved line can reference a unit that isn't (or
-        // is no longer) one of this item's own configured units — e.g.
-        // a freeform line saved in a unit before it had a catalog item
-        // of its own, or the item's units were edited after this
-        // document was saved. Keep that unit selectable instead of
-        // silently falling back to whichever unit happens to be first
-        // in the list, with no way to pick it back on edit.
-        let options = catalogItem.units;
-        if (selectedUnitId && ! options.some(u => String(u.id) === String(selectedUnitId))) {
-            const extra = ALL_UNITS.find(u => String(u.id) === String(selectedUnitId));
-            if (extra) options = options.concat([{ id: extra.id, label: extra.label }]);
-        }
+        // The dropdown must always offer every unit the company has
+        // configured (PCS, KG, HRS, ...), not just the handful this one
+        // item happens to have a price override for — picking a catalog
+        // item used to narrow the list down to its own units alone,
+        // silently hiding the rest. A unit the item does have its own
+        // price for (its base unit, or one from Item Units) still gets
+        // that price auto-filled on selection; any other company unit is
+        // still fully selectable, just with no price pre-filled.
+        const priceByUnit = new Map(catalogItem.units.map(u => [String(u.id), u.price]));
+        const options = ALL_UNITS.map(u => ({ id: u.id, label: u.label, price: priceByUnit.get(String(u.id)) }));
 
         if (! options.length) {
             unitSelect.innerHTML = '';
@@ -296,7 +294,10 @@ function populateUnitOptions(tr, itemId, selectedUnitId) {
 
         unitSelect.disabled = false;
         unitSelect.innerHTML = options.map(u => `<option value="${u.id}"${u.price !== undefined ? ` data-price="${u.price}"` : ''}>${u.label}</option>`).join('');
-        unitSelect.value = selectedUnitId || options[0].id;
+        // Defaults to the item's own base/first configured unit (not
+        // just whichever unit happens to be first company-wide) when
+        // this is a brand-new line with nothing already selected.
+        unitSelect.value = selectedUnitId || catalogItem.units[0]?.id || options[0].id;
         return;
     }
 
