@@ -80,6 +80,27 @@
     @endforeach
 </div>
 
+<div class="bg-white rounded-xl border border-slate-100 p-6 mt-6">
+    <h3 class="font-semibold text-slate-900 mb-1">{{ __('Year-end closing checklist') }}</h3>
+    <p class="text-sm text-slate-600 mb-4">{{ __('Walk through this before closing the books for this period — unlike the sections above, every item shows here whether it passes or not.') }}</p>
+    <ul class="divide-y divide-slate-50 border-t border-slate-100">
+        @foreach ($closingChecklist as $item)
+            <li class="py-3 flex items-start justify-between gap-3">
+                <div class="flex items-start gap-3">
+                    <span class="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-bold {{ $item['ok'] ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700' }}">{{ $item['ok'] ? '✓' : '!' }}</span>
+                    <div>
+                        <p class="text-sm font-medium text-slate-800">{{ $item['label'] }}</p>
+                        <p class="text-xs text-slate-500 mt-0.5">{{ $item['detail'] }}</p>
+                    </div>
+                </div>
+                @if ($item['url'])
+                    <x-icon-button href="{{ $item['url'] }}" icon="eye" title="{{ __('View') }}" />
+                @endif
+            </li>
+        @endforeach
+    </ul>
+</div>
+
 <x-list-toolbar>
 <div class="bg-white rounded-xl border border-slate-100 p-6 mt-6">
     <div class="flex flex-wrap items-center justify-between gap-3 mb-1">

@@ -32,14 +32,16 @@ class CompanyAuditController extends Controller
         $result = $audit->run($company, $period['from'], $period['to']);
 
         if ($request->query('export') === 'csv') {
+            $checklistRows = $result['closing_checklist']->map(fn (array $item) => [__('Closing checklist'), $item['ok'] ? __('OK') : __('Warning'), $item['label'], $item['detail']]);
+
             return $this->csvResponse('company-audit.csv', [__('Section'), __('Status'), __('Finding'), __('Summary')],
-                collect($result['sections'])->flatMap(function (array $section) {
+                $checklistRows->concat(collect($result['sections'])->flatMap(function (array $section) {
                     if ($section['items']->isEmpty()) {
                         return [[$section['label'], ucfirst($section['status']), '', $section['summary']]];
                     }
 
                     return $section['items']->map(fn (array $item) => [$section['label'], ucfirst($section['status']), $item['label'], $section['summary']]);
-                }));
+                })));
         }
 
         if ($request->query('export') === 'pdf') {
@@ -47,6 +49,7 @@ class CompanyAuditController extends Controller
                 'company' => $company,
                 'period' => $period,
                 'overallStatus' => $result['overall_status'],
+                'closingChecklist' => $result['closing_checklist'],
                 'sections' => $result['sections'],
                 'transactions' => $result['transactions'],
                 'transactionTotals' => $result['transaction_totals'],
@@ -60,6 +63,7 @@ class CompanyAuditController extends Controller
             'company' => $company,
             'period' => $period,
             'overallStatus' => $result['overall_status'],
+            'closingChecklist' => $result['closing_checklist'],
             'sections' => $result['sections'],
             'transactions' => $result['transactions'],
             'transactionTotals' => $result['transaction_totals'],

@@ -62,6 +62,25 @@
         </div>
     @endforeach
 
+    <div class="section">
+        <div class="section-title">{{ __('Year-end closing checklist') }}</div>
+        <p class="summary">{{ __('Unlike the sections above, every item here shows whether it passes or not.') }}</p>
+        <table>
+            <thead>
+                <tr><th>{{ __('Item') }}</th><th>{{ __('Status') }}</th><th>{{ __('Detail') }}</th></tr>
+            </thead>
+            <tbody>
+                @foreach ($closingChecklist as $item)
+                    <tr>
+                        <td>{{ $item['label'] }}</td>
+                        <td><span class="badge {{ $item['ok'] ? 'ok' : 'warning' }}">{{ $item['ok'] ? __('OK') : __('Warning') }}</span></td>
+                        <td>{{ $item['detail'] }}</td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+
     <div class="section page-break">
         <div class="section-title">{{ __('Transaction detail') }} <span class="entry-meta">({{ $transactions->count() }} {{ __('entries') }})</span></div>
         <p class="summary">{{ __('Every posted transaction in this period, with the accounts each one debited and credited.') }}</p>

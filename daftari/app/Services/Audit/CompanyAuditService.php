@@ -2,12 +2,14 @@
 
 namespace App\Services\Audit;
 
+use App\Models\Account;
 use App\Models\AdvanceCreditApplication;
 use App\Models\Bill;
 use App\Models\Company;
 use App\Models\CreditNote;
 use App\Models\DebitNote;
 use App\Models\Expense;
+use App\Models\FixedAsset;
 use App\Models\Invoice;
 use App\Models\JournalEntry;
 use App\Models\PrepaymentInvoice;
@@ -39,7 +41,7 @@ class CompanyAuditService
     public function __construct(private readonly FinancialReportService $reports) {}
 
     /**
-     * @return array{overall_status: string, sections: array<int, array{key: string, label: string, status: string, summary: string, items: Collection}>, transactions: Collection, transaction_totals: array{debit: float, credit: float}}
+     * @return array{overall_status: string, sections: array<int, array{key: string, label: string, status: string, summary: string, items: Collection}>, closing_checklist: Collection, transactions: Collection, transaction_totals: array{debit: float, credit: float}}
      */
     public function run(Company $company, Carbon $from, Carbon $to): array
     {
@@ -53,6 +55,8 @@ class CompanyAuditService
             $this->companyProfileSection($company),
         ]));
 
+        $closingChecklist = $this->closingChecklist($company, $from, $to);
+
         $overallStatus = 'ok';
         foreach ($sections as $section) {
             if ($section['status'] === 'critical') {
@@ -64,11 +68,18 @@ class CompanyAuditService
             }
         }
 
+        // Deliberately left out of $overallStatus: the sections above are
+        // "something looks structurally wrong," which is what that
+        // ok/warning/critical banner is for; the closing checklist is
+        // "did you do this routine task yet" — a to-do an owner works
+        // through over the course of a period, not a mistake to flag the
+        // whole audit as not-ready over.
         $transactions = $this->transactions($company, $from, $to);
 
         return [
             'overall_status' => $overallStatus,
             'sections' => $sections,
+            'closing_checklist' => $closingChecklist,
             'transactions' => $transactions,
             'transaction_totals' => [
                 'debit' => round((float) $transactions->sum(fn (JournalEntry $e) => $e->totalDebit()), 2),
@@ -500,6 +511,137 @@ class CompanyAuditService
                 ? __('Every eligible document in this period has been cleared or reported to ZATCA.')
                 : __(':count document(s) in this period have not been cleared or reported to ZATCA yet.', ['count' => $unsynced->count()]),
             'items' => $unsynced,
+        ];
+    }
+
+    /**
+     * "Generate a pre-closing checklist" — a different shape from every
+     * section above: those only ever list a *problem*, so a clean company
+     * shows nothing at all for them. A closing checklist is meant to be
+     * read start to finish regardless of outcome — every item renders
+     * with its own pass/fail, so "yes, I checked this and it's fine" is
+     * as visible as "no, this still needs doing."
+     *
+     * @return Collection<int, array{key: string, label: string, ok: bool, detail: string, url: ?string}>
+     */
+    public function closingChecklist(Company $company, Carbon $from, Carbon $to): Collection
+    {
+        return collect([
+            $this->billsEnteredCheck($company, $from, $to),
+            $this->depreciationPostedCheck($company, $to),
+            $this->vatReconciledCheck($company, $from, $to),
+            $this->drawingsClassifiedCheck($company),
+        ]);
+    }
+
+    /**
+     * "confirm all 2026 supplier bills have been entered" — this app has
+     * no way to know about a bill that was never entered at all, so the
+     * closest verifiable proxy is: nothing for this period is sitting
+     * half-entered in draft, never posted to the ledger.
+     */
+    private function billsEnteredCheck(Company $company, Carbon $from, Carbon $to): array
+    {
+        $draftCount = Bill::where('company_id', $company->id)
+            ->where('status', 'draft')
+            ->whereBetween('bill_date', [$from, $to])
+            ->count();
+
+        return [
+            'key' => 'bills_entered',
+            'label' => __('All supplier bills for this period have been entered and posted'),
+            'ok' => $draftCount === 0,
+            'detail' => $draftCount === 0
+                ? __('No draft (unposted) bills are sitting in this period.')
+                : __(':count bill(s) for this period are still in draft and have not been posted.', ['count' => $draftCount]),
+            'url' => route('app.bills.index'),
+        ];
+    }
+
+    /**
+     * "confirm all depreciation has been posted" — AssetDepreciationService
+     * posts one straight-line month at a time, incrementing
+     * FixedAsset::accumulated_depreciation as it goes, so comparing that
+     * running total against how many months *should* have elapsed since
+     * acquisition (capped at the asset's useful life and its full
+     * depreciable base) catches an asset the monthly job never ran for —
+     * a mapping that was missing at the time, a company that paused
+     * billing, and so on.
+     */
+    private function depreciationPostedCheck(Company $company, Carbon $to): array
+    {
+        $behind = FixedAsset::where('company_id', $company->id)
+            ->where('status', 'active')
+            ->where('acquisition_date', '<=', $to)
+            ->get()
+            ->filter(function (FixedAsset $asset) use ($to) {
+                $monthsElapsed = min($asset->acquisition_date->diffInMonths($to) + 1, $asset->useful_life_years * 12);
+                $expected = min($asset->depreciableBase(), round($asset->monthlyDepreciation() * $monthsElapsed, 2));
+
+                return (float) $asset->accumulated_depreciation < $expected - 0.01;
+            });
+
+        return [
+            'key' => 'depreciation_posted',
+            'label' => __('Depreciation has been posted through the end of this period for every active fixed asset'),
+            'ok' => $behind->isEmpty(),
+            'detail' => $behind->isEmpty()
+                ? __('Every active fixed asset is caught up on depreciation.')
+                : __(':count fixed asset(s) are behind schedule on depreciation — run it to catch them up.', ['count' => $behind->count()]),
+            'url' => route('app.fixed-assets.index'),
+        ];
+    }
+
+    /**
+     * "confirm VAT Input has been reconciled with ZATCA filings" —
+     * mirrors vatReconciliationSection()'s own gating, but spells out the
+     * two different reasons that section can go quiet: not applicable
+     * (no VAT number) is a pass; applicable but never actually used yet
+     * is explicitly a fail, not silence.
+     */
+    private function vatReconciledCheck(Company $company, Carbon $from, Carbon $to): array
+    {
+        $label = __('VAT Input has been reconciled with ZATCA filings');
+
+        if (! $company->vat_number) {
+            return ['key' => 'vat_reconciled', 'label' => $label, 'ok' => true, 'detail' => __('Not applicable — this company is not VAT-registered.'), 'url' => null];
+        }
+
+        if (! VatReturnPeriod::where('company_id', $company->id)->exists()) {
+            return ['key' => 'vat_reconciled', 'label' => $label, 'ok' => false, 'detail' => __('No VAT return period has been recorded as filed yet.'), 'url' => route('app.reports.vat-returns.index')];
+        }
+
+        $section = $this->vatReconciliationSection($company, $from, $to);
+
+        return ['key' => 'vat_reconciled', 'label' => $label, 'ok' => $section['status'] === 'ok', 'detail' => $section['summary'], 'url' => route('app.reports.vat-returns.index')];
+    }
+
+    /**
+     * "confirm Owner's Drawings have been classified as equity deductions
+     * (not expenses)" — this session's own earlier contra-equity fix
+     * already makes the system's own Owner's Drawings account (seeded as
+     * type 'equity', normal_balance 'debit', is_contra true) correct by
+     * construction; what this actually guards against is a *custom*
+     * drawings-style account someone added by hand under the wrong type,
+     * which would silently understate profit (an owner's personal
+     * withdrawal posted as a business expense) rather than reduce equity.
+     */
+    private function drawingsClassifiedCheck(Company $company): array
+    {
+        $misclassified = Account::where('company_id', $company->id)
+            ->where('is_active', true)
+            ->where('type', 'expense')
+            ->where(fn ($q) => $q->where('name', 'like', '%drawing%')->orWhere('name', 'like', '%owner withdrawal%'))
+            ->get();
+
+        return [
+            'key' => 'drawings_classified',
+            'label' => __("Owner's Drawings is classified as an equity deduction, not an expense"),
+            'ok' => $misclassified->isEmpty(),
+            'detail' => $misclassified->isEmpty()
+                ? __('No drawings-style account is coded as an expense.')
+                : __(':accounts is coded as an expense — a personal/owner withdrawal belongs in Equity, not Expenses.', ['accounts' => $misclassified->pluck('name')->implode(', ')]),
+            'url' => route('app.accounts.index'),
         ];
     }
 
