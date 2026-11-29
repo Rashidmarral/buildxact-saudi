@@ -28,15 +28,27 @@
         <tr class="border-b border-slate-50 hover:bg-slate-50 transition-colors">
             <td class="px-5 py-2 text-slate-400 tabular-nums">{{ $row['account']?->code }}</td>
             <td class="px-5 py-2 text-slate-700">{{ $row['account']?->name ?? $row['label'] }}</td>
-            <td class="px-5 py-2 text-end tabular-nums">{{ number_format(abs($row['balance']), 2) }} {{ $row['account']?->drCrSuffix($row['balance']) ?? ($row['balance'] >= 0 ? __('Cr') : __('Dr')) }}</td>
+            {{-- A contra account (Accumulated Depreciation, Owner's
+                 Drawings) shows as a plain negative number instead of the
+                 usual abs()+Dr/Cr suffix — it's a deduction line, not an
+                 ordinary balance, and 'contribution' is already its
+                 correctly-signed figure (see
+                 FinancialReportService::contraAdjustedBalance()). --}}
+            <td class="px-5 py-2 text-end tabular-nums">
+                @if ($row['account']?->is_contra)
+                    {{ number_format($row['contribution'], 2) }}
+                @else
+                    {{ number_format(abs($row['balance']), 2) }} {{ $row['account']?->drCrSuffix($row['balance']) ?? ($row['balance'] >= 0 ? __('Cr') : __('Dr')) }}
+                @endif
+            </td>
             @if ($hasPrior)
-                <td class="px-5 py-2 text-end tabular-nums text-slate-400">{{ number_format(abs($row['priorAmount'] ?? 0), 2) }}</td>
+                <td class="px-5 py-2 text-end tabular-nums text-slate-400">{{ number_format($row['account']?->is_contra ? ($row['priorAmount'] ?? 0) : abs($row['priorAmount'] ?? 0), 2) }}</td>
             @endif
         </tr>
     @endforeach
     <tr class="border-b border-slate-100 font-semibold text-slate-600 {{ $style['soft'] }}">
         <td colspan="2" class="px-5 py-2">{{ __('Total of :category', ['category' => $categoryLabel]) }}</td>
-        <td class="px-5 py-2 text-end tabular-nums">{{ number_format(abs((float) $categoryRows->sum('balance')), 2) }}</td>
+        <td class="px-5 py-2 text-end tabular-nums">{{ number_format(abs((float) $categoryRows->sum('contribution')), 2) }}</td>
         @if ($hasPrior)
             <td class="px-5 py-2 text-end tabular-nums text-slate-400">{{ number_format(abs((float) $categoryRows->sum('priorAmount')), 2) }}</td>
         @endif
@@ -46,7 +58,7 @@
 @endforelse
 <tr class="border-b-2 border-slate-200 font-bold {{ $style['text'] }} {{ $style['soft'] }}">
     <td colspan="2" class="px-5 py-2.5">{{ __('Total of :section', ['section' => $label]) }}</td>
-    <td class="px-5 py-2.5 text-end tabular-nums">{{ number_format(abs((float) $rows->sum('balance')), 2) }}</td>
+    <td class="px-5 py-2.5 text-end tabular-nums">{{ number_format(abs((float) $rows->sum('contribution')), 2) }}</td>
     @if ($hasPrior)
         <td class="px-5 py-2.5 text-end tabular-nums text-slate-400">{{ number_format(abs((float) $rows->sum('priorAmount')), 2) }}</td>
     @endif

@@ -512,12 +512,7 @@ class FinancialReportService
      */
     private function contraAdjustedBalance(Account $account, float $signedBalance): float
     {
-        $naturalNormalBalance = match ($account->type) {
-            'liability', 'equity', 'revenue' => 'credit',
-            default => 'debit',
-        };
-
-        return $account->normal_balance === $naturalNormalBalance ? $signedBalance : -$signedBalance;
+        return $account->is_contra ? -$signedBalance : $signedBalance;
     }
 
     /**
@@ -640,8 +635,17 @@ class FinancialReportService
             ->orderBy('code')
             ->get()
             ->map(function (Account $account) use ($openingAsOf, $to) {
-                $opening = $this->accountBalanceAsOf($account, $openingAsOf);
-                $closing = $this->accountBalanceAsOf($account, $to);
+                // A contra-equity account (Owner's Drawings: type
+                // 'equity', normal_balance 'debit') reduces total equity
+                // rather than adding to it — opening/closing (and the
+                // movement derived from them) are shown signed negative
+                // directly here, not abs()'d with a separate Dr/Cr
+                // suffix like the Balance Sheet's own 'balance' field,
+                // since this report has never used that convention; see
+                // Account::is_contra / FinancialReportService::
+                // contraAdjustedBalance().
+                $opening = $this->contraAdjustedBalance($account, $this->accountBalanceAsOf($account, $openingAsOf));
+                $closing = $this->contraAdjustedBalance($account, $this->accountBalanceAsOf($account, $to));
 
                 return ['account' => $account, 'opening' => $opening, 'movement' => round($closing - $opening, 2), 'closing' => $closing];
             })

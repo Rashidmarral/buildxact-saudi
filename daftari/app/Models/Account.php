@@ -15,6 +15,37 @@ class Account extends Model
         'company_id', 'code', 'name', 'name_ar', 'type', 'category', 'parent_account_id', 'normal_balance', 'is_system', 'is_active',
     ];
 
+    protected static function booted(): void
+    {
+        // "Ensure the 'Owner's Drawings' account is explicitly flagged
+        // as a Contra-Equity account" — is_contra is never user-set
+        // (not in $fillable) and never needs to be: it's purely a
+        // restatement of type+normal_balance, kept in sync automatically
+        // on every save so it can't drift out of step with them, however
+        // an account gets created (a controller, a seeder, glAccount()
+        // lazily creating one elsewhere).
+        static::saving(function (Account $account) {
+            $account->is_contra = $account->normal_balance !== self::naturalNormalBalanceForType($account->type);
+        });
+    }
+
+    /**
+     * The side of the ledger a given account type normally carries a
+     * balance on — asset/expense accounts normally debit, liability/
+     * equity/revenue accounts normally credit. An account whose own
+     * normal_balance doesn't match this for its type is a contra account
+     * (Accumulated Depreciation: type 'asset', normal_balance 'credit';
+     * Owner's Drawings: type 'equity', normal_balance 'debit') — see
+     * is_contra above and FinancialReportService::contraAdjustedBalance().
+     */
+    public static function naturalNormalBalanceForType(string $type): string
+    {
+        return match ($type) {
+            'liability', 'equity', 'revenue' => 'credit',
+            default => 'debit', // asset, expense
+        };
+    }
+
     /**
      * The sub-heading a grouped Trial Balance/Balance Sheet files this
      * account's code under — see the 2026_12_03 migration's note. Only
@@ -54,6 +85,7 @@ class Account extends Model
         return [
             'is_system' => 'boolean',
             'is_active' => 'boolean',
+            'is_contra' => 'boolean',
         ];
     }
 

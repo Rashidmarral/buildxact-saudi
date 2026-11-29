@@ -467,9 +467,13 @@ class ReportController extends Controller
         $priorData = $priorAsOf ? $reportService->balanceSheet($company, $priorAsOf) : null;
 
         if ($priorData) {
-            $data['assets'] = $reportService->mergeComparison($data['assets'], $priorData['assets'], 'balance');
-            $data['liabilities'] = $reportService->mergeComparison($data['liabilities'], $priorData['liabilities'], 'balance');
-            $data['equity'] = $reportService->mergeComparison($data['equity'], $priorData['equity'], 'balance');
+            // 'contribution', not 'balance' — priorAmount feeds the same
+            // category/section subtotals a contra account (Accumulated
+            // Depreciation, Owner's Drawings) must subtract from, not add
+            // to (see FinancialReportService::balanceSheet()).
+            $data['assets'] = $reportService->mergeComparison($data['assets'], $priorData['assets'], 'contribution');
+            $data['liabilities'] = $reportService->mergeComparison($data['liabilities'], $priorData['liabilities'], 'contribution');
+            $data['equity'] = $reportService->mergeComparison($data['equity'], $priorData['equity'], 'contribution');
             $data['priorTotalAssets'] = $priorData['totalAssets'];
             $data['priorTotalLiabilities'] = $priorData['totalLiabilities'];
             $data['priorTotalEquity'] = $priorData['totalEquity'];
