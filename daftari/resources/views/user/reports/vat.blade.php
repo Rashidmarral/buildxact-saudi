@@ -10,12 +10,22 @@
     </div>
     <div class="flex gap-2">
         @if ($vatOutputAccount && $netTaxPosition > 0.005)
-            <a href="{{ route('app.payment-vouchers.create', [
-                'counter_account_id' => $vatOutputAccount->id,
-                'amount' => number_format($netTaxPosition, 2, '.', ''),
-                'payee_name' => 'ZATCA',
-                'notes' => __('VAT payment for :from to :to', ['from' => $period['from']->format('Y-m-d'), 'to' => $period['to']->format('Y-m-d')]),
-            ]) }}" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Record VAT payment') }}</a>
+            {{--
+                Audit finding: this used to jump straight to a generic
+                Payment Voucher pre-filled with the net amount — a single
+                "debit VAT Output, credit Bank" entry that never actually
+                relieves the VAT Input account, so Input Tax balances
+                never clear and Output Tax is only ever partially debited
+                (see docs/audit/VAT_RECONCILIATION_GUIDE.md's own note on
+                this exact divergence). "VAT Return Filings" is the real,
+                correct path: it records this period (carrying forward
+                any unused input-tax credit from a prior low/no-sales
+                quarter automatically — see VatReturnPeriodController's
+                own docblock) and its own "Record SADAD Payment" button
+                posts both the netting entry and the payment entry
+                together, so nothing is left half-cleared in the ledger.
+            --}}
+            <a href="{{ route('app.reports.vat-returns.create', ['custom' => 1, 'period_start' => $period['from']->format('Y-m-d'), 'period_end' => $period['to']->format('Y-m-d')]) }}" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('File VAT Return for this period') }}</a>
         @endif
         <a href="{{ route('app.reports.vat', array_merge(request()->query(), ['export' => 'csv'])) }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('CSV') }}</a>
         <a href="{{ route('app.reports.vat', array_merge(request()->query(), ['export' => 'excel'])) }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Excel') }}</a>

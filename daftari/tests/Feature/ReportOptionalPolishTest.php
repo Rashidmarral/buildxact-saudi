@@ -4,9 +4,11 @@ namespace Tests\Feature;
 
 use App\Models\Account;
 use App\Models\AccountMapping;
-use App\Models\Company;
-use App\Models\Supplier;
 use App\Models\Bill;
+use App\Models\Client;
+use App\Models\Company;
+use App\Models\Invoice;
+use App\Models\Supplier;
 use App\Models\User;
 use App\Services\Accounting\LedgerPostingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -58,8 +60,8 @@ class ReportOptionalPolishTest extends TestCase
     public function test_the_traditional_t_account_layout_balances_both_sides(): void
     {
         [$company, $owner] = $this->makeCompanyAndOwner();
-        $client = \App\Models\Client::create(['company_id' => $company->id, 'name' => 'Al Jeul Construction']);
-        $invoice = \App\Models\Invoice::create([
+        $client = Client::create(['company_id' => $company->id, 'name' => 'Al Jeul Construction']);
+        $invoice = Invoice::create([
             'company_id' => $company->id, 'client_id' => $client->id, 'invoice_number' => 'INV-1',
             'issue_date' => now(), 'status' => 'sent', 'currency' => 'SAR',
             'subtotal' => 10000, 'vat_total' => 1500, 'total' => 11500, 'amount_paid' => 0,
@@ -70,31 +72,41 @@ class ReportOptionalPolishTest extends TestCase
         $page->assertOk()->assertSee('Dr (Expenses)')->assertSee('Cr (Revenue)')->assertSee('Net Profit c/d');
     }
 
-    public function test_vat_report_shows_a_record_payment_link_prefilled_with_the_vat_output_account_and_amount_when_payable(): void
+    /**
+     * Audit finding: the quick-link used to jump straight to a generic
+     * Payment Voucher pre-filled with the net amount — a single "debit
+     * VAT Output, credit Bank" entry that never actually relieves the
+     * VAT Input account (see docs/audit/VAT_RECONCILIATION_GUIDE.md's
+     * own note on this exact GL-vs-report divergence). It now points to
+     * "VAT Return Filings" instead — the real, correct path: it records
+     * the period (carrying forward any unused input-tax credit from a
+     * prior low/no-sales quarter automatically), and its own "Record
+     * SADAD Payment" button posts both the netting entry and the
+     * payment entry together.
+     */
+    public function test_vat_report_links_to_filing_this_periods_vat_return_when_payable(): void
     {
         [$company, $owner] = $this->makeCompanyAndOwner();
-        $client = \App\Models\Client::create(['company_id' => $company->id, 'name' => 'Al Jeul Construction']);
-        $invoice = \App\Models\Invoice::create([
+        $client = Client::create(['company_id' => $company->id, 'name' => 'Al Jeul Construction']);
+        $invoice = Invoice::create([
             'company_id' => $company->id, 'client_id' => $client->id, 'invoice_number' => 'INV-1',
             'issue_date' => now(), 'status' => 'sent', 'currency' => 'SAR',
             'subtotal' => 10000, 'vat_total' => 1500, 'total' => 11500, 'amount_paid' => 0,
         ]);
         app(LedgerPostingService::class)->postInvoiceIssued($invoice->fresh());
 
-        $vatOutput = \App\Models\AccountMapping::resolve($company->id, 'VAT_OUTPUT');
-
         $page = $this->actingAs($owner)->get(route('app.reports.vat'));
+
         $page->assertOk()
-            ->assertSee('Record VAT payment')
-            ->assertSee('counter_account_id='.$vatOutput->id, false)
-            ->assertSee('amount=1500.00', false)
-            ->assertSee('payee_name=ZATCA', false);
+            ->assertSee('File VAT Return for this period')
+            ->assertSee(route('app.reports.vat-returns.create'), false);
+        $page->assertDontSee('Record VAT payment');
     }
 
     public function test_the_prefilled_link_actually_fills_in_the_payment_voucher_form(): void
     {
         [$company, $owner] = $this->makeCompanyAndOwner();
-        $vatOutput = \App\Models\AccountMapping::resolve($company->id, 'VAT_OUTPUT');
+        $vatOutput = AccountMapping::resolve($company->id, 'VAT_OUTPUT');
 
         $page = $this->actingAs($owner)->get(route('app.payment-vouchers.create', [
             'counter_account_id' => $vatOutput->id,
