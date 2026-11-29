@@ -20,6 +20,8 @@ use App\Models\JournalEntryLine;
 use App\Models\PaymentMode;
 use App\Models\PaymentVoucher;
 use App\Models\PosPayment;
+use App\Models\Project;
+use App\Models\ProjectCost;
 use App\Models\ReceiptVoucher;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
@@ -1368,6 +1370,99 @@ class FinancialReportService
             'rows' => $rows,
             'totalIncome' => round((float) $rows->sum('income'), 2),
             'totalExpenses' => round((float) $rows->sum('expenses'), 2),
+        ];
+    }
+
+    /**
+     * "Create a report that groups Revenue and Expenses by Project ID.
+     * It must calculate the Gross Profit per project by subtracting
+     * COGS (Subbase, Asphalt) and Direct Costs from the Project
+     * Revenue" — Project itself already has revenue()/costs()/margin()
+     * for its own all-time overview page, but nothing listed every
+     * project side by side for one period, and costs() lumps everything
+     * into one figure. This keeps the three cost sources Project::costs()
+     * already draws on, but period-scoped and split apart:
+     *
+     *   Gross Profit = Revenue − COGS (ProjectCost: labour/materials/
+     *                  subcontracts/equipment/other cost-head entries —
+     *                  a subbase or asphalt delivery is a 'materials'
+     *                  ProjectCost) − Direct Costs (posted supplier
+     *                  Bills tied to the project — a subcontractor's own
+     *                  bill for site work)
+     *   Net Profit   = Gross Profit − Operating Expenses (project-tagged
+     *                  Expense records — overhead like a site office
+     *                  cost, kept out of Gross Profit on purpose)
+     *
+     * A project with zero activity in the period is left out — otherwise
+     * every project ever created would clutter a report scoped to one
+     * month or quarter.
+     *
+     * @return array{rows: Collection<int, array{project: Project, revenue: float, cogs: float, directCosts: float, grossProfit: float, grossMarginPercent: ?float, operatingExpenses: float, netProfit: float}>, totalRevenue: float, totalCogs: float, totalDirectCosts: float, totalGrossProfit: float, totalOperatingExpenses: float, totalNetProfit: float}
+     */
+    public function projectProfitability(Company $company, Carbon $from, Carbon $to): array
+    {
+        $projects = Project::where('company_id', $company->id)->orderBy('code')->get();
+
+        $revenueByProject = Invoice::where('company_id', $company->id)
+            ->whereNotNull('project_id')
+            ->whereNotIn('status', ['draft', 'cancelled'])
+            ->whereBetween('issue_date', [$from, $to])
+            ->selectRaw('project_id, SUM(total) as total')
+            ->groupBy('project_id')
+            ->pluck('total', 'project_id');
+
+        $cogsByProject = ProjectCost::whereIn('project_id', $projects->pluck('id'))
+            ->whereBetween('cost_date', [$from, $to])
+            ->selectRaw('project_id, SUM(amount) as total')
+            ->groupBy('project_id')
+            ->pluck('total', 'project_id');
+
+        $directCostsByProject = Bill::where('company_id', $company->id)
+            ->whereNotNull('project_id')
+            ->whereNotIn('status', ['draft', 'void'])
+            ->whereBetween('bill_date', [$from, $to])
+            ->selectRaw('project_id, SUM(total) as total')
+            ->groupBy('project_id')
+            ->pluck('total', 'project_id');
+
+        $operatingExpensesByProject = Expense::where('company_id', $company->id)
+            ->whereNotNull('project_id')
+            ->where('status', 'approved')
+            ->whereBetween('expense_date', [$from, $to])
+            ->selectRaw('project_id, SUM(amount) as total')
+            ->groupBy('project_id')
+            ->pluck('total', 'project_id');
+
+        $rows = $projects
+            ->map(function (Project $project) use ($revenueByProject, $cogsByProject, $directCostsByProject, $operatingExpensesByProject) {
+                $revenue = round((float) ($revenueByProject[$project->id] ?? 0), 2);
+                $cogs = round((float) ($cogsByProject[$project->id] ?? 0), 2);
+                $directCosts = round((float) ($directCostsByProject[$project->id] ?? 0), 2);
+                $operatingExpenses = round((float) ($operatingExpensesByProject[$project->id] ?? 0), 2);
+                $grossProfit = round($revenue - $cogs - $directCosts, 2);
+
+                return [
+                    'project' => $project,
+                    'revenue' => $revenue,
+                    'cogs' => $cogs,
+                    'directCosts' => $directCosts,
+                    'grossProfit' => $grossProfit,
+                    'grossMarginPercent' => $revenue > 0.005 ? round($grossProfit / $revenue * 100, 1) : null,
+                    'operatingExpenses' => $operatingExpenses,
+                    'netProfit' => round($grossProfit - $operatingExpenses, 2),
+                ];
+            })
+            ->filter(fn (array $row) => abs($row['revenue']) > 0.005 || abs($row['cogs']) > 0.005 || abs($row['directCosts']) > 0.005 || abs($row['operatingExpenses']) > 0.005)
+            ->values();
+
+        return [
+            'rows' => $rows,
+            'totalRevenue' => round((float) $rows->sum('revenue'), 2),
+            'totalCogs' => round((float) $rows->sum('cogs'), 2),
+            'totalDirectCosts' => round((float) $rows->sum('directCosts'), 2),
+            'totalGrossProfit' => round((float) $rows->sum('grossProfit'), 2),
+            'totalOperatingExpenses' => round((float) $rows->sum('operatingExpenses'), 2),
+            'totalNetProfit' => round((float) $rows->sum('netProfit'), 2),
         ];
     }
 

@@ -484,6 +484,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
         Route::get('ledger-account-statement', [ReportController::class, 'ledgerAccountStatement'])->name('ledger-account-statement');
         Route::get('profit-loss-by-cost-centre', [ReportController::class, 'profitLossByCostCentre'])->name('profit-loss-by-cost-centre');
         Route::get('profit-loss-by-location', [ReportController::class, 'profitLossByLocation'])->name('profit-loss-by-location');
+        Route::get('project-profitability', [ReportController::class, 'projectProfitability'])->name('project-profitability');
         Route::get('payment-mode-statement', [ReportController::class, 'paymentModeStatement'])->name('payment-mode-statement');
         Route::get('payment-mode-balances', [ReportController::class, 'paymentModeBalances'])->name('payment-mode-balances');
         Route::get('customers', [ReportController::class, 'customers'])->name('customers');

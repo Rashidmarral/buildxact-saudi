@@ -1846,6 +1846,57 @@ class ReportController extends Controller
     }
 
     /**
+     * "Create a report that groups Revenue and Expenses by Project ID...
+     * Gross Profit per project by subtracting COGS and Direct Costs from
+     * Project Revenue" — see FinancialReportService::projectProfitability()
+     * for exactly how each project's figures are sourced.
+     */
+    public function projectProfitability(Request $request)
+    {
+        $company = Auth::user()->company;
+        $period = $this->resolvePeriod($request);
+        $data = app(FinancialReportService::class)->projectProfitability($company, $period['from'], $period['to']);
+
+        if ($request->query('export') === 'csv') {
+            return $this->csvResponse('project-profitability.csv',
+                [__('Project'), __('Revenue'), __('COGS'), __('Direct Costs (Bills)'), __('Gross Profit'), __('Gross Margin %'), __('Operating Expenses'), __('Net Profit')],
+                $data['rows']->map(fn (array $r) => [
+                    $r['project']->code.' — '.$r['project']->name,
+                    number_format($r['revenue'], 2, '.', ''), number_format($r['cogs'], 2, '.', ''), number_format($r['directCosts'], 2, '.', ''),
+                    number_format($r['grossProfit'], 2, '.', ''), $r['grossMarginPercent'] !== null ? number_format($r['grossMarginPercent'], 1, '.', '') : '',
+                    number_format($r['operatingExpenses'], 2, '.', ''), number_format($r['netProfit'], 2, '.', ''),
+                ]));
+        }
+
+        if ($request->query('export') === 'excel') {
+            $bytes = app(SimpleTableExcelExporter::class)->export($company, __('Project Profitability'),
+                __('Period: :from to :to', ['from' => $period['from']->format('d M Y'), 'to' => $period['to']->format('d M Y')]),
+                [__('Project'), __('Revenue'), __('COGS'), __('Direct Costs (Bills)'), __('Gross Profit'), __('Gross Margin %'), __('Operating Expenses'), __('Net Profit')],
+                $data['rows']->map(fn (array $r) => [
+                    $r['project']->code.' — '.$r['project']->name, (float) $r['revenue'], (float) $r['cogs'], (float) $r['directCosts'],
+                    fn (int $row) => "=B{$row}-C{$row}-D{$row}",
+                    $r['grossMarginPercent'] ?? 0,
+                    (float) $r['operatingExpenses'],
+                    fn (int $row) => "=E{$row}-G{$row}",
+                ])->all(),
+                [1, 2, 3, 4, 5, 6, 7], totalColumns: [1, 2, 3, 4, 6, 7]);
+
+            return $this->xlsxResponse($bytes, 'project-profitability.xlsx');
+        }
+
+        if ($request->query('export') === 'pdf') {
+            $pdf = app(MpdfRenderer::class)->render('user.reports.pdf.project-profitability', [
+                'company' => $company, 'period' => $period,
+                'template' => $company->defaultTemplateFor('project_profitability'),
+            ] + $data);
+
+            return response($pdf, 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'attachment; filename="project-profitability.pdf"']);
+        }
+
+        return view('user.reports.project-profitability', ['company' => $company, 'period' => $period] + $data);
+    }
+
+    /**
      * "add more... Payment Mode Statement" — see FinancialReportService
      * ::paymentModeStatement()'s own doc block for what counts as a
      * payment mode's own transaction and why a voided sale's payments

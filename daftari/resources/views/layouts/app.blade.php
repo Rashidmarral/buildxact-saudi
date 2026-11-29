@@ -301,6 +301,7 @@
                         @include('partials.nav-subitem', ['route' => 'app.reports.ledger-account-statement', 'label' => __('Ledger Account Statement')])
                         @include('partials.nav-subitem', ['route' => 'app.reports.profit-loss-by-cost-centre', 'label' => __('Profit & Loss by Cost Centre')])
                         @include('partials.nav-subitem', ['route' => 'app.reports.profit-loss-by-location', 'label' => __('Profit & Loss by Location')])
+                        @include('partials.nav-subitem', ['route' => 'app.reports.project-profitability', 'label' => __('Project Profitability')])
                         @include('partials.nav-subitem', ['route' => 'app.reports.payment-mode-statement', 'label' => __('Payment Mode Statement')])
                         @include('partials.nav-subitem', ['route' => 'app.reports.payment-mode-balances', 'label' => __('Payment Mode Balances')])
                         @include('partials.nav-subitem', ['route' => 'app.reports.customers', 'label' => __('Customer Report')])
