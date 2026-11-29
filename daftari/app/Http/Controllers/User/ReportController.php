@@ -520,7 +520,12 @@ class ReportController extends Controller
     {
         return $rows
             ->groupBy(fn ($r) => $r['category'] ?? $r['account']?->category ?? ($r['label'] ?? __('Other')))
-            ->map(fn ($categoryRows) => ['rows' => $categoryRows->values(), 'total' => (float) $categoryRows->sum('balance')]);
+            // 'contribution' (FinancialReportService::balanceSheet()),
+            // not 'balance' — a contra account (e.g. Accumulated
+            // Depreciation under the same "Fixed Assets" category as
+            // Fixed Assets itself) must subtract from this category's
+            // subtotal, not add to it.
+            ->map(fn ($categoryRows) => ['rows' => $categoryRows->values(), 'total' => (float) $categoryRows->sum('contribution')]);
     }
 
     /**

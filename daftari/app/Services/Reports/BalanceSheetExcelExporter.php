@@ -68,7 +68,11 @@ class BalanceSheetExcelExporter
 
                 foreach ($categoryRows as $r) {
                     $sheet->setCellValue('A'.$row, $r['account']?->label() ?? $r['label']);
-                    $sheet->setCellValue('B'.$row, (float) $r['balance']);
+                    // 'contribution', not 'balance' — a contra account
+                    // (e.g. Accumulated Depreciation) must subtract from
+                    // its category's SUM(...) subtotal below, not add to
+                    // it (see FinancialReportService::balanceSheet()).
+                    $sheet->setCellValue('B'.$row, (float) $r['contribution']);
                     if ($hasPrior) {
                         $sheet->setCellValue('C'.$row, (float) ($r['priorAmount'] ?? 0));
                     }
@@ -156,7 +160,9 @@ class BalanceSheetExcelExporter
                     foreach ($category['rows'] as $r) {
                         $sheet->setCellValue('A'.$row, $r['account']?->code ?? '');
                         $sheet->setCellValue('B'.$row, $r['account']?->label() ?? $r['label']);
-                        $sheet->setCellValue($amountColumn.$row, (float) $r['balance']);
+                        // 'contribution', not 'balance' — same reasoning
+                        // as plain() above.
+                        $sheet->setCellValue($amountColumn.$row, (float) $r['contribution']);
                         $this->styleDataRow($sheet, $row, 'A', end($columns), $color['fill']);
                         $row++;
                     }

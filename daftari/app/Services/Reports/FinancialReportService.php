@@ -494,6 +494,33 @@ class FinancialReportService
     }
 
     /**
+     * "Balance Sheet Fix: ensure the Balance Sheet query correctly
+     * calculates Net Book Value (Fixed Assets minus Accumulated
+     * Depreciation)" — $signedBalance (from accountBalanceAsOf() above)
+     * is always positive when an account carries a balance on its own
+     * normal_balance side, which is correct for an ordinary account but
+     * wrong for a contra account: Accumulated Depreciation is type
+     * 'asset' with normal_balance 'credit' specifically so a real
+     * depreciation credit still reads as a positive balance in its own
+     * terms, but that same positive figure must SUBTRACT from Fixed
+     * Assets' total, not add to it — summing 'balance' directly across a
+     * type (as balanceSheet() used to) silently overstated total assets
+     * by the full depreciation balance instead of netting it out. Flips
+     * the sign for any account whose normal_balance doesn't match its
+     * type's own usual direction, so summing this is always correct
+     * regardless of how many ordinary/contra accounts share that type.
+     */
+    private function contraAdjustedBalance(Account $account, float $signedBalance): float
+    {
+        $naturalNormalBalance = match ($account->type) {
+            'liability', 'equity', 'revenue' => 'credit',
+            default => 'debit',
+        };
+
+        return $account->normal_balance === $naturalNormalBalance ? $signedBalance : -$signedBalance;
+    }
+
+    /**
      * Same as accountBalanceAsOf(), restricted to a cost-centre/location
      * dimension via the same $applyFilters closure trialBalanceGrouped()
      * builds — kept separate rather than adding filter params to the
@@ -533,7 +560,11 @@ class FinancialReportService
             ->whereIn('type', ['asset', 'liability', 'equity'])
             ->orderBy('code')
             ->get()
-            ->map(fn (Account $account) => ['account' => $account, 'balance' => $this->accountBalanceAsOf($account, $asOf)])
+            ->map(function (Account $account) use ($asOf) {
+                $balance = $this->accountBalanceAsOf($account, $asOf);
+
+                return ['account' => $account, 'balance' => $balance, 'contribution' => $this->contraAdjustedBalance($account, $balance)];
+            })
             ->filter(fn ($row) => abs($row['balance']) > 0.005)
             ->groupBy(fn ($row) => $row['account']->type);
 
@@ -553,15 +584,25 @@ class FinancialReportService
             $currentYearEarnings = $netIncomeToDate - $priorYearsEarnings;
 
             $equity = $equity
-                ->push(['account' => null, 'key' => 'RETAINED_EARNINGS', 'category' => __('Profit & loss account'), 'label' => __('Retained earnings (prior years)'), 'balance' => $priorYearsEarnings])
-                ->push(['account' => null, 'key' => 'CURRENT_YEAR_EARNINGS', 'category' => __('Profit & loss account'), 'label' => __('Current year earnings'), 'balance' => $currentYearEarnings]);
+                ->push(['account' => null, 'key' => 'RETAINED_EARNINGS', 'category' => __('Profit & loss account'), 'label' => __('Retained earnings (prior years)'), 'balance' => $priorYearsEarnings, 'contribution' => $priorYearsEarnings])
+                ->push(['account' => null, 'key' => 'CURRENT_YEAR_EARNINGS', 'category' => __('Profit & loss account'), 'label' => __('Current year earnings'), 'balance' => $currentYearEarnings, 'contribution' => $currentYearEarnings]);
         }
 
         $assets = $balances->get('asset', collect());
         $liabilities = $balances->get('liability', collect());
-        $totalAssets = $assets->sum('balance');
-        $totalLiabilities = $liabilities->sum('balance');
-        $totalEquity = $equity->sum('balance');
+        // Summed from 'contribution', not the raw 'balance' — a contra
+        // account (Accumulated Depreciation: type 'asset' but
+        // normal_balance 'credit'; Owner's Drawings: type 'equity' but
+        // normal_balance 'debit') carries its balance on the opposite
+        // side from its type's usual direction, so it must subtract from
+        // that type's total rather than add to it. 'balance' itself
+        // stays the account's own raw, normal-balance-signed figure —
+        // every existing caller keying Dr/Cr display off of it (this
+        // report's own Balance Sheet rows included, via
+        // Account::drCrSuffix()) is unaffected.
+        $totalAssets = $assets->sum('contribution');
+        $totalLiabilities = $liabilities->sum('contribution');
+        $totalEquity = $equity->sum('contribution');
 
         return [
             'assets' => $assets,

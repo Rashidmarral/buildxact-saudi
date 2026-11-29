@@ -16,6 +16,44 @@ class AccountController extends Controller
 {
     private const TYPES = ['asset', 'liability', 'equity', 'revenue', 'expense'];
 
+    /**
+     * "Update the account types to include: Current Asset, Fixed Asset,
+     * Contra-Asset, Current Liability, Long-Term Liability, COGS,
+     * Operating Expense, and Other Income" — these are categories, not
+     * the broader asset/liability/equity/revenue/expense `type` column
+     * (which drives normal_balance/financial-statement-section
+     * semantics and stays as-is): all but Contra-Asset already exist as
+     * real seeded categories (Account::categoryForCode()) under
+     * different but equivalent names ("Current Assets", "Fixed Assets",
+     * "Current Liabilities", "Non-current Liabilities", "Cost of Goods
+     * Sold", "Operating Expenses", "Other Income"). Contra-Asset itself
+     * was never a category anywhere — Accumulated Depreciation shares
+     * the plain "Fixed Assets" category with Fixed Assets itself — only
+     * the type+normal_balance combination (type 'asset', normal_balance
+     * 'credit') actually made it behave as a contra account, with
+     * nothing in the Chart of Accounts UI surfacing that combination as
+     * a real, nameable concept. Suggested here (merged with whatever a
+     * company's own chart already uses — see $existingCategories below)
+     * so creating a custom contra-asset account (e.g. "Allowance for
+     * Doubtful Accounts") is discoverable rather than something only
+     * works if you already know to flip normal_balance by hand.
+     *
+     * Matched to the exact category strings Account::categoryForCode()
+     * already seeds (plural "Current Assets" not "Current Asset",
+     * "Non-current Liabilities" for what the request called "Long-Term
+     * Liability", "Cost of Goods Sold" for "COGS", ...) rather than the
+     * request's own wording verbatim — picking the request's literal
+     * singular/abbreviated form here would silently create a second,
+     * near-identical category next to the one every seeded account
+     * already uses, fragmenting the grouped Trial Balance/Balance Sheet
+     * instead of filing a custom account under the same bucket.
+     */
+    private const SUGGESTED_CATEGORIES = [
+        'Current Assets', 'Fixed Assets', 'Contra-Asset',
+        'Current Liabilities', 'Non-current Liabilities',
+        'Cost of Goods Sold', 'Operating Expenses', 'Other Income',
+    ];
+
     public function index(Request $request)
     {
         $company = Auth::user()->company;
@@ -49,7 +87,8 @@ class AccountController extends Controller
             // catch-all) without forcing a fixed, closed list — a
             // company's own chart can need a category Daftari never
             // seeded.
-            'existingCategories' => $company->accounts()->whereNotNull('category')->distinct()->orderBy('category')->pluck('category'),
+            'existingCategories' => $company->accounts()->whereNotNull('category')->distinct()->pluck('category')
+                ->merge(self::SUGGESTED_CATEGORIES)->unique()->sort()->values(),
         ]);
     }
 

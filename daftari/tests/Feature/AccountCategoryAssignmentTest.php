@@ -6,6 +6,8 @@ use App\Models\Account;
 use App\Models\AccountMapping;
 use App\Models\Company;
 use App\Models\User;
+use App\Services\Accounting\LedgerPostingService;
+use App\Services\Reports\FinancialReportService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -103,13 +105,71 @@ class AccountCategoryAssignmentTest extends TestCase
         [$company, $owner] = $this->makeCompanyAndOwner();
         $account = Account::create(['company_id' => $company->id, 'code' => '1997', 'name' => 'Marketable Securities', 'type' => 'asset', 'normal_balance' => 'debit', 'category' => 'Investments']);
         $capital = Account::where('company_id', $company->id)->where('code', '3000')->first();
-        app(\App\Services\Accounting\LedgerPostingService::class)->post($company, 'manual', 1, 'Buy securities', now(), [
+        app(LedgerPostingService::class)->post($company, 'manual', 1, 'Buy securities', now(), [
             ['account_id' => $account->id, 'debit' => 5000],
             ['account_id' => $capital->id, 'credit' => 5000],
         ]);
 
-        $data = app(\App\Services\Reports\FinancialReportService::class)->trialBalanceGrouped($company, now()->startOfMonth(), now()->endOfMonth());
+        $data = app(FinancialReportService::class)->trialBalanceGrouped($company, now()->startOfMonth(), now()->endOfMonth());
 
         $this->assertArrayHasKey('Investments', $data['types']['asset']['categories']->toArray());
+    }
+
+    /**
+     * "Update the account types to include: Current Asset, Fixed Asset,
+     * Contra-Asset, Current Liability, Long-Term Liability, COGS,
+     * Operating Expense, and Other Income" — these are categories (the
+     * broader asset/liability/equity/revenue/expense `type` column is
+     * unaffected and stays a closed list). Suggested in the Chart of
+     * Accounts form's category datalist alongside whatever categories
+     * the company's own chart already uses, so a custom contra-asset
+     * account is discoverable rather than something that only works if
+     * you already know to flip normal_balance by hand.
+     */
+    public function test_the_standard_categories_are_suggested_even_for_a_brand_new_company(): void
+    {
+        [$company, $owner] = $this->makeCompanyAndOwner();
+
+        $response = $this->actingAs($owner)->get(route('app.accounts.index'));
+
+        $response->assertOk();
+        foreach (['Current Assets', 'Fixed Assets', 'Contra-Asset', 'Current Liabilities', 'Non-current Liabilities', 'Cost of Goods Sold', 'Operating Expenses', 'Other Income'] as $category) {
+            $response->assertSee($category);
+        }
+    }
+
+    public function test_a_custom_contra_asset_account_can_be_created_and_correctly_reduces_its_category_total(): void
+    {
+        [$company, $owner] = $this->makeCompanyAndOwner();
+
+        $response = $this->actingAs($owner)->post(route('app.accounts.store'), [
+            'code' => '1410', 'name' => 'Allowance for Doubtful Accounts', 'type' => 'asset',
+            'normal_balance' => 'credit', 'category' => 'Contra-Asset',
+        ]);
+        $response->assertSessionDoesntHaveErrors();
+
+        $allowance = Account::where('company_id', $company->id)->where('code', '1410')->firstOrFail();
+        $this->assertSame('Contra-Asset', $allowance->category);
+        $this->assertSame('asset', $allowance->type);
+        $this->assertSame('credit', $allowance->normal_balance);
+
+        $ar = Account::where('company_id', $company->id)->where('code', '1200')->firstOrFail();
+        $badDebtExpense = Account::where('company_id', $company->id)->where('code', '5100')->firstOrFail();
+        $capital = Account::where('company_id', $company->id)->where('code', '3000')->firstOrFail();
+        app(LedgerPostingService::class)->postManual($company, 'Invoice on account', now(), [
+            ['account_id' => $ar->id, 'debit' => 2000],
+            ['account_id' => $capital->id, 'credit' => 2000],
+        ]);
+        app(LedgerPostingService::class)->postManual($company, 'Bad debt estimate', now(), [
+            ['account_id' => $badDebtExpense->id, 'debit' => 500],
+            ['account_id' => $allowance->id, 'credit' => 500],
+        ]);
+
+        $bs = app(FinancialReportService::class)->balanceSheet($company, now());
+        $arRow = $bs['assets']->first(fn ($r) => $r['account']->code === '1200');
+        $allowanceRow = $bs['assets']->first(fn ($r) => $r['account']->code === '1410');
+        $this->assertEqualsWithDelta(2000.0, $arRow['contribution'], 0.01);
+        $this->assertEqualsWithDelta(-500.0, $allowanceRow['contribution'], 0.01, 'A contra-asset must subtract from total assets, not add to it.');
+        $this->assertEqualsWithDelta(1500.0, $bs['totalAssets'], 0.01);
     }
 }

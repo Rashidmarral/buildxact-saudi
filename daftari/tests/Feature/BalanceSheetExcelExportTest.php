@@ -8,6 +8,8 @@ use App\Models\User;
 use App\Services\Accounting\LedgerPostingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use Tests\TestCase;
 
 /**
@@ -45,7 +47,7 @@ class BalanceSheetExcelExportTest extends TestCase
         ]);
     }
 
-    private function loadWorkbook(string $bytes): \PhpOffice\PhpSpreadsheet\Spreadsheet
+    private function loadWorkbook(string $bytes): Spreadsheet
     {
         $path = tempnam(sys_get_temp_dir(), 'bs-xlsx-test-').'.xlsx';
         file_put_contents($path, $bytes);
@@ -55,7 +57,7 @@ class BalanceSheetExcelExportTest extends TestCase
         return $spreadsheet;
     }
 
-    private function findRowLabeled(\PhpOffice\PhpSpreadsheet\Worksheet\Worksheet $sheet, string $label): ?int
+    private function findRowLabeled(Worksheet $sheet, string $label): ?int
     {
         foreach (range(1, $sheet->getHighestRow()) as $r) {
             if ($sheet->getCell('A'.$r)->getValue() === $label) {
@@ -129,5 +131,61 @@ class BalanceSheetExcelExportTest extends TestCase
 
         $checkRow = $this->findRowLabeled($sheet, __('Balance check'));
         $this->assertSame(__('Balanced'), $sheet->getCell('B'.$checkRow)->getCalculatedValue());
+    }
+
+    /**
+     * "Balance Sheet Fix: ensure the Balance Sheet query correctly
+     * calculates Net Book Value" — a contra account (Accumulated
+     * Depreciation) written into column B as its own raw balance used
+     * to make the category's own =SUM(...) formula add it instead of
+     * subtracting it, the exact same bug as the HTML view, just baked
+     * into the exported spreadsheet's formulas instead.
+     */
+    private function postFixedAssetWithDepreciation(Company $company): void
+    {
+        $fixedAssets = Account::where('company_id', $company->id)->where('code', '1500')->first();
+        $accumDep = Account::where('company_id', $company->id)->where('code', '1550')->first();
+        $capital = Account::where('company_id', $company->id)->where('code', '3000')->first();
+        $depExpense = Account::where('company_id', $company->id)->where('code', '5150')->first();
+
+        app(LedgerPostingService::class)->postManual($company, 'Buy asset', now(), [
+            ['account_id' => $fixedAssets->id, 'debit' => 90000],
+            ['account_id' => $capital->id, 'credit' => 90000],
+        ]);
+        app(LedgerPostingService::class)->postManual($company, 'Depreciation', now(), [
+            ['account_id' => $depExpense->id, 'debit' => 15000],
+            ['account_id' => $accumDep->id, 'credit' => 15000],
+        ]);
+    }
+
+    public function test_the_plain_export_nets_accumulated_depreciation_in_its_formula_total(): void
+    {
+        [$company, $owner] = $this->makeCompanyAndOwner();
+        $this->postFixedAssetWithDepreciation($company);
+
+        $response = $this->actingAs($owner)->get(route('app.reports.balance-sheet', ['export' => 'excel']));
+        $sheet = $this->loadWorkbook($response->getContent())->getActiveSheet();
+
+        $assetsRow = $this->findRowLabeled($sheet, __('Total assets'));
+        $this->assertEqualsWithDelta(75000.0, (float) $sheet->getCell('B'.$assetsRow)->getCalculatedValue(), 0.01);
+
+        $checkRow = $this->findRowLabeled($sheet, __('Balance check'));
+        $this->assertSame(__('Balanced'), $sheet->getCell('B'.$checkRow)->getCalculatedValue());
+    }
+
+    public function test_the_detailed_export_nets_accumulated_depreciation_in_its_category_subtotal(): void
+    {
+        [$company, $owner] = $this->makeCompanyAndOwner();
+        $this->postFixedAssetWithDepreciation($company);
+
+        $response = $this->actingAs($owner)->get(route('app.reports.balance-sheet-detailed', ['export' => 'excel']));
+        $sheet = $this->loadWorkbook($response->getContent())->getActiveSheet();
+
+        $subtotalRow = $this->findRowLabeled($sheet, __('Subtotal — :category', ['category' => 'Fixed Assets']));
+        $this->assertNotNull($subtotalRow);
+        $this->assertEqualsWithDelta(75000.0, (float) $sheet->getCell('D'.$subtotalRow)->getCalculatedValue(), 0.01);
+
+        $checkRow = $this->findRowLabeled($sheet, __('Balance check'));
+        $this->assertSame(__('Balanced'), $sheet->getCell('D'.$checkRow)->getCalculatedValue());
     }
 }

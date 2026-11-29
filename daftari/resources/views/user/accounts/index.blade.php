@@ -192,15 +192,16 @@
         </div>
         <div>
             <label class="block text-xs font-medium text-slate-500">{{ __('Category (optional)') }}</label>
-            <input type="text" name="category" list="account-category-options" class="mt-1 w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
+            <input type="text" name="category" id="add-account-category" list="account-category-options" class="mt-1 w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
             <p class="mt-1 text-xs text-slate-400">{{ __('Groups this account on Trial Balance and Balance Sheet — e.g. "Cash and cash equivalents". Left blank, it falls under a generic "Other" group for its type.') }}</p>
         </div>
         <div>
             <label class="block text-xs font-medium text-slate-500">{{ __('Normal balance') }}</label>
-            <select name="normal_balance" class="mt-1 w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
+            <select name="normal_balance" id="add-account-balance" class="mt-1 w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
                 <option value="debit">{{ __('Debit') }}</option>
                 <option value="credit">{{ __('Credit') }}</option>
             </select>
+            <p class="mt-1 text-xs text-slate-400">{{ __('A contra-asset (e.g. Accumulated Depreciation) is still type "Asset" but set to Credit — a real credit to it then correctly reduces the asset total it sits under, instead of adding to it.') }}</p>
         </div>
         <div>
             <label class="block text-xs font-medium text-slate-500">{{ __('Parent account (optional)') }}</label>
@@ -272,6 +273,17 @@
 </dialog>
 
 <script>
+// Picking "Contra-Asset" as the category is the one combination that
+// genuinely needs a non-obvious normal_balance (Credit, even though the
+// account is still type Asset) to actually work as a contra account —
+// nudges it automatically instead of leaving it to be discovered the
+// hard way (see FinancialReportService::contraAdjustedBalance()).
+document.getElementById('add-account-category').addEventListener('change', function () {
+    if (this.value === 'Contra-Asset') {
+        document.getElementById('add-account-balance').value = 'credit';
+    }
+});
+
 function openEditAccount(id, code, name, nameAr, type, balance, isSystem, parentId, category) {
     const form = document.getElementById('edit-account-form');
     form.action = '{{ url('app/accounting/accounts') }}/' + id;
