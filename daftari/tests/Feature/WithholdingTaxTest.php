@@ -104,7 +104,10 @@ class WithholdingTaxTest extends TestCase
         $this->assertSame(1000.0, (float) $bill->amount_paid);
 
         $entry = JournalEntry::where('source_type', 'payment_voucher')->latest('id')->first();
-        $ap = Account::where('company_id', $owner->company_id)->where('code', '2000')->first();
+        // Posts to this supplier's own Accounts Payable sub-account (see
+        // ClientSupplierPerPartyGlAccountTest), not the shared "2000"
+        // account.
+        $ap = $supplier->fresh()->account;
         // The voucher's own bank account has its own dedicated ledger
         // line (see BankAccount::glAccount()), not the shared code 1100
         // — re-fetched fresh since the controller's posting used a

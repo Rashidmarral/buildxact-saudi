@@ -10,6 +10,7 @@ use App\Models\BankTransfer;
 use App\Models\Bill;
 use App\Models\BillPayment;
 use App\Models\CardSettlement;
+use App\Models\Client;
 use App\Models\Company;
 use App\Models\CreditNote;
 use App\Models\CustomsDeclaration;
@@ -30,6 +31,7 @@ use App\Models\PurchaseReturn;
 use App\Models\ReceiptVoucher;
 use App\Models\StockAdjustment;
 use App\Models\SubcontractorDeduction;
+use App\Models\Supplier;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -292,7 +294,7 @@ class LedgerPostingService
             return;
         }
 
-        $label = $party instanceof \App\Models\Supplier ? __('supplier') : __('client');
+        $label = $party instanceof Supplier ? __('supplier') : __('client');
 
         throw new PeriodLockedException(__("This :partyType's records are locked through :date — this transaction falls inside their closed period and cannot be posted. Reopen their period first.", [
             'partyType' => $label,
@@ -300,7 +302,7 @@ class LedgerPostingService
         ]));
     }
 
-    private function resolveLockableParty(string $sourceType, int $sourceId): \App\Models\Client|\App\Models\Supplier|null
+    private function resolveLockableParty(string $sourceType, int $sourceId): Client|Supplier|null
     {
         $baseType = str_ends_with($sourceType, '_reversal') ? substr($sourceType, 0, -9) : $sourceType;
 
@@ -356,6 +358,27 @@ class LedgerPostingService
         return $bankAccount->glAccount();
     }
 
+    /**
+     * A specific Client posts to its own dedicated Accounts Receivable
+     * sub-account (see Client::glAccount()) instead of every customer
+     * sharing one generic Accounts Receivable account — falls back to
+     * the shared account when there's no client to attribute this to
+     * (e.g. a walk-in/POS sale), exactly like bankOrCashAccount() falls
+     * back to nothing rather than erroring.
+     */
+    private function receivableAccount(Company $company, ?Client $client, ?int $branchId = null): ?Account
+    {
+        return $client?->glAccount() ?? $this->account($company, 'ACCOUNTS_RECEIVABLE', $branchId);
+    }
+
+    /**
+     * The supplier-side mirror of receivableAccount() above.
+     */
+    private function payableAccount(Company $company, ?Supplier $supplier, ?int $branchId = null): ?Account
+    {
+        return $supplier?->glAccount() ?? $this->account($company, 'ACCOUNTS_PAYABLE', $branchId);
+    }
+
     // ---- Sales cycle ----------------------------------------------------
 
     public function postInvoiceIssued(Invoice $invoice): ?JournalEntry
@@ -366,7 +389,7 @@ class LedgerPostingService
         // company-wide default for any key it hasn't — Hamly's own
         // per-location mapping screen works the same way.
         $branchId = $invoice->branch_id;
-        $ar = $this->account($company, 'ACCOUNTS_RECEIVABLE', $branchId);
+        $ar = $this->receivableAccount($company, $invoice->client, $branchId);
         $arRetention = $this->account($company, 'AR_RETENTION', $branchId);
         $revenue = $this->account($company, 'DEFAULT_SALES_REVENUE', $branchId);
         $vatOutput = $this->account($company, 'VAT_OUTPUT', $branchId);
@@ -441,7 +464,7 @@ class LedgerPostingService
     {
         $company = $creditNote->company;
         $branchId = $creditNote->branch_id;
-        $ar = $this->account($company, 'ACCOUNTS_RECEIVABLE', $branchId);
+        $ar = $this->receivableAccount($company, $creditNote->client, $branchId);
         $revenue = $this->account($company, 'DEFAULT_SALES_REVENUE', $branchId);
         $vatOutput = $this->account($company, 'VAT_OUTPUT', $branchId);
 
@@ -476,7 +499,7 @@ class LedgerPostingService
     {
         $company = $debitNote->company;
         $branchId = $debitNote->branch_id;
-        $ar = $this->account($company, 'ACCOUNTS_RECEIVABLE', $branchId);
+        $ar = $this->receivableAccount($company, $debitNote->client, $branchId);
         $revenue = $this->account($company, 'DEFAULT_SALES_REVENUE', $branchId);
         $vatOutput = $this->account($company, 'VAT_OUTPUT', $branchId);
 
@@ -515,7 +538,7 @@ class LedgerPostingService
     {
         $invoice = $payment->invoice;
         $company = $invoice->company;
-        $ar = $this->account($company, 'ACCOUNTS_RECEIVABLE');
+        $ar = $this->receivableAccount($company, $invoice->client);
         $cashOrBank = $payment->bankAccount
             ? $this->bankOrCashAccount($company, $payment->bankAccount)
             : $this->account($company, $payment->method === 'cash' ? 'DEFAULT_CASH' : 'DEFAULT_BANK');
@@ -563,7 +586,7 @@ class LedgerPostingService
 
         $counterpart = $voucher->counterAccount
             ?? ($settlesInvoices
-                ? $this->account($company, 'ACCOUNTS_RECEIVABLE')
+                ? $this->receivableAccount($company, $voucher->client ?? $voucher->invoice?->client)
                 : ($voucher->party_type === 'employee'
                     ? $this->account($company, 'EMPLOYEE_ADVANCES')
                     : $this->account($company, 'OTHER_INCOME_DEFAULT')));
@@ -602,7 +625,7 @@ class LedgerPostingService
     {
         $company = $bill->company;
         $branchId = $bill->branch_id;
-        $ap = $this->account($company, 'ACCOUNTS_PAYABLE', $branchId);
+        $ap = $this->payableAccount($company, $bill->supplier, $branchId);
         $expenseAccount = $this->account($company, 'DEFAULT_OPERATING_EXPENSES', $branchId);
         $vatInput = $this->account($company, 'VAT_INPUT', $branchId);
 
@@ -664,7 +687,7 @@ class LedgerPostingService
     {
         $bill = $payment->bill;
         $company = $bill->company;
-        $ap = $this->account($company, 'ACCOUNTS_PAYABLE');
+        $ap = $this->payableAccount($company, $bill->supplier);
         $cashOrBank = $this->account($company, $payment->method === 'cash' ? 'DEFAULT_CASH' : 'DEFAULT_BANK');
 
         $this->requireAccounts(['ACCOUNTS_PAYABLE' => $ap, 'DEFAULT_CASH/DEFAULT_BANK' => $cashOrBank], 'bill payment');
@@ -756,7 +779,7 @@ class LedgerPostingService
     public function postPurchaseReturn(PurchaseReturn $purchaseReturn): ?JournalEntry
     {
         $company = $purchaseReturn->company;
-        $ap = $this->account($company, 'ACCOUNTS_PAYABLE');
+        $ap = $this->payableAccount($company, $purchaseReturn->supplier);
         $expenseAccount = $this->account($company, 'DEFAULT_OPERATING_EXPENSES');
         $vatInput = $this->account($company, 'VAT_INPUT');
 
@@ -790,7 +813,7 @@ class LedgerPostingService
     public function postSubcontractorDeduction(SubcontractorDeduction $deduction): ?JournalEntry
     {
         $company = $deduction->company;
-        $ap = $this->account($company, 'ACCOUNTS_PAYABLE');
+        $ap = $this->payableAccount($company, $deduction->supplier);
         $expenseAccount = $this->account($company, 'DEFAULT_OPERATING_EXPENSES');
 
         $this->requireAccounts(['ACCOUNTS_PAYABLE' => $ap, 'DEFAULT_OPERATING_EXPENSES' => $expenseAccount], 'subcontractor deduction');
@@ -819,8 +842,12 @@ class LedgerPostingService
             : ($bankAccount ? $this->bankOrCashAccount($company, $bankAccount) : null);
 
         // An explicit counter account on the voucher always wins. Otherwise:
-        // linked to a bill or expense settles Accounts Payable (the bill or
-        // the expense already posted its own accrual); cash handed to an
+        // linked to a bill settles that specific supplier's own Accounts
+        // Payable sub-account (the bill already posted its accrual there
+        // — see postBillPosted()); linked to an expense settles the
+        // shared Accounts Payable instead (Expense has no formal
+        // supplier record to resolve a sub-account from — just a free-
+        // text vendor_name — see postExpense()); cash handed to an
         // employee with nothing else attached is a cash advance — an
         // asset the employee still owes back, not yet a real company cost
         // — so it debits Due from Employees rather than being recognized
@@ -829,11 +856,13 @@ class LedgerPostingService
         // postExpense()); anything else is a direct, unaccrued payment
         // booked straight to operating expenses.
         $counterpart = $voucher->counterAccount
-            ?? (($voucher->bill_id || $voucher->expense_id)
-                ? $this->account($company, 'ACCOUNTS_PAYABLE')
-                : ($voucher->party_type === 'employee'
-                    ? $this->account($company, 'EMPLOYEE_ADVANCES')
-                    : $this->account($company, 'DEFAULT_OPERATING_EXPENSES')));
+            ?? ($voucher->bill_id
+                ? $this->payableAccount($company, $voucher->bill->supplier)
+                : ($voucher->expense_id
+                    ? $this->account($company, 'ACCOUNTS_PAYABLE')
+                    : ($voucher->party_type === 'employee'
+                        ? $this->account($company, 'EMPLOYEE_ADVANCES')
+                        : $this->account($company, 'DEFAULT_OPERATING_EXPENSES'))));
 
         $this->requireAccounts(['DEFAULT_CASH/DEFAULT_BANK' => $cashOrBank, 'counterpart' => $counterpart], 'payment voucher');
 

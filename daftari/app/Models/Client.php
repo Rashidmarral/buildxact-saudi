@@ -6,6 +6,7 @@ use App\Models\Concerns\BelongsToCompany;
 use App\Models\Concerns\HasBilingualName;
 use App\Models\Concerns\HasCustomFields;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Client extends Model
@@ -34,6 +35,9 @@ class Client extends Model
         'lead_source', 'next_follow_up_date', 'last_contacted_at', 'pipeline_stage', 'lost_reason',
         'platform_billed_company_id',
         'credit_hold', 'credit_hold_reason', 'lock_date',
+        // Not set from form input — only ever written by glAccount()
+        // itself, below (mirrors BankAccount::account_id).
+        'account_id',
     ];
 
     protected function casts(): array
@@ -70,6 +74,56 @@ class Client extends Model
     public function invoices(): HasMany
     {
         return $this->hasMany(Invoice::class);
+    }
+
+    public function account(): BelongsTo
+    {
+        return $this->belongsTo(Account::class);
+    }
+
+    /**
+     * "Update the Customer and Supplier creation logic. When a new
+     * Customer/Supplier is created, the system must automatically
+     * generate a sub-account in the Chart of Accounts (e.g.
+     * 1200-001 Customer Name)" — every invoice used to post to the one
+     * shared Accounts Receivable account regardless of client, so the
+     * Chart of Accounts/General Ledger couldn't be drilled into per
+     * customer. Mirrors BankAccount::glAccount() — created lazily on
+     * first use (idempotent) rather than at Client creation, so a
+     * client that's never actually been invoiced never grows a ledger
+     * row, and a client created before this feature existed still gets
+     * one the first time it's needed. Inherits Accounts Receivable's own
+     * `category` so it still groups correctly in a report like the
+     * grouped Trial Balance, which reads that column directly rather
+     * than re-deriving it from the code.
+     */
+    public function glAccount(): Account
+    {
+        if ($this->account_id) {
+            return $this->account;
+        }
+
+        $parent = AccountMapping::resolve($this->company_id, 'ACCOUNTS_RECEIVABLE');
+
+        if (! $parent) {
+            throw new \RuntimeException('Cannot create a customer ledger account: Accounts Receivable is not mapped — contact support.');
+        }
+
+        $account = Account::create([
+            'company_id' => $this->company_id,
+            'code' => Account::nextSubAccountCode($this->company_id, $parent->code),
+            'name' => $this->name,
+            'type' => $parent->type,
+            'category' => $parent->category,
+            'parent_account_id' => $parent->id,
+            'normal_balance' => $parent->normal_balance,
+            'is_system' => false,
+        ]);
+
+        $this->update(['account_id' => $account->id]);
+        $this->setRelation('account', $account);
+
+        return $account;
     }
 
     public function collectionNotes(): HasMany

@@ -5,13 +5,10 @@ namespace Tests\Feature;
 use App\Models\Account;
 use App\Models\AccountMapping;
 use App\Models\Bill;
-use App\Models\BillPayment;
 use App\Models\Client;
 use App\Models\Company;
 use App\Models\Invoice;
-use App\Models\InvoicePayment;
 use App\Models\Supplier;
-use App\Models\User;
 use App\Services\Accounting\LedgerPostingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -55,7 +52,9 @@ class ForeignExchangeGainLossTest extends TestCase
         $entry = app(LedgerPostingService::class)->postInvoicePayment($payment);
 
         $fxGains = Account::where('company_id', $company->id)->where('code', '9100')->first();
-        $ar = Account::where('company_id', $company->id)->where('code', '1200')->first();
+        // Posts to this client's own Accounts Receivable sub-account (see
+        // ClientSupplierPerPartyGlAccountTest), not the shared account.
+        $ar = $client->fresh()->account;
         $bank = Account::where('company_id', $company->id)->where('code', '1100')->first();
 
         $this->assertSame(3800.0, (float) $entry->lines()->where('account_id', $bank->id)->sum('debit'));
@@ -83,7 +82,9 @@ class ForeignExchangeGainLossTest extends TestCase
         $entry = app(LedgerPostingService::class)->postBillPayment($payment);
 
         $fxLosses = Account::where('company_id', $company->id)->where('code', '9200')->first();
-        $ap = Account::where('company_id', $company->id)->where('code', '2000')->first();
+        // Posts to this supplier's own Accounts Payable sub-account (see
+        // ClientSupplierPerPartyGlAccountTest), not the shared account.
+        $ap = $supplier->fresh()->account;
         $bank = Account::where('company_id', $company->id)->where('code', '1100')->first();
 
         $this->assertSame(3750.0, (float) $entry->lines()->where('account_id', $ap->id)->sum('debit'));

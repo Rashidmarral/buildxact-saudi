@@ -198,10 +198,11 @@ class CompanyAuditTest extends TestCase
         $response->assertOk();
         $response->assertSee('Transaction detail');
         $response->assertSee($invoice->invoice_number);
-        // Accounts Receivable is the debit side of postInvoiceIssued() — the
-        // line-level detail must show which GL account was hit, not just
-        // the journal entry total.
-        $response->assertSee('Accounts Receivable');
+        // The client's own Accounts Receivable sub-account (see
+        // ClientSupplierPerPartyGlAccountTest) is the debit side of
+        // postInvoiceIssued() — the line-level detail must show which GL
+        // account was hit, not just the journal entry total.
+        $response->assertSee('Test Client');
     }
 
     public function test_the_audit_pdf_includes_the_transaction_register(): void

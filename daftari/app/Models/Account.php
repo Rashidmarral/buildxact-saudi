@@ -202,6 +202,29 @@ class Account extends Model
         return null;
     }
 
+    /**
+     * A per-customer/supplier sub-account's own code, e.g. "1200-001" for
+     * the first customer under Accounts Receivable "1200" — see
+     * Client::glAccount()/Supplier::glAccount(). Zero-padded to 3 digits
+     * to read naturally next to the parent's own code; widens past 999
+     * automatically since this only ever increments, never reuses a gap
+     * (unlike nextAvailableCode() above — a sub-account's code is purely
+     * an identifier here, never a narrow reserved range to conserve).
+     */
+    public static function nextSubAccountCode(int $companyId, string $parentCode): string
+    {
+        $prefix = $parentCode.'-';
+
+        $next = self::withoutGlobalScope('company')
+            ->where('company_id', $companyId)
+            ->where('code', 'like', $prefix.'%')
+            ->pluck('code')
+            ->map(fn ($c) => (int) substr($c, strlen($prefix)))
+            ->max() ?? 0;
+
+        return $prefix.str_pad((string) ($next + 1), 3, '0', STR_PAD_LEFT);
+    }
+
     public function label(): string
     {
         return $this->code.' — '.$this->name;

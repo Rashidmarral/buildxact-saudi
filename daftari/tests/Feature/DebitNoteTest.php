@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Models\ZatcaDebitNoteLog;
 use App\Services\Zatca\ZatcaXmlGenerator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
@@ -49,7 +50,7 @@ class DebitNoteTest extends TestCase
 
     public function test_issuing_a_debit_note_creates_it_and_posts_a_balanced_ledger_entry_that_raises_receivables(): void
     {
-        [, $owner, , $invoice] = $this->makeCompanyWithInvoice();
+        [, $owner, $client, $invoice] = $this->makeCompanyWithInvoice();
 
         $response = $this->actingAs($owner)->post(route('app.debit-notes.store'), [
             'invoice_id' => $invoice->id,
@@ -82,8 +83,10 @@ class DebitNoteTest extends TestCase
         $this->assertEqualsWithDelta(230.0, $totalDebit, 0.01);
 
         // Receivable is debited (raised), revenue and VAT output credited —
-        // exactly the mirror image of postCreditNote()'s signs.
-        $ar = AccountMapping::resolve($debitNote->company_id, 'ACCOUNTS_RECEIVABLE');
+        // exactly the mirror image of postCreditNote()'s signs. Posts to
+        // this client's own Accounts Receivable sub-account (see
+        // ClientSupplierPerPartyGlAccountTest), not the shared account.
+        $ar = $client->fresh()->account;
         $arLine = $entry->lines->firstWhere('account_id', $ar->id);
         $this->assertEqualsWithDelta(230.0, (float) $arLine->debit, 0.01);
         $this->assertEqualsWithDelta(0.0, (float) $arLine->credit, 0.01);
@@ -103,7 +106,7 @@ class DebitNoteTest extends TestCase
             'vat_rate' => 15, 'vat_amount' => 30, 'line_total' => 230,
         ]);
 
-        $xml = app(ZatcaXmlGenerator::class)->generateForDebitNote($debitNote, '0100000', null, (string) \Illuminate\Support\Str::uuid(), 1);
+        $xml = app(ZatcaXmlGenerator::class)->generateForDebitNote($debitNote, '0100000', null, (string) Str::uuid(), 1);
 
         $this->assertStringContainsString('<cbc:InvoiceTypeCode name="0100000">383</cbc:InvoiceTypeCode>', $xml);
         $this->assertStringContainsString('<cbc:ID>'.$invoice->invoice_number.'</cbc:ID>', $xml);
@@ -122,7 +125,7 @@ class DebitNoteTest extends TestCase
         ZatcaDebitNoteLog::create([
             'company_id' => $company->id, 'debit_note_id' => $debitNote->id,
             'environment' => 'production', 'invoice_type' => 'b2b', 'direction' => 'clearance',
-            'status' => 'cleared', 'request_uuid' => (string) \Illuminate\Support\Str::uuid(),
+            'status' => 'cleared', 'request_uuid' => (string) Str::uuid(),
             'submitted_at' => now(), 'cleared_at' => now(),
         ]);
 

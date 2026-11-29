@@ -64,7 +64,11 @@ class GeneralLedgerReportTest extends TestCase
         $this->assertEquals(70000.0, $expenseRow['closingBalance']);
         $this->assertEquals(20000.0, $expenseRow['periodDebit']);
 
-        $apRow = $accounts->firstWhere(fn ($r) => $r['account']->code === '2000');
+        // Posts to this supplier's own Accounts Payable sub-account (see
+        // ClientSupplierPerPartyGlAccountTest), not the shared "2000"
+        // account.
+        $supplierAccount = $supplier->fresh()->account;
+        $apRow = $accounts->firstWhere(fn ($r) => $r['account']->code === $supplierAccount->code);
         $this->assertNotNull($apRow);
         $this->assertEquals(50000.0, $apRow['openingBalance']);
         $this->assertEquals(70000.0, $apRow['closingBalance']);

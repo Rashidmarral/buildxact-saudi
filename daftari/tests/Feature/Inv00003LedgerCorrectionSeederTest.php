@@ -72,7 +72,10 @@ class Inv00003LedgerCorrectionSeederTest extends TestCase
 
         $revenue = Account::where('company_id', $company->id)->where('code', '4000')->first();
         $vatOutput = Account::where('company_id', $company->id)->where('code', '2100')->first();
-        $ar = Account::where('company_id', $company->id)->where('code', '1200')->first();
+        // Posts to this client's own Accounts Receivable sub-account (see
+        // ClientSupplierPerPartyGlAccountTest), not the shared "1200"
+        // account.
+        $ar = $invoice->client->fresh()->account;
 
         $this->assertEqualsWithDelta(200000.00, (float) JournalEntryLine::where('journal_entry_id', $entry->id)->where('account_id', $revenue->id)->sum('credit'), 0.01);
         $this->assertEqualsWithDelta(30000.00, (float) JournalEntryLine::where('journal_entry_id', $entry->id)->where('account_id', $vatOutput->id)->sum('credit'), 0.01);

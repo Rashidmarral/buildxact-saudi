@@ -6,6 +6,7 @@ use App\Models\Concerns\BelongsToCompany;
 use App\Models\Concerns\HasBilingualName;
 use App\Models\Concerns\HasCustomFields;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Supplier extends Model
@@ -19,6 +20,9 @@ class Supplier extends Model
         'cr_number', 'initial_balance', 'email', 'phone', 'mobile', 'address_line_1',
         'address_line_2', 'district', 'city', 'postal_code', 'additional_number', 'short_address', 'state', 'country', 'notes',
         'is_resident', 'lead_source', 'next_follow_up_date', 'last_contacted_at', 'lock_date',
+        // Not set from form input — only ever written by glAccount()
+        // itself, below (mirrors BankAccount::account_id).
+        'account_id',
     ];
 
     protected function casts(): array
@@ -53,6 +57,47 @@ class Supplier extends Model
     public function bills(): HasMany
     {
         return $this->hasMany(Bill::class);
+    }
+
+    public function account(): BelongsTo
+    {
+        return $this->belongsTo(Account::class);
+    }
+
+    /**
+     * The supplier-side mirror of Client::glAccount() — see its
+     * docblock. Every bill used to post to the one shared Accounts
+     * Payable account regardless of supplier; this gives each supplier
+     * its own dedicated ledger line instead, created lazily on first
+     * use.
+     */
+    public function glAccount(): Account
+    {
+        if ($this->account_id) {
+            return $this->account;
+        }
+
+        $parent = AccountMapping::resolve($this->company_id, 'ACCOUNTS_PAYABLE');
+
+        if (! $parent) {
+            throw new \RuntimeException('Cannot create a supplier ledger account: Accounts Payable is not mapped — contact support.');
+        }
+
+        $account = Account::create([
+            'company_id' => $this->company_id,
+            'code' => Account::nextSubAccountCode($this->company_id, $parent->code),
+            'name' => $this->name,
+            'type' => $parent->type,
+            'category' => $parent->category,
+            'parent_account_id' => $parent->id,
+            'normal_balance' => $parent->normal_balance,
+            'is_system' => false,
+        ]);
+
+        $this->update(['account_id' => $account->id]);
+        $this->setRelation('account', $account);
+
+        return $account;
     }
 
     public function purchaseOrders(): HasMany
