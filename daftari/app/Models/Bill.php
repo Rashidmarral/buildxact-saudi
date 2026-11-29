@@ -79,6 +79,15 @@ class Bill extends Model
         return $this->hasMany(BillPayment::class);
     }
 
+    /**
+     * Payment Vouchers linked to this bill after the fact — see
+     * BillController::linkPayment()/BillPaymentAllocation.
+     */
+    public function paymentAllocations(): HasMany
+    {
+        return $this->hasMany(BillPaymentAllocation::class);
+    }
+
     public function customsDeclarations(): BelongsToMany
     {
         return $this->belongsToMany(CustomsDeclaration::class, 'customs_declaration_bill');

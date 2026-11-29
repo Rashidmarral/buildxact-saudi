@@ -103,6 +103,21 @@ class PaymentVoucher extends Model
     }
 
     /**
+     * Set when this voucher has been linked to a Bill after the fact
+     * (see BillController::linkPayment()) — a voucher originally
+     * entered without picking a specific bill (so it posted as a direct,
+     * unaccrued expense rather than settling that supplier's own
+     * Accounts Payable — see LedgerPostingService::postPaymentVoucher())
+     * but really was for one. Exactly one allocation per voucher — a
+     * voucher once linked is linked for its full amount, the same as
+     * subcontractPayments() above.
+     */
+    public function billPaymentAllocations(): HasMany
+    {
+        return $this->hasMany(BillPaymentAllocation::class);
+    }
+
+    /**
      * Extra entries riding along in the same bank transaction as this
      * voucher's main payment — e.g. the bank's own service charge and the
      * VAT on it, deducted in the same transfer that paid the supplier.

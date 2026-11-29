@@ -21,6 +21,7 @@ use App\Services\Accounting\LedgerPostingService;
 use App\Services\ApprovalChainService;
 use App\Services\MpdfRenderer;
 use App\Services\ReceiptOcrService;
+use App\Support\RecordRetentionPolicy;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -176,7 +177,12 @@ class ExpenseController extends Controller
         $data = $this->validated($request);
         $data = $this->withComputedAmounts($data);
 
-        $wasPosted = $expense->status === 'approved';
+        // A backfilled expense (see ManualJournalEntryExpenseBackfillSeeder)
+        // has no posting of its own under source_type 'expense' at all —
+        // its real entry is the manual journal entry it mirrors, keyed
+        // under 'manual' instead. Reposting it here would silently create
+        // a brand-new, duplicate GL entry alongside that original one.
+        $wasPosted = $expense->status === 'approved' && ! $expense->linked_journal_entry_id;
         $old = ['gross_amount' => $expense->gross_amount, 'tax_category' => $expense->tax_category, 'expense_date' => $expense->expense_date?->toDateString()];
 
         DB::transaction(function () use ($expense, $data, $ledger, $wasPosted) {
@@ -220,8 +226,8 @@ class ExpenseController extends Controller
         // age check at all — only drafts/pending ones (never posted,
         // never really "in the books") stay freely deletable, matching
         // Expense::$wasPosted's own distinction above.
-        if ($wasPosted && \App\Support\RecordRetentionPolicy::isWithinRetentionWindow($expense->expense_date)) {
-            return back()->withErrors(['expense' => __('This expense is within the :years-year record retention period required by Saudi VAT law and cannot be deleted.', ['years' => \App\Support\RecordRetentionPolicy::RETENTION_YEARS])]);
+        if ($wasPosted && RecordRetentionPolicy::isWithinRetentionWindow($expense->expense_date)) {
+            return back()->withErrors(['expense' => __('This expense is within the :years-year record retention period required by Saudi VAT law and cannot be deleted.', ['years' => RecordRetentionPolicy::RETENTION_YEARS])]);
         }
 
         $amount = $expense->gross_amount;
@@ -278,8 +284,8 @@ class ExpenseController extends Controller
         // (see destroy() above) — a posted expense's supporting document
         // shouldn't be removable during the retention window it exists
         // to satisfy just because the expense record itself stays put.
-        if ($expense->status === 'approved' && \App\Support\RecordRetentionPolicy::isWithinRetentionWindow($expense->expense_date)) {
-            return back()->withErrors(['attachment' => __('This expense is within the :years-year record retention period required by Saudi VAT law — its attachments cannot be removed.', ['years' => \App\Support\RecordRetentionPolicy::RETENTION_YEARS])]);
+        if ($expense->status === 'approved' && RecordRetentionPolicy::isWithinRetentionWindow($expense->expense_date)) {
+            return back()->withErrors(['attachment' => __('This expense is within the :years-year record retention period required by Saudi VAT law — its attachments cannot be removed.', ['years' => RecordRetentionPolicy::RETENTION_YEARS])]);
         }
 
         Storage::disk('public')->delete($attachment->path);

@@ -20,6 +20,9 @@ class Expense extends Model
         'vendor_name', 'description', 'amount', 'gross_amount', 'vat_amount', 'tax_category',
         'reference', 'expense_date', 'receipt_path',
         'status', 'approved_by', 'approved_at', 'rejection_reason',
+        // Not set from form input — only ever written by the one-time
+        // ManualJournalEntryExpenseBackfillSeeder.
+        'linked_journal_entry_id',
     ];
 
     protected function casts(): array
@@ -70,6 +73,16 @@ class Expense extends Model
     public function account(): BelongsTo
     {
         return $this->belongsTo(Account::class);
+    }
+
+    /**
+     * Set only by ManualJournalEntryExpenseBackfillSeeder — the manual
+     * journal entry this Expense row mirrors for display purposes. No GL
+     * entry of this Expense's own exists; the real posting is this one.
+     */
+    public function linkedJournalEntry(): BelongsTo
+    {
+        return $this->belongsTo(JournalEntry::class, 'linked_journal_entry_id');
     }
 
     public function creator(): BelongsTo

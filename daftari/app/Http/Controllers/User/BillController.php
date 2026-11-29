@@ -16,6 +16,7 @@ use App\Models\BillItem;
 use App\Models\CostCenterLink;
 use App\Models\Item;
 use App\Models\ItemStock;
+use App\Models\PaymentVoucher;
 use App\Models\Project;
 use App\Models\Supplier;
 use App\Models\TaxRate;
@@ -25,6 +26,9 @@ use App\Models\WhtRate;
 use App\Services\Accounting\LedgerPostingService;
 use App\Services\MpdfRenderer;
 use App\Support\Currencies;
+use App\Support\Money;
+use App\Support\RecordRetentionPolicy;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -207,11 +211,22 @@ class BillController extends Controller
 
     public function show(Bill $bill)
     {
-        $bill->load('items', 'supplier', 'project', 'billPayments', 'attachments');
+        $bill->load('items', 'supplier', 'project', 'billPayments', 'attachments', 'paymentAllocations.paymentVoucher');
 
         $template = $bill->company->defaultTemplateFor('bill');
 
-        return view('user.bills.show', compact('bill', 'template'));
+        // Any issued, not-yet-linked voucher can be linked here — same
+        // "whichever party it was originally issued under" reasoning as
+        // SubcontractController::linkVoucher()'s own $linkableVouchers:
+        // the whole point of this picker is catching a voucher that was
+        // entered without picking this specific bill in the first place.
+        $linkableVouchers = PaymentVoucher::where('status', 'issued')
+            ->whereNull('bill_id')
+            ->whereDoesntHave('billPaymentAllocations')
+            ->orderByDesc('date')
+            ->get();
+
+        return view('user.bills.show', compact('bill', 'template', 'linkableVouchers'));
     }
 
     public function downloadPdf(Bill $bill, MpdfRenderer $renderer)
@@ -245,7 +260,7 @@ class BillController extends Controller
                     'currency' => $bill->company->currency,
                 ] : null,
                 ['label' => __('Paid'), 'value' => $bill->amount_paid],
-                \App\Support\Money::balanceRow($bill->balanceDue()),
+                Money::balanceRow($bill->balanceDue()),
             ])),
             'notes' => $bill->notes,
         ];
@@ -283,7 +298,7 @@ class BillController extends Controller
      * Centers page's own "Cost Center Links" section). Off by default,
      * so a company that never visits Cost Center settings is unaffected.
      */
-    private function blockedByMissingCostCentre(Bill $bill): ?\Illuminate\Http\RedirectResponse
+    private function blockedByMissingCostCentre(Bill $bill): ?RedirectResponse
     {
         if (! $bill->company->cost_center_required_on_expenses) {
             return null;
@@ -376,6 +391,77 @@ class BillController extends Controller
     }
 
     /**
+     * "Add a 'Link Existing Payment' button on the Bill page. This must
+     * allow selecting unallocated Payment Vouchers and linking them to
+     * the Bill without duplicating General Ledger entries" — each
+     * selected voucher is linked for its full amount (mirrors
+     * SubcontractController::linkVoucher()'s own batch-select, skip-
+     * already-linked shape); its own GL posting already happened when it
+     * was first created, so only a BillPayment (which the bill's own
+     * amount_paid/balanceDue() already read from) and the tracking
+     * BillPaymentAllocation row are created here — never a second
+     * journal entry.
+     */
+    public function linkPayment(Request $request, Bill $bill)
+    {
+        $data = $request->validate([
+            'payment_voucher_id' => ['required', 'array', 'min:1'],
+            'payment_voucher_id.*' => [Rule::exists('payment_vouchers', 'id')],
+        ]);
+
+        $ids = $data['payment_voucher_id'];
+        $vouchers = PaymentVoucher::whereIn('id', $ids)
+            ->whereNull('bill_id')
+            ->whereDoesntHave('billPaymentAllocations')
+            ->get()
+            ->keyBy('id');
+
+        // Only the still-linkable ones count toward the balance check —
+        // one already linked by a race with another tab is silently
+        // dropped from the batch rather than failing it outright.
+        $toLink = collect($ids)->map(fn ($id) => $vouchers->get($id))->filter();
+
+        if ($toLink->isEmpty()) {
+            return back()->withErrors(['payment_voucher_id' => __('The selected payment(s) are no longer available to link — they may already be linked elsewhere.')]);
+        }
+
+        $total = round((float) $toLink->sum('amount'), 2);
+
+        if ($total > $bill->balanceDue() + 0.01) {
+            return back()->withErrors(['payment_voucher_id' => __('These payments total :total, more than the :balance still due on this bill. Deselect one and try again.', [
+                'total' => Money::format($total), 'balance' => Money::format($bill->balanceDue()),
+            ])]);
+        }
+
+        DB::transaction(function () use ($bill, $toLink) {
+            foreach ($toLink as $voucher) {
+                $payment = $bill->billPayments()->create([
+                    'amount' => $voucher->amount,
+                    'paid_at' => $voucher->date,
+                    'method' => $voucher->method,
+                    'reference' => $voucher->reference ?: $voucher->voucher_number,
+                ]);
+
+                $bill->paymentAllocations()->create([
+                    'payment_voucher_id' => $voucher->id,
+                    'bill_payment_id' => $payment->id,
+                    'created_by' => Auth::id(),
+                    'amount' => $voucher->amount,
+                ]);
+            }
+
+            $bill->amount_paid = $bill->billPayments()->sum('amount');
+            $bill->save();
+        });
+
+        AuditLog::record('bill.link_payment', $bill, __('Linked :count existing payment(s) totaling :amount to bill :number', [
+            'count' => $toLink->count(), 'amount' => Money::format($total), 'number' => $bill->bill_number,
+        ]));
+
+        return back()->with('status', __(':count payment(s) linked. :balance still due.', ['count' => $toLink->count(), 'balance' => Money::format($bill->fresh()->balanceDue())]));
+    }
+
+    /**
      * Commercial audit finding: posting a bill capitalized cost to the
      * ledger but never touched physical stock — the only way ItemStock
      * ever increased was a disconnected manual Stock Adjustment. Status
@@ -442,8 +528,8 @@ class BillController extends Controller
     {
         abort_unless($attachment->attachable_type === Bill::class && $attachment->attachable_id === $bill->id, 404);
 
-        if ($bill->status === 'posted' && \App\Support\RecordRetentionPolicy::isWithinRetentionWindow($bill->bill_date)) {
-            return back()->withErrors(['attachment' => __('This bill is within the :years-year record retention period required by Saudi VAT law — its attachments cannot be removed.', ['years' => \App\Support\RecordRetentionPolicy::RETENTION_YEARS])]);
+        if ($bill->status === 'posted' && RecordRetentionPolicy::isWithinRetentionWindow($bill->bill_date)) {
+            return back()->withErrors(['attachment' => __('This bill is within the :years-year record retention period required by Saudi VAT law — its attachments cannot be removed.', ['years' => RecordRetentionPolicy::RETENTION_YEARS])]);
         }
 
         Storage::disk('public')->delete($attachment->path);

@@ -31,6 +31,9 @@
             </form>
         @endif
         <a href="{{ route('app.payment-vouchers.create') }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Record payment') }}</a>
+        @if (! $bill->isFullyPaid() && $linkableVouchers->isNotEmpty())
+            <button type="button" onclick="document.getElementById('link-payment-panel').classList.toggle('hidden')" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Link Existing Payment') }}</button>
+        @endif
         @if ($bill->status === 'posted' && $bill->remainingReturnableTotal() > 0.01)
             <a href="{{ route('app.purchase-returns.create') }}?bill_id={{ $bill->id }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Issue purchase return') }}</a>
         @endif
@@ -77,13 +80,44 @@
 </div>
 
 @if ($bill->billPayments->isNotEmpty())
+    @php $linkedVoucherNumbers = $bill->paymentAllocations->pluck('paymentVoucher.voucher_number', 'bill_payment_id'); @endphp
     <div class="bg-white rounded-xl border border-slate-100 p-6 mt-6 print:hidden">
         <h3 class="text-sm font-semibold text-slate-900 mb-2">{{ __('Payments') }}</h3>
         <ul class="text-sm text-slate-600 space-y-1">
             @foreach ($bill->billPayments as $payment)
-                <li>{{ $payment->paid_at->format('Y-m-d') }} — {{ \App\Support\Money::format($payment->amount) }}</li>
+                <li>
+                    {{ $payment->paid_at->format('Y-m-d') }} — {{ \App\Support\Money::format($payment->amount) }}
+                    @if ($linkedVoucherNumbers->has($payment->id))
+                        <span class="ml-1 text-xs text-slate-400">{{ __('(linked from voucher :number)', ['number' => $linkedVoucherNumbers->get($payment->id)]) }}</span>
+                    @endif
+                </li>
             @endforeach
         </ul>
+    </div>
+@endif
+
+@if (! $bill->isFullyPaid() && $linkableVouchers->isNotEmpty())
+    <div id="link-payment-panel" class="hidden bg-white rounded-xl border border-slate-100 p-6 mt-6 print:hidden">
+        <h3 class="text-sm font-semibold text-slate-900 mb-1">{{ __('Link Existing Payment') }}</h3>
+        <p class="text-xs text-slate-400 mb-4">{{ __('A Payment Voucher that was already paid to this supplier but never linked to this bill — linking it records this bill as paid without posting a second ledger entry; the voucher was already posted once when it was created.') }}</p>
+        <form method="POST" action="{{ route('app.bills.link-payment', $bill) }}" class="space-y-3">
+            @csrf
+            <div class="divide-y divide-slate-100 border border-slate-100 rounded-lg">
+                @foreach ($linkableVouchers as $voucher)
+                    <label class="flex items-center justify-between gap-3 p-3 text-sm cursor-pointer hover:bg-slate-50">
+                        <span class="flex items-center gap-3">
+                            <input type="checkbox" name="payment_voucher_id[]" value="{{ $voucher->id }}">
+                            <span>
+                                <span class="font-medium text-slate-900">{{ $voucher->voucher_number }}</span>
+                                <span class="text-slate-400">— {{ $voucher->payee_name }} · {{ $voucher->date->format('Y-m-d') }}</span>
+                            </span>
+                        </span>
+                        <span class="font-semibold text-slate-900">{{ \App\Support\Money::format($voucher->amount) }}</span>
+                    </label>
+                @endforeach
+            </div>
+            <button type="submit" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Link selected payment(s)') }}</button>
+        </form>
     </div>
 @endif
 
