@@ -216,16 +216,30 @@ class BillController extends Controller
 
         $template = $bill->company->defaultTemplateFor('bill');
 
-        // Any issued, not-yet-linked voucher can be linked here — same
-        // "whichever party it was originally issued under" reasoning as
-        // SubcontractController::linkVoucher()'s own $linkableVouchers:
-        // the whole point of this picker is catching a voucher that was
-        // entered without picking this specific bill in the first place.
+        // "The list must ONLY show Payment Vouchers where the
+        // supplier_id matches the supplier_id of the current Bill" —
+        // showing every unlinked voucher in the company risked linking a
+        // Transportation Fee voucher to an Asphalt Material bill from a
+        // different supplier entirely. A voucher can also now be
+        // partially linked across more than one bill (withSum pulls how
+        // much of it other bills have already claimed via
+        // BillPaymentAllocation), so this no longer excludes a voucher
+        // outright the moment any amount of it is linked anywhere —
+        // only once nothing is left of it to apply.
         $linkableVouchers = PaymentVoucher::where('status', 'issued')
             ->whereNull('bill_id')
-            ->whereDoesntHave('billPaymentAllocations')
+            ->where('supplier_id', $bill->supplier_id)
+            ->withSum('billPaymentAllocations as allocated_amount', 'amount')
             ->orderByDesc('date')
-            ->get();
+            ->get()
+            ->map(function (PaymentVoucher $voucher) {
+                $voucher->allocated_amount = round((float) ($voucher->allocated_amount ?? 0), 2);
+                $voucher->remaining_amount = round((float) $voucher->amount - $voucher->allocated_amount, 2);
+
+                return $voucher;
+            })
+            ->filter(fn (PaymentVoucher $voucher) => $voucher->remaining_amount > 0.004)
+            ->values();
 
         return view('user.bills.show', compact('bill', 'template', 'linkableVouchers'));
     }
@@ -394,50 +408,84 @@ class BillController extends Controller
     /**
      * "Add a 'Link Existing Payment' button on the Bill page. This must
      * allow selecting unallocated Payment Vouchers and linking them to
-     * the Bill without duplicating General Ledger entries" — each
-     * selected voucher is linked for its full amount (mirrors
-     * SubcontractController::linkVoucher()'s own batch-select, skip-
-     * already-linked shape); its own GL posting already happened when it
-     * was first created, so only a BillPayment (which the bill's own
-     * amount_paid/balanceDue() already read from) and the tracking
-     * BillPaymentAllocation row are created here — never a second
-     * journal entry.
+     * the Bill without duplicating General Ledger entries" — its own GL
+     * posting already happened when the voucher was first created, so
+     * only a BillPayment (which the bill's own amount_paid/balanceDue()
+     * already read from) and the tracking BillPaymentAllocation row are
+     * created here — never a second journal entry.
+     *
+     * Each row of $request->payments is keyed by voucher id, e.g.
+     * payments[123][amount] — the view only submits a row for a voucher
+     * the user actually checked (see bills/show.blade.php's own note on
+     * why the checkbox itself carries no form field), so presence in
+     * this array is the selection signal; a user-entered partial amount
+     * leaves the rest of that same voucher available to link to a
+     * different bill later. Re-scoped to this bill's own supplier and
+     * re-capped to what's actually still unallocated on each voucher
+     * (never trusting the amount the browser sent) in case either
+     * changed since the page was loaded.
      */
     public function linkPayment(Request $request, Bill $bill)
     {
         $data = $request->validate([
-            'payment_voucher_id' => ['required', 'array', 'min:1'],
-            'payment_voucher_id.*' => [Rule::exists('payment_vouchers', 'id')],
+            'payments' => ['required', 'array', 'min:1'],
+            'payments.*.amount' => ['required', 'numeric', 'min:0.01'],
         ]);
 
-        $ids = $data['payment_voucher_id'];
+        $ids = array_keys($data['payments']);
         $vouchers = PaymentVoucher::whereIn('id', $ids)
+            ->where('status', 'issued')
             ->whereNull('bill_id')
-            ->whereDoesntHave('billPaymentAllocations')
+            ->where('supplier_id', $bill->supplier_id)
+            ->withSum('billPaymentAllocations as allocated_amount', 'amount')
             ->get()
             ->keyBy('id');
 
         // Only the still-linkable ones count toward the balance check —
-        // one already linked by a race with another tab is silently
-        // dropped from the batch rather than failing it outright.
-        $toLink = collect($ids)->map(fn ($id) => $vouchers->get($id))->filter();
+        // one already fully allocated elsewhere by a race with another
+        // tab (or one that quietly belongs to a different supplier) is
+        // silently dropped from the batch rather than failing it
+        // outright.
+        $toLink = collect($ids)
+            ->map(function ($id) use ($vouchers, $data) {
+                $voucher = $vouchers->get($id);
+                if (! $voucher) {
+                    return null;
+                }
+
+                $remaining = round((float) $voucher->amount - (float) ($voucher->allocated_amount ?? 0), 2);
+                if ($remaining <= 0.004) {
+                    return null;
+                }
+
+                $amount = round(min((float) $data['payments'][$id]['amount'], $remaining), 2);
+                if ($amount <= 0.004) {
+                    return null;
+                }
+
+                return ['voucher' => $voucher, 'amount' => $amount];
+            })
+            ->filter()
+            ->values();
 
         if ($toLink->isEmpty()) {
-            return back()->withErrors(['payment_voucher_id' => __('The selected payment(s) are no longer available to link — they may already be linked elsewhere.')]);
+            return back()->withErrors(['payments' => __('The selected payment(s) are no longer available to link — they may already be fully allocated elsewhere.')]);
         }
 
         $total = round((float) $toLink->sum('amount'), 2);
 
         if ($total > $bill->balanceDue() + 0.01) {
-            return back()->withErrors(['payment_voucher_id' => __('These payments total :total, more than the :balance still due on this bill. Deselect one and try again.', [
+            return back()->withErrors(['payments' => __('These payments total :total, more than the :balance still due on this bill. Reduce one of the amounts and try again.', [
                 'total' => Money::format($total), 'balance' => Money::format($bill->balanceDue()),
             ])]);
         }
 
         DB::transaction(function () use ($bill, $toLink) {
-            foreach ($toLink as $voucher) {
+            foreach ($toLink as $row) {
+                ['voucher' => $voucher, 'amount' => $amount] = $row;
+
                 $payment = $bill->billPayments()->create([
-                    'amount' => $voucher->amount,
+                    'amount' => $amount,
                     'paid_at' => $voucher->date,
                     'method' => $voucher->method,
                     'reference' => $voucher->reference ?: $voucher->voucher_number,
@@ -447,7 +495,7 @@ class BillController extends Controller
                     'payment_voucher_id' => $voucher->id,
                     'bill_payment_id' => $payment->id,
                     'created_by' => Auth::id(),
-                    'amount' => $voucher->amount,
+                    'amount' => $amount,
                 ]);
             }
 

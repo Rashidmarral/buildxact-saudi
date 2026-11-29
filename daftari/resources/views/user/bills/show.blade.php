@@ -100,26 +100,106 @@
 @if (! $bill->isFullyPaid() && $linkableVouchers->isNotEmpty())
     <div id="link-payment-panel" class="hidden bg-white rounded-xl border border-slate-100 p-6 mt-6 print:hidden">
         <h3 class="text-sm font-semibold text-slate-900 mb-1">{{ __('Link Existing Payment') }}</h3>
-        <p class="text-xs text-slate-400 mb-4">{{ __('A Payment Voucher that was already paid to this supplier but never linked to this bill — linking it records this bill as paid without posting a second ledger entry; the voucher was already posted once when it was created.') }}</p>
-        <form method="POST" action="{{ route('app.bills.link-payment', $bill) }}" class="space-y-3">
+        <p class="text-xs text-slate-400 mb-4">{{ __('Payment vouchers already paid to :supplier but never linked to a bill — linking one here records this bill as paid without posting a second ledger entry; it was already posted once when the voucher itself was created. Only vouchers paid to this same supplier are shown.', ['supplier' => $bill->supplier->name]) }}</p>
+
+        <input type="text" id="link-payment-search" placeholder="{{ __('Search by voucher number or date…') }}" class="w-full max-w-sm mb-3 rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
+
+        <form method="POST" action="{{ route('app.bills.link-payment', $bill) }}">
             @csrf
-            <div class="divide-y divide-slate-100 border border-slate-100 rounded-lg">
-                @foreach ($linkableVouchers as $voucher)
-                    <label class="flex items-center justify-between gap-3 p-3 text-sm cursor-pointer hover:bg-slate-50">
-                        <span class="flex items-center gap-3">
-                            <input type="checkbox" name="payment_voucher_id[]" value="{{ $voucher->id }}">
-                            <span>
-                                <span class="font-medium text-slate-900">{{ $voucher->voucher_number }}</span>
-                                <span class="text-slate-400">— {{ $voucher->payee_name }} · {{ $voucher->date->format('Y-m-d') }}</span>
-                            </span>
-                        </span>
-                        <span class="font-semibold text-slate-900">{{ \App\Support\Money::format($voucher->amount) }}</span>
-                    </label>
-                @endforeach
+            <div class="overflow-x-auto border border-slate-100 rounded-lg">
+                <table class="w-full text-sm" id="link-payment-table">
+                    <thead>
+                        <tr class="text-left text-slate-500 border-b border-slate-100 bg-slate-50">
+                            <th class="px-3 py-2 w-8"></th>
+                            <th class="px-3 py-2 font-medium">{{ __('Date') }}</th>
+                            <th class="px-3 py-2 font-medium">{{ __('Voucher No.') }}</th>
+                            <th class="px-3 py-2 font-medium">{{ __('Supplier') }}</th>
+                            <th class="px-3 py-2 font-medium text-end">{{ __('Total Amount') }}</th>
+                            <th class="px-3 py-2 font-medium text-end">{{ __('Allocated') }}</th>
+                            <th class="px-3 py-2 font-medium text-end">{{ __('Remaining') }}</th>
+                            <th class="px-3 py-2 font-medium text-end w-36">{{ __('Apply amount') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($linkableVouchers as $voucher)
+                            <tr class="border-b border-slate-50 last:border-0 hover:bg-slate-50" data-search="{{ mb_strtolower($voucher->voucher_number.' '.$voucher->date->format('Y-m-d')) }}">
+                                <td class="px-3 py-2">
+                                    <input type="checkbox" class="link-payment-checkbox" data-amount-input="link-payment-amount-{{ $voucher->id }}" data-remaining="{{ $voucher->remaining_amount }}">
+                                </td>
+                                <td class="px-3 py-2 text-slate-600">{{ $voucher->date->format('Y-m-d') }}</td>
+                                <td class="px-3 py-2 font-medium text-slate-900">{{ $voucher->voucher_number }}</td>
+                                <td class="px-3 py-2 text-slate-600">{{ $bill->supplier->name }}</td>
+                                <td class="px-3 py-2 text-end">{{ \App\Support\Money::format($voucher->amount) }}</td>
+                                <td class="px-3 py-2 text-end text-slate-400">{{ $voucher->allocated_amount > 0.004 ? \App\Support\Money::format($voucher->allocated_amount) : '—' }}</td>
+                                <td class="px-3 py-2 text-end font-semibold text-slate-900">{{ \App\Support\Money::format($voucher->remaining_amount) }}</td>
+                                <td class="px-3 py-2">
+                                    <input type="number" step="0.01" min="0.01" max="{{ $voucher->remaining_amount }}"
+                                        id="link-payment-amount-{{ $voucher->id }}" name="payments[{{ $voucher->id }}][amount]"
+                                        value="{{ number_format($voucher->remaining_amount, 2, '.', '') }}" disabled
+                                        class="link-payment-amount w-32 rounded-lg border border-slate-200 text-end text-sm focus:border-brand-500 focus:ring-brand-500 disabled:bg-slate-50 disabled:text-slate-400">
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
             </div>
-            <button type="submit" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Link selected payment(s)') }}</button>
+
+            <div class="mt-4 flex flex-wrap items-center justify-between gap-3 bg-slate-50 border border-slate-100 rounded-lg px-4 py-3 text-sm">
+                <span class="text-slate-600">{{ __('Total Bill Amount') }}: <span class="font-semibold text-slate-900">{{ \App\Support\Money::format($bill->total) }}</span></span>
+                <span class="text-slate-600">{{ __('Total Selected Payment') }}: <span id="link-payment-selected-total" class="font-semibold text-slate-900">{{ \App\Support\Money::format(0) }}</span></span>
+                <span class="text-slate-600">{{ __('Remaining Balance to Pay') }}: <span id="link-payment-remaining-balance" class="font-semibold text-slate-900">{{ \App\Support\Money::format($bill->balanceDue()) }}</span></span>
+            </div>
+
+            @error('payments')<p class="text-xs text-red-600 mt-2">{{ $message }}</p>@enderror
+
+            <button type="submit" class="mt-4 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Link selected payment(s)') }}</button>
         </form>
     </div>
+
+    <script>
+    (function () {
+        const table = document.getElementById('link-payment-table');
+        const search = document.getElementById('link-payment-search');
+        const balanceDue = {{ (float) $bill->balanceDue() }};
+        const currencySymbol = '{{ \App\Support\Money::symbol() }}';
+
+        function fmt(n) {
+            return currencySymbol + ' ' + (Math.round(n * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function recalcTotals() {
+            let total = 0;
+            table.querySelectorAll('.link-payment-checkbox:checked').forEach((cb) => {
+                const input = document.getElementById(cb.dataset.amountInput);
+                total += parseFloat(input.value) || 0;
+            });
+            document.getElementById('link-payment-selected-total').textContent = fmt(total);
+            document.getElementById('link-payment-remaining-balance').textContent = fmt(Math.max(balanceDue - total, 0));
+        }
+
+        table.querySelectorAll('.link-payment-checkbox').forEach((checkbox) => {
+            checkbox.addEventListener('change', () => {
+                const input = document.getElementById(checkbox.dataset.amountInput);
+                input.disabled = ! checkbox.checked;
+                if (checkbox.checked && (! input.value || parseFloat(input.value) <= 0)) {
+                    input.value = checkbox.dataset.remaining;
+                }
+                recalcTotals();
+            });
+        });
+
+        table.querySelectorAll('.link-payment-amount').forEach((input) => {
+            input.addEventListener('input', recalcTotals);
+        });
+
+        search.addEventListener('input', () => {
+            const q = search.value.trim().toLowerCase();
+            table.querySelectorAll('tbody tr').forEach((row) => {
+                row.style.display = (! q || row.dataset.search.includes(q)) ? '' : 'none';
+            });
+        });
+    })();
+    </script>
 @endif
 
 <div class="bg-white rounded-xl border border-slate-100 p-6 mt-6 print:hidden">
