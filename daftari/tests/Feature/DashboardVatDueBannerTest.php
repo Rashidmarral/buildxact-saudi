@@ -113,6 +113,25 @@ class DashboardVatDueBannerTest extends TestCase
         Carbon::setTestNow();
     }
 
+    public function test_the_banner_stays_hidden_for_a_period_before_the_companys_books_start_date(): void
+    {
+        // Without books_start_date, "now" = 10 Feb 2026 would nag about
+        // Q4 2025 (due 31 Jan 2026, 10 days overdue — inside the -45..15
+        // window). A company whose books only start 1 Jan 2026 never had
+        // a Q4 2025 return to file at all.
+        Carbon::setTestNow(Carbon::create(2026, 2, 10));
+
+        $company = $this->makeCompany(['books_start_date' => '2026-01-01']);
+        $owner = User::factory()->create(['role' => 'owner', 'company_id' => $company->id, 'status' => 'active']);
+
+        $response = $this->actingAs($owner)->get(route('app.dashboard'));
+
+        $response->assertOk();
+        $response->assertDontSee(__('Record it'));
+
+        Carbon::setTestNow();
+    }
+
     public function test_the_banner_shows_due_soon_within_15_days_of_the_deadline(): void
     {
         // Due 30 Apr 2026 — 10 days out on 20 Apr falls inside the

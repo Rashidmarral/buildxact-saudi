@@ -70,6 +70,7 @@ class VatReturnPeriodController extends Controller
     {
         $now = now();
         $recorded = VatReturnPeriod::where('company_id', $company->id)->get();
+        $booksStartDate = $company->books_start_date;
 
         $periods = collect(VatPeriods::periodsForYear($frequency, $now->year - 1))
             ->concat(VatPeriods::periodsForYear($frequency, $now->year));
@@ -90,6 +91,13 @@ class VatReturnPeriodController extends Controller
             // Upcoming periods more than one step ahead are just noise —
             // nobody needs to see next year's Q4 sitting in this list.
             ->reject(fn ($row) => $row['status'] === 'upcoming' && $row['start']->gt($now->copy()->addDays(45)))
+            // "my company financial year starts from 01 January 2026 but
+            // on recording vat it shows me 2025 return overdue" — a
+            // period this company's own books never reached can't be
+            // "overdue" (or filed, or due soon); it's simply not this
+            // company's period at all, so it's left out entirely rather
+            // than shown with a status that doesn't apply to it.
+            ->reject(fn ($row) => $booksStartDate && $row['end']->lt($booksStartDate))
             ->sortByDesc(fn ($row) => $row['start']->timestamp)
             ->values();
     }

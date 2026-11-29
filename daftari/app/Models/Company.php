@@ -53,7 +53,7 @@ class Company extends Model
         'receipt_prefix', 'next_receipt_number', 'payment_voucher_prefix', 'next_payment_voucher_number',
         'bill_prefix', 'next_bill_number', 'po_prefix', 'next_po_number', 'pr_prefix', 'next_pr_number',
         'change_order_prefix', 'next_change_order_number', 'wo_prefix', 'next_wo_number',
-        'currency', 'locale', 'timezone', 'date_format', 'time_format', 'fiscal_year_start', 'document_numbering_resets_yearly',
+        'currency', 'locale', 'timezone', 'date_format', 'time_format', 'fiscal_year_start', 'books_start_date', 'document_numbering_resets_yearly',
         'status', 'is_demo', 'trial_ends_at', 'default_branch_id',
         'default_bank_account_id', 'alternative_seller_id_type', 'alternative_seller_id',
         'primary_customer_type', 'negative_number_format', 'rounding_mode',
@@ -187,6 +187,7 @@ class Company extends Model
             'default_payment_terms_days' => 'integer',
             'accounting_lock_date' => 'date',
             'last_anomaly_alert_sent_at' => 'date',
+            'books_start_date' => 'date',
         ];
     }
 

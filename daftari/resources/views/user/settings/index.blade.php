@@ -304,6 +304,11 @@
                     </label>
                 </div>
                 <div>
+                    <label class="block text-sm font-medium text-slate-700">{{ __('Books start date') }}</label>
+                    <input type="date" name="books_start_date" value="{{ old('books_start_date', $company->books_start_date?->toDateString()) }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+                    <p class="mt-1 text-xs text-slate-500">{{ __('The date your company\'s records in this system actually begin — not "fiscal year start" above, which is only the month your fiscal year repeats on. Leave blank if unsure. Once set, reports like VAT Returns won\'t show periods before this date as overdue.') }}</p>
+                </div>
+                <div>
                     <label class="block text-sm font-medium text-slate-700">{{ __('VAT filing frequency') }}</label>
                     <select name="vat_filing_frequency" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
                         <option value="quarterly" @selected(old('vat_filing_frequency', $company->vat_filing_frequency) === 'quarterly')>{{ __('Quarterly') }}</option>

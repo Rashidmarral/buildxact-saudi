@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\User;
 
 use App\Http\Controllers\Controller;
+use App\Models\BankAccount;
 use App\Models\Bill;
 use App\Models\BillPayment;
 use App\Models\Client;
@@ -20,13 +21,13 @@ use App\Models\Project;
 use App\Models\Quotation;
 use App\Models\RepairJob;
 use App\Models\RestaurantOrder;
-use App\Models\ZatcaInvoiceLog;
 use App\Models\VatReturnPeriod;
+use App\Models\ZatcaInvoiceLog;
 use App\Services\Features\FeatureAccessService;
 use App\Services\Reports\FinancialReportService;
 use App\Support\VatPeriods;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
 
 class DashboardController extends Controller
 {
@@ -150,7 +151,7 @@ class DashboardController extends Controller
         // Only ever shown once a company actually has a custody account —
         // most never will, and an always-present "0.00" tile would just be
         // noise for them.
-        $custodyAccounts = \App\Models\BankAccount::where('is_personal', true)->get();
+        $custodyAccounts = BankAccount::where('is_personal', true)->get();
         $stats['custody_outstanding'] = $custodyAccounts->isNotEmpty()
             ? $custodyAccounts->sum(fn ($a) => $a->currentBalance())
             : null;
@@ -196,7 +197,10 @@ class DashboardController extends Controller
 
         $dueInDays = VatPeriods::dueInDays($period);
 
-        if ($filed || $dueInDays > 15 || $dueInDays < -45) {
+        // Same gap books_start_date closes on the VAT Returns status
+        // list: a period ending before this company's own books began
+        // isn't a period this company ever owed a return for.
+        if ($filed || $dueInDays > 15 || $dueInDays < -45 || ($company->books_start_date && $period['end']->lt($company->books_start_date))) {
             return null;
         }
 

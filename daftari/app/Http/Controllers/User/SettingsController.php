@@ -108,6 +108,7 @@ class SettingsController extends Controller
             'date_format' => ['nullable', 'in:d/m/Y,m/d/Y,Y-m-d,d-m-Y'],
             'time_format' => ['nullable', 'in:24h,12h'],
             'fiscal_year_start' => ['nullable', 'integer', 'min:1', 'max:12'],
+            'books_start_date' => ['nullable', 'date'],
             'document_numbering_resets_yearly' => ['nullable', 'boolean'],
             'vat_filing_frequency' => ['nullable', 'in:quarterly,monthly'],
             'default_branch_id' => ['nullable', Rule::exists('branches', 'id')->where('company_id', $companyId)],
