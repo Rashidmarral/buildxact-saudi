@@ -5,7 +5,7 @@
 @section('content')
 <div class="mb-6">
     <h2 class="text-lg font-semibold text-slate-900">{{ __('Year-End Audit Pack') }}</h2>
-    <p class="text-sm text-slate-500 mt-1">{{ __('Trial Balance, General Ledger, Balance Sheet, Income Statement, Cash Flow, Statement of Changes in Equity, Fixed Asset Schedule, and Aged Receivables/Payables for the chosen period — bundled into one PDF for your auditor.') }}</p>
+    <p class="text-sm text-slate-500 mt-1">{{ __('Trial Balance, General Ledger, Balance Sheet, Income Statement, Cash Flow, Statement of Changes in Equity, Fixed Asset Schedule, Aged Receivables/Payables, and Notes to the Financial Statements (IAS 1/7/16 prompts) for the chosen period — bundled into one PDF for your auditor.') }}</p>
 </div>
 
 @include('user.reports.partials.period-selector')

@@ -44,6 +44,7 @@
         <tr><td>7. {{ __('Fixed Asset Schedule') }}</td></tr>
         <tr><td>8. {{ __('Aged Receivables') }}</td></tr>
         <tr><td>9. {{ __('Aged Payables') }}</td></tr>
+        <tr><td>10. {{ __('Notes to the Financial Statements') }}</td></tr>
     </tbody>
 </table>
 
@@ -446,6 +447,73 @@
             <td class="num">{{ number_format($payablesTotals['days_over_90'], 2) }}</td>
             <td class="num">{{ number_format($payablesTotals['total'], 2) }}</td>
         </tr>
+    </tbody>
+</table>
+
+{{-- 10. Notes to the Financial Statements --}}
+<div class="page-break">
+    @include('documents.print.partials.report.header', ['titleEn' => __('NOTES TO THE FINANCIAL STATEMENTS'), 'titleAr' => 'ملاحظات على القوائم المالية', 'template' => $template ?? null])
+</div>
+<p class="muted" style="margin-top: 8px;">{{ __('Auto-populated from this period\'s own records where the figure is already tracked; every other item is a reminder for the preparer to review and complete by hand before this pack goes to the auditor.') }}</p>
+
+@include('documents.print.partials.report.section-title', ['en' => __('Note 1 — Property, Plant and Equipment (IAS 16)'), 'ar' => 'ملاحظة 1 - الممتلكات والمنشآت والمعدات'])
+<table class="data-table">
+    <tbody>
+        <tr><td>{{ __('Opening net book value') }}</td><td class="num">{{ number_format($fixedAssetTotals['openingNbv'], 2) }}</td></tr>
+        <tr><td>{{ __('Additions during the period') }}</td><td class="num">{{ number_format($fixedAssetTotals['additions'], 2) }}</td></tr>
+        <tr><td>{{ __('Depreciation charge for the period') }}</td><td class="num">{{ $fixedAssetTotals['depreciation'] > 0 ? '('.number_format($fixedAssetTotals['depreciation'], 2).')' : number_format(0, 2) }}</td></tr>
+        <tr><td>{{ __('Disposals during the period') }}</td><td class="num">{{ $fixedAssetTotals['disposals'] > 0 ? '('.number_format($fixedAssetTotals['disposals'], 2).')' : number_format(0, 2) }}</td></tr>
+        <tr class="total-row"><td>{{ __('Closing net book value') }}</td><td class="num">{{ number_format($fixedAssetTotals['closingNbv'], 2) }}</td></tr>
+    </tbody>
+</table>
+<p class="muted">{{ __('See the Fixed Asset Schedule (section 7 above) for the full asset-by-asset breakdown behind this reconciliation.') }}</p>
+
+@include('documents.print.partials.report.section-title', ['en' => __('Note 2 — Related Party Transactions'), 'ar' => 'ملاحظة 2 - معاملات الأطراف ذوي العلاقة'])
+@if ($equity['rows']->isEmpty())
+    <p>{{ __('No movement was posted to an owner\'s equity account this period.') }}</p>
+@else
+    <table class="data-table">
+        <thead><tr><th>{{ __('Equity account') }}</th><th class="num">{{ __('Movement this period') }}</th></tr></thead>
+        <tbody>
+            @foreach ($equity['rows'] as $row)
+                <tr><td>{{ $row['account']->name }}</td><td class="num">{{ number_format($row['movement'], 2) }}</td></tr>
+            @endforeach
+        </tbody>
+    </table>
+    <p class="muted">{{ __('Movements above are transactions with the Company\'s owner(s) — capital contributions and drawings.') }}</p>
+@endif
+<p class="status-warn">{{ __('Preparer to confirm: any other related-party arrangement — a loan to or from a director/owner, a transaction with a company under common control or ownership — not captured above is disclosed separately.') }}</p>
+
+@include('documents.print.partials.report.section-title', ['en' => __('Note 3 — Provisions (IAS 37)'), 'ar' => 'ملاحظة 3 - المخصصات'])
+<table class="data-table">
+    <tbody>
+        <tr><td>{{ __('End-of-service benefits provision — closing balance') }}</td><td class="num">{{ number_format($eosProvisionBalance, 2) }}</td></tr>
+    </tbody>
+</table>
+<p class="status-warn">{{ __('Preparer to confirm: any other provision this company carries — a warranty, a legal claim, a Zakat/tax provision not shown above — is reviewed and disclosed.') }}</p>
+
+@include('documents.print.partials.report.section-title', ['en' => __('Note 4 — Cash and Cash Equivalents (IAS 7)'), 'ar' => 'ملاحظة 4 - النقدية وما يعادلها'])
+<table class="data-table">
+    <tbody>
+        @foreach ($cashAccounts as $row)
+            <tr><td>{{ $row['account']->label() }}</td><td class="num">{{ number_format($row['balance'], 2) }}</td></tr>
+        @endforeach
+        <tr class="total-row"><td>{{ __('Total cash and cash equivalents') }}</td><td class="num">{{ number_format($cashFlow['closingCash'], 2) }}</td></tr>
+    </tbody>
+</table>
+<p class="status-warn">{{ __('Preparer to confirm: any non-cash investing/financing transaction this period (e.g. an asset acquired against a loan rather than cash) is disclosed separately, as IAS 7 excludes it from the Cash Flow Statement above.') }}</p>
+
+@include('documents.print.partials.report.section-title', ['en' => __('Note 5 — Significant Accounting Policies, Judgments and Estimates (IAS 1)'), 'ar' => 'ملاحظة 5 - السياسات المحاسبية الهامة والأحكام والتقديرات'])
+<p class="status-warn">{{ __('Preparer to confirm and write up each of the following before this pack goes to the auditor:') }}</p>
+<table class="data-table">
+    <tbody>
+        <tr><td>{{ __('Basis of preparation (IFRS, accrual basis, functional and presentation currency)') }}</td></tr>
+        <tr><td>{{ __('Going concern assessment for the period covered by these statements') }}</td></tr>
+        <tr><td>{{ __('Revenue recognition policy') }}</td></tr>
+        <tr><td>{{ __('Depreciation method and useful lives applied to property, plant and equipment') }}</td></tr>
+        <tr><td>{{ __('Inventory valuation method, if the company holds inventory') }}</td></tr>
+        <tr><td>{{ __('VAT and Zakat/income tax treatment') }}</td></tr>
+        <tr><td>{{ __('Any other significant judgment or estimate made in preparing these statements') }}</td></tr>
     </tbody>
 </table>
 

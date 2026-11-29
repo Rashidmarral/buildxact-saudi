@@ -994,6 +994,8 @@ class ReportController extends Controller
 
         $trialBalanceRows = $service->trialBalance($company, $period['from'], $period['to']);
         $fixedAssetRows = $service->fixedAssetSchedule($company, $period['from'], $period['to']);
+        $balanceSheet = $service->balanceSheet($company, $period['to']);
+        $equity = $service->statementOfChangesInEquity($company, $period['from'], $period['to']);
         $receivables = $this->agedReceivablesRows();
         $payables = $this->agedPayablesRows();
         $bucketTotals = fn ($rows) => collect(['current', 'days_1_30', 'days_31_60', 'days_61_90', 'days_over_90'])
@@ -1001,16 +1003,28 @@ class ReportController extends Controller
             ->put('total', (float) $rows->sum('total'))
             ->all();
 
+        // Notes to the Financial Statements (IAS 1/7/16) — auto-populated
+        // from data this app already tracks; see auditPackData()'s own
+        // callers and resources/views/user/reports/pdf/audit-pack.blade.php
+        // for what's a real computed figure versus a reminder prompt a
+        // preparer still has to fill in by hand (judgments/estimates,
+        // and any related-party/provision item outside what's listed).
+        $eosProvisionAccount = AccountMapping::resolve($company->id, 'EOS_PROVISION');
+        $eosProvisionRow = $eosProvisionAccount
+            ? $balanceSheet['liabilities']->first(fn (array $row) => $row['account']?->id === $eosProvisionAccount->id)
+            : null;
+        $cashAccounts = $balanceSheet['assets']->filter(fn (array $row) => $row['account']?->category === 'Cash and cash equivalents')->values();
+
         return [
             'company' => $company,
             'period' => $period,
             'trialBalanceRows' => $trialBalanceRows,
             'trialBalanceTotals' => ['debit' => (float) $trialBalanceRows->sum('debit'), 'credit' => (float) $trialBalanceRows->sum('credit')],
             'generalLedgerAccounts' => $service->generalLedger($company, $period['from'], $period['to']),
-            'balanceSheet' => $service->balanceSheet($company, $period['to']),
+            'balanceSheet' => $balanceSheet,
             'incomeStatement' => $service->incomeStatement($company, $period['from'], $period['to']),
             'cashFlow' => $service->cashFlow($company, $period['from'], $period['to']),
-            'equity' => $service->statementOfChangesInEquity($company, $period['from'], $period['to']),
+            'equity' => $equity,
             'fixedAssetRows' => $fixedAssetRows,
             'fixedAssetTotals' => [
                 'openingNbv' => (float) $fixedAssetRows->sum('openingNbv'),
@@ -1023,6 +1037,8 @@ class ReportController extends Controller
             'receivablesTotals' => $bucketTotals($receivables),
             'payables' => $payables,
             'payablesTotals' => $bucketTotals($payables),
+            'eosProvisionBalance' => (float) ($eosProvisionRow['balance'] ?? 0.0),
+            'cashAccounts' => $cashAccounts,
         ];
     }
 
