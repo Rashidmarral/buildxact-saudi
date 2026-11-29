@@ -57,5 +57,70 @@
 
         <p class="text-xs text-slate-400 border-t border-slate-100 pt-4">{{ __('Recorded by :name on :date.', ['name' => $period->creator?->name ?: '—', 'date' => $period->created_at->format('Y-m-d')]) }}</p>
     </div>
+
+    @if ($period->amount_payable > 0.004)
+        <div class="bg-white rounded-xl border border-slate-100 p-6 space-y-4 mt-6">
+            <div class="flex items-center justify-between">
+                <h2 class="text-sm font-semibold text-slate-900">{{ __('SADAD Payments') }}</h2>
+                <div class="text-right">
+                    <p class="text-xs text-slate-400">{{ __('Remaining balance') }}</p>
+                    <p class="text-lg font-bold {{ $period->remainingBalance() > 0.004 ? 'text-red-600' : 'text-emerald-600' }}">{{ \App\Support\Money::format($period->remainingBalance()) }}</p>
+                </div>
+            </div>
+
+            @if ($period->payments->isNotEmpty())
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="text-xs text-slate-400 text-left">
+                            <th class="pb-2">{{ __('Date') }}</th>
+                            <th class="pb-2">{{ __('Bank account') }}</th>
+                            <th class="pb-2">{{ __('Reference') }}</th>
+                            <th class="pb-2 text-right">{{ __('Amount') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($period->payments as $payment)
+                            <tr class="border-t border-slate-100">
+                                <td class="py-2">{{ $payment->paid_at->format('Y-m-d') }}</td>
+                                <td class="py-2">{{ $payment->bankAccount->name }}</td>
+                                <td class="py-2">{{ $payment->reference ?: '—' }}</td>
+                                <td class="py-2 text-right">{{ \App\Support\Money::format($payment->amount) }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            @endif
+
+            @if ($period->remainingBalance() > 0.004)
+                <form method="POST" action="{{ route('app.reports.vat-returns.sadad-payment', $period) }}" class="border-t border-slate-100 pt-4 grid sm:grid-cols-2 gap-4">
+                    @csrf
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700">{{ __('Paid from') }}</label>
+                        <select name="bank_account_id" required class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+                            <option value="">{{ __('Select a bank account') }}</option>
+                            @foreach ($bankAccounts as $account)
+                                <option value="{{ $account->id }}" @selected(old('bank_account_id') == $account->id)>{{ $account->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700">{{ __('Payment date') }}</label>
+                        <input type="date" name="paid_at" value="{{ old('paid_at', now()->toDateString()) }}" required class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700">{{ __('Amount') }}</label>
+                        <input type="number" step="0.01" min="0.01" max="{{ $period->remainingBalance() }}" name="amount" value="{{ old('amount', $period->remainingBalance()) }}" required class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700">{{ __('SADAD reference (optional)') }}</label>
+                        <input type="text" name="reference" value="{{ old('reference') }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <button type="submit" class="w-full sm:w-auto rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800">{{ __('Record SADAD Payment') }}</button>
+                    </div>
+                </form>
+            @endif
+        </div>
+    @endif
 </div>
 @endsection

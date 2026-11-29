@@ -5,16 +5,22 @@ namespace App\Http\Controllers\User;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\User\Concerns\ResolvesPerPage;
 use App\Models\AuditLog;
+use App\Models\BankAccount;
 use App\Models\Bill;
 use App\Models\Expense;
 use App\Models\Invoice;
+use App\Models\JournalEntry;
 use App\Models\VatReturnPeriod;
+use App\Services\Accounting\LedgerPostingService;
 use App\Services\Accounting\VatApportionmentService;
 use App\Services\MpdfRenderer;
+use App\Support\Money;
 use App\Support\VatPeriods;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 /**
  * "we have submit vat returns for 2 quarters and third we have paid now
@@ -187,7 +193,10 @@ class VatReturnPeriodController extends Controller
 
     public function show(VatReturnPeriod $vatReturn)
     {
-        return view('user.vat-returns.show', ['period' => $vatReturn]);
+        return view('user.vat-returns.show', [
+            'period' => $vatReturn,
+            'bankAccounts' => BankAccount::where('is_active', true)->orderBy('name')->get(),
+        ]);
     }
 
     public function pdf(VatReturnPeriod $vatReturn, MpdfRenderer $renderer)
@@ -211,6 +220,55 @@ class VatReturnPeriodController extends Controller
         $vatReturn->delete();
 
         return redirect()->route('app.reports.vat-returns.index')->with('status', __('VAT return period deleted.'));
+    }
+
+    /**
+     * "Add a 'Record SADAD Payment' button. It must generate the Netting
+     * Journal Entry (Debit VAT Output / Credit VAT Input) and the
+     * Payment Entry (Debit VAT Output / Credit Bank), and show the
+     * remaining balance" — the netting only ever happens once per
+     * period (guarded below, same idempotency pattern as
+     * BankAccountController::transferGlOpeningBalance()); a payment can
+     * be split across more than one SADAD transaction, each one posting
+     * its own payment entry.
+     */
+    public function recordSadadPayment(Request $request, VatReturnPeriod $vatReturn, LedgerPostingService $ledger)
+    {
+        $remaining = $vatReturn->remainingBalance();
+
+        if ($remaining <= 0.004) {
+            return back()->withErrors(['amount' => __('This period has nothing left to pay.')]);
+        }
+
+        $companyId = $vatReturn->company_id;
+        $data = $request->validate([
+            'bank_account_id' => ['required', Rule::exists('bank_accounts', 'id')->where('company_id', $companyId)],
+            'amount' => ['required', 'numeric', 'min:0.01', 'max:'.$remaining],
+            'paid_at' => ['required', 'date'],
+            'reference' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        DB::transaction(function () use ($vatReturn, $data, $ledger) {
+            if (! JournalEntry::where('company_id', $vatReturn->company_id)->where('source_type', 'vat_return_netting')->where('source_id', $vatReturn->id)->exists()) {
+                $ledger->postVatReturnNetting($vatReturn);
+            }
+
+            $payment = $vatReturn->payments()->create([
+                'bank_account_id' => $data['bank_account_id'],
+                'created_by' => Auth::id(),
+                'amount' => $data['amount'],
+                'paid_at' => $data['paid_at'],
+                'reference' => $data['reference'] ?? null,
+            ]);
+
+            $ledger->postVatReturnSadadPayment($payment);
+        });
+
+        AuditLog::record('vat_return_period.sadad_payment', $vatReturn, __('Recorded a SADAD payment of :amount for VAT return :from to :to', [
+            'amount' => $data['amount'], 'from' => $vatReturn->period_start->format('Y-m-d'), 'to' => $vatReturn->period_end->format('Y-m-d'),
+        ]));
+
+        return back()->with('status', __('SADAD payment recorded. Remaining balance: :amount.', ['amount' => Money::format($vatReturn->fresh()->remainingBalance())]));
     }
 
     /**

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class VatReturnPeriod extends Model
 {
@@ -34,6 +35,45 @@ class VatReturnPeriod extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(VatReturnPeriodPayment::class);
+    }
+
+    public function totalPaid(): float
+    {
+        return (float) $this->payments()->sum('amount');
+    }
+
+    /**
+     * What's still owed to ZATCA for this period after every recorded
+     * SADAD payment — a return can be settled in more than one payment
+     * (see VatReturnPeriodController::recordSadadPayment()), same as a
+     * Bill's own balanceDue().
+     */
+    public function remainingBalance(): float
+    {
+        return round((float) $this->amount_payable - $this->totalPaid(), 2);
+    }
+
+    /**
+     * The amount of this period's own input tax (plus whatever credit
+     * was brought forward from the period before it — itself unconsumed
+     * input tax still sitting in the VAT_INPUT account) that actually
+     * offsets this period's output tax — see
+     * LedgerPostingService::postVatReturnNetting(). Capped at output_tax:
+     * input in excess of it isn't nettable this period, it remains a
+     * recoverable debit balance in VAT_INPUT and becomes the next
+     * period's credit_brought_forward instead (see amount_payable/
+     * credit_carried_forward in VatReturnPeriodController::store(), which
+     * this mirrors exactly — nettingAmount always equals output_tax minus
+     * amount_payable).
+     */
+    public function nettingAmount(): float
+    {
+        return min((float) $this->output_tax, (float) $this->net_recoverable_input_tax + (float) $this->credit_brought_forward);
     }
 
     /**

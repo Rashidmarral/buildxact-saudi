@@ -32,6 +32,8 @@ use App\Models\ReceiptVoucher;
 use App\Models\StockAdjustment;
 use App\Models\SubcontractorDeduction;
 use App\Models\Supplier;
+use App\Models\VatReturnPeriod;
+use App\Models\VatReturnPeriodPayment;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -1382,6 +1384,65 @@ class LedgerPostingService
         return $this->post($company, 'bank_transfer', $transfer->id, __('Transfer :from -> :to', ['from' => $from->name, 'to' => $to->name]), $transfer->date, [
             ['account_id' => $toAccount->id, 'debit' => $transfer->amount],
             ['account_id' => $fromAccount->id, 'credit' => $transfer->amount],
+        ]);
+    }
+
+    /**
+     * "Add a 'Record SADAD Payment' button. It must generate the Netting
+     * Journal Entry (Debit VAT Output / Credit VAT Input)..." — every
+     * invoice/bill/expense keeps posting its own VAT into VAT_OUTPUT/
+     * VAT_INPUT continuously, so those two accounts' GL balances just
+     * accumulate quarter after quarter with nothing ever relieving them
+     * once a return is actually filed and settled. This is that relief:
+     * posted once per period (called from
+     * VatReturnPeriodController::recordSadadPayment(), guarded there
+     * against running twice, the same idempotency pattern as
+     * BankAccountController::transferGlOpeningBalance()) for exactly
+     * VatReturnPeriod::nettingAmount() — this period's own recoverable
+     * input tax plus whatever credit was brought forward from the period
+     * before it (itself unconsumed input tax still sitting in
+     * VAT_INPUT), capped at this period's output tax. What's left in
+     * VAT_OUTPUT afterwards is exactly amount_payable, ready to be paid
+     * down by postVatReturnSadadPayment() below.
+     */
+    public function postVatReturnNetting(VatReturnPeriod $period): ?JournalEntry
+    {
+        $company = $period->company;
+        $vatOutput = $this->account($company, 'VAT_OUTPUT');
+        $vatInput = $this->account($company, 'VAT_INPUT');
+        $this->requireAccounts(['VAT_OUTPUT' => $vatOutput, 'VAT_INPUT' => $vatInput], 'VAT return netting');
+
+        $amount = round($period->nettingAmount(), 2);
+
+        if ($amount <= self::TOLERANCE) {
+            return null;
+        }
+
+        return $this->post($company, 'vat_return_netting', $period->id, __('VAT return :from to :to — input tax netted against output tax', ['from' => $period->period_start->toDateString(), 'to' => $period->period_end->toDateString()]), $period->period_end, [
+            ['account_id' => $vatOutput->id, 'debit' => $amount],
+            ['account_id' => $vatInput->id, 'credit' => $amount],
+        ]);
+    }
+
+    /**
+     * The actual cash remitted to ZATCA via SADAD for a filed period —
+     * can be split across more than one payment (see
+     * VatReturnPeriod::remainingBalance()), same shape as a Bill's own
+     * settlement: debits down what postVatReturnNetting() left in
+     * VAT_OUTPUT, credits the bank account the payment actually left
+     * from.
+     */
+    public function postVatReturnSadadPayment(VatReturnPeriodPayment $payment): ?JournalEntry
+    {
+        $period = $payment->vatReturnPeriod;
+        $company = $period->company;
+        $vatOutput = $this->account($company, 'VAT_OUTPUT');
+        $bank = $this->bankOrCashAccount($company, $payment->bankAccount);
+        $this->requireAccounts(['VAT_OUTPUT' => $vatOutput, 'bank account' => $bank], 'VAT return SADAD payment');
+
+        return $this->post($company, 'vat_return_payment', $payment->id, __('SADAD payment for VAT return :from to :to', ['from' => $period->period_start->toDateString(), 'to' => $period->period_end->toDateString()]), $payment->paid_at, [
+            ['account_id' => $vatOutput->id, 'debit' => $payment->amount, 'memo' => $payment->reference],
+            ['account_id' => $bank->id, 'credit' => $payment->amount],
         ]);
     }
 }
