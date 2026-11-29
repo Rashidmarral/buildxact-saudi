@@ -647,30 +647,58 @@ class LedgerPostingService
         // A line for a tracked-inventory item is a purchase of stock, not
         // an expense — it belongs on the balance sheet as Inventory Asset
         // until the item is sold (see postInvoiceIssued(), which relieves
-        // it to COGS at that point). The line-level split is done as a
-        // share of pre-discount, pre-VAT amounts so a header-level
-        // discount is prorated across both buckets rather than landing
-        // entirely on one.
+        // it to COGS at that point), regardless of any per-line override.
+        // Short of that, an explicit per-line "GL Account" override wins
+        // (e.g. Fixed Assets for a capital purchase bought on a bill).
+        // Every other line — including a bill with no line items
+        // persisted at all, which some lower-level callers still post
+        // directly — falls into the implicit Default Operating Expenses
+        // bucket, same as before either of these overrides existed.
+        //
+        // Each explicit bucket's share of the discount/VAT-exclusive
+        // header subtotal is computed the same way the old two-bucket
+        // (capitalized/expensed) split always was: as a share of
+        // $bill->subtotal itself, not of however much its own matching
+        // line items add up to — so a header-only bill (no items at all)
+        // still posts its whole net amount to the default bucket exactly
+        // as it always has. The default bucket then absorbs whatever's
+        // left after every explicit bucket is rounded, so the buckets
+        // always sum to $net exactly.
         $bill->loadMissing('items.item');
-        $trackedLineSubtotal = (float) $bill->items
-            ->filter(fn ($line) => $line->item?->track_inventory)
-            ->sum(fn ($line) => (float) $line->quantity * (float) $line->unit_price);
         $lineSubtotal = (float) $bill->subtotal;
-        $trackedShare = $lineSubtotal > 0.005 ? min($trackedLineSubtotal / $lineSubtotal, 1.0) : 0.0;
+        $inventoryAsset = null;
+        $explicitBucketSubtotals = [];
 
-        $capitalized = round($net * $trackedShare, 2);
-        $expensed = round($net - $capitalized, 2);
+        foreach ($bill->items as $line) {
+            $lineAmount = (float) $line->quantity * (float) $line->unit_price;
 
-        $lines = [];
-
-        if ($capitalized > 0) {
-            $inventoryAsset = $this->account($company, 'INVENTORY_ASSET');
-            $this->requireAccounts(['INVENTORY_ASSET' => $inventoryAsset], 'bill (inventory capitalization)');
-            $lines[] = ['account_id' => $inventoryAsset->id, 'debit' => $capitalized];
+            if ($line->item?->track_inventory) {
+                if (! $inventoryAsset) {
+                    $inventoryAsset = $this->account($company, 'INVENTORY_ASSET');
+                    $this->requireAccounts(['INVENTORY_ASSET' => $inventoryAsset], 'bill (inventory capitalization)');
+                }
+                $explicitBucketSubtotals[$inventoryAsset->id] = ($explicitBucketSubtotals[$inventoryAsset->id] ?? 0) + $lineAmount;
+            } elseif ($line->account_id) {
+                $explicitBucketSubtotals[$line->account_id] = ($explicitBucketSubtotals[$line->account_id] ?? 0) + $lineAmount;
+            }
         }
 
-        if ($expensed > 0) {
-            $lines[] = ['account_id' => $expenseAccount->id, 'debit' => $expensed];
+        $lines = [];
+        $allocated = 0.0;
+
+        foreach ($explicitBucketSubtotals as $accountId => $bucketSubtotal) {
+            $share = $lineSubtotal > 0.005 ? min($bucketSubtotal / $lineSubtotal, 1.0) : 0.0;
+            $amount = round($net * $share, 2);
+            $allocated += $amount;
+
+            if ($amount > 0.004) {
+                $lines[] = ['account_id' => $accountId, 'debit' => $amount];
+            }
+        }
+
+        $defaultBucketAmount = round($net - $allocated, 2);
+        if ($defaultBucketAmount > 0.004) {
+            $lines[] = ['account_id' => $expenseAccount->id, 'debit' => $defaultBucketAmount];
         }
 
         $lines[] = ['account_id' => $vatInput->id, 'debit' => $vatTotal];

@@ -9,13 +9,25 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class BillItem extends Model
 {
     protected $fillable = [
-        'bill_id', 'item_id', 'unit_id', 'purchase_order_item_id', 'description', 'name_ar', 'item_description', 'quantity', 'unit_price',
+        'bill_id', 'item_id', 'unit_id', 'account_id', 'purchase_order_item_id', 'description', 'name_ar', 'item_description', 'quantity', 'unit_price',
         'vat_rate', 'vat_amount', 'line_total', 'sort_order',
     ];
 
     public function bill(): BelongsTo
     {
         return $this->belongsTo(Bill::class);
+    }
+
+    /**
+     * Per-line override of which GL account this line's (non-inventory)
+     * cost posts to when the bill is posted — e.g. picking Fixed Assets
+     * instead of the default Operating Expenses account for a line that's
+     * really a capital purchase. Null keeps the default — see
+     * LedgerPostingService::postBillPosted().
+     */
+    public function account(): BelongsTo
+    {
+        return $this->belongsTo(Account::class);
     }
 
     public function purchaseOrderItem(): BelongsTo

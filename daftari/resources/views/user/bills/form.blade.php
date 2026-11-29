@@ -134,6 +134,7 @@ $company = auth()->user()->company;
                 <button type="button" id="add-row" class="text-sm font-semibold text-brand-700 hover:underline">{{ __('+ Add line') }}</button>
             </div>
         </div>
+        <p class="text-xs text-slate-400 mb-3">{{ __('GL Account lets you post a line somewhere other than the default Operating Expenses account — e.g. pick Fixed Assets for a capital purchase. Tracked-inventory items always post to Inventory regardless of what\'s picked here.') }}</p>
 
         <div class="overflow-x-auto">
             <table class="w-full text-sm" id="items-table">
@@ -145,6 +146,7 @@ $company = auth()->user()->company;
                         <th class="py-2 pe-3 font-medium w-28">{{ __('Unit') }}</th>
                         <th class="py-2 pe-3 font-medium w-28">{{ __('Unit price') }}</th>
                         <th class="py-2 pe-3 font-medium w-24">{{ __('VAT %') }}</th>
+                        <th class="py-2 pe-3 font-medium w-40">{{ __('GL Account') }}</th>
                         <th class="py-2 pe-3 font-medium w-28">{{ __('Line total') }}</th>
                         <th class="py-2 w-8"></th>
                     </tr>
@@ -196,6 +198,7 @@ $company = auth()->user()->company;
         ];
     })->values());
     $unitsJson = \Illuminate\Support\Js::from($units->map(fn ($u) => ['id' => $u->id, 'label' => $u->label()])->values());
+    $glAccountsJson = \Illuminate\Support\Js::from($glAccounts->map(fn ($a) => ['id' => $a->id, 'label' => $a->code.' — '.$a->name])->values());
 @endphp
 
 <dialog id="preview-modal" class="rounded-2xl border border-slate-100 p-0 w-full max-w-2xl backdrop:bg-slate-900/40">
@@ -240,8 +243,18 @@ $company = auth()->user()->company;
 <script>
 const CATALOG = {!! $catalogJson !!};
 const ALL_UNITS = {!! $unitsJson !!};
+const GL_ACCOUNTS = {!! $glAccountsJson !!};
 const tbody = document.getElementById('items-body');
 let rowIndex = 0;
+
+// A line's GL Account override only matters once it's not a
+// tracked-inventory item — LedgerPostingService::postBillPosted() always
+// capitalizes a stock item's cost to Inventory Asset regardless of what's
+// picked here, same as the default Operating Expenses account it
+// otherwise falls back to.
+function glAccountOptionsHtml(selectedId) {
+    return GL_ACCOUNTS.map(a => `<option value="${a.id}"${String(selectedId ?? '') === String(a.id) ? ' selected' : ''}>${escapeHtml(a.label)}</option>`).join('');
+}
 
 const CURRENCY_SYMBOL = '{{ \App\Support\Money::symbol() }}';
 function fmt(n) {
@@ -251,7 +264,7 @@ function fmt(n) {
 @include('user.partials.item-picker')
 
 function addRow(data) {
-    data = data || { item_id: '', description: '', quantity: 1, unit_price: 0, vat_rate: {{ \App\Models\TaxRate::defaultRate(auth()->user()->company_id) }} };
+    data = data || { item_id: '', description: '', quantity: 1, unit_price: 0, vat_rate: {{ \App\Models\TaxRate::defaultRate(auth()->user()->company_id) }}, account_id: '' };
     const i = rowIndex++;
     const tr = document.createElement('tr');
     tr.className = 'border-b border-slate-50 hover:bg-slate-50/70';
@@ -262,6 +275,12 @@ function addRow(data) {
         <td class="py-2 pe-3"><select name="items[${i}][unit_id]" data-role="unit" disabled class="w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500"></select></td>
         <td class="py-2 pe-3"><input type="number" step="0.01" min="0" name="items[${i}][unit_price]" data-role="unit_price" value="${data.unit_price}" required class="w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500"></td>
         <td class="py-2 pe-3"><input type="number" step="0.01" min="0" max="100" name="items[${i}][vat_rate]" data-role="vat_rate" value="${data.vat_rate}" required class="w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500"></td>
+        <td class="py-2 pe-3">
+            <select name="items[${i}][account_id]" data-role="account_id" class="w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
+                <option value="">${@json(__('Default (Operating Expenses)'))}</option>
+                ${glAccountOptionsHtml(data.account_id)}
+            </select>
+        </td>
         <td class="py-2 pe-3 text-slate-700" data-role="line_total">${CURRENCY_SYMBOL} 0.00</td>
         <td class="py-2"><button type="button" data-role="remove" class="text-slate-400 hover:text-red-600">&times;</button></td>
     `;

@@ -148,6 +148,7 @@ class BillController extends Controller
             'projects' => Project::orderBy('name')->get(),
             'whtRates' => WhtRate::active()->orderBy('name')->get(),
             'currencies' => Currencies::catalog(),
+            'glAccounts' => Account::where('is_active', true)->orderBy('code')->get(),
             'nextNumberPreview' => $company->bill_prefix.'-'.str_pad((string) $company->next_bill_number, 5, '0', STR_PAD_LEFT),
         ]);
     }
@@ -550,6 +551,7 @@ class BillController extends Controller
                 'bill_id' => $bill->id,
                 'item_id' => $row['item_id'] ?? null,
                 'unit_id' => $row['unit_id'] ?? null,
+                'account_id' => $row['account_id'] ?? null,
                 'description' => $row['description'],
                 'name_ar' => $item?->name_ar,
                 'item_description' => $item?->description,
@@ -583,6 +585,7 @@ class BillController extends Controller
             'items' => ['required', 'array', 'min:1'],
             'items.*.item_id' => ['nullable', Rule::exists('items', 'id')->where('company_id', $companyId)],
             'items.*.unit_id' => ['nullable', Rule::exists('units', 'id')->where('company_id', $companyId)],
+            'items.*.account_id' => ['nullable', Rule::exists('accounts', 'id')->where('company_id', $companyId)->where('is_active', true)],
             'items.*.description' => ['required', 'string', 'max:255'],
             'items.*.quantity' => ['required', 'numeric', 'min:0.01'],
             'items.*.unit_price' => ['required', 'numeric', 'min:0'],
