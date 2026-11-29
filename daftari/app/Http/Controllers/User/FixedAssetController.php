@@ -40,9 +40,32 @@ class FixedAssetController extends Controller
 
         return view('user.fixed-assets.form', [
             'asset' => new FixedAsset(['acquisition_date' => now()->toDateString(), 'useful_life_years' => 5]),
-            'glAccounts' => Account::where('is_active', true)->orderBy('code')->get(),
+            'glAccounts' => $this->fixedAssetGlAccountOptions(),
             'bankAccounts' => BankAccount::where('is_active', true)->orderBy('name')->get(),
         ]);
+    }
+
+    /**
+     * "why i can't select system accounts like on creating asset it
+     * shows the account that i will create not from the system
+     * account" — this field used to list every active account in the
+     * company regardless of type (liabilities, revenue, expense, equity
+     * all mixed in with the real asset accounts), so the system's own
+     * seeded "1500 — Fixed Assets" account was buried in a long,
+     * irrelevant list instead of standing out as the obvious default.
+     * Scoped to asset-type, non-contra accounts only — a fixed asset is
+     * never capitalized against a liability or an expense account, and
+     * Accumulated Depreciation (is_contra) is the wrong direction to
+     * capitalize into even though it shares the same "Fixed Assets"
+     * category.
+     */
+    private function fixedAssetGlAccountOptions()
+    {
+        return Account::where('is_active', true)
+            ->where('type', 'asset')
+            ->where('is_contra', false)
+            ->orderBy('code')
+            ->get();
     }
 
     public function store(Request $request, FixedAssetLifecycleService $lifecycle)
@@ -64,7 +87,7 @@ class FixedAssetController extends Controller
     {
         return view('user.fixed-assets.form', [
             'asset' => $fixedAsset,
-            'glAccounts' => Account::where('is_active', true)->orderBy('code')->get(),
+            'glAccounts' => $this->fixedAssetGlAccountOptions(),
             'bankAccounts' => BankAccount::where('is_active', true)->orderBy('name')->get(),
         ]);
     }
