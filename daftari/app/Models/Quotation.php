@@ -16,6 +16,12 @@ class Quotation extends Model
 {
     use BelongsToCompany, ComputesDiscount, SoftDeletes;
 
+    /** Routes by the document's own number, not the internal id — see Invoice::getRouteKeyName(). */
+    public function getRouteKeyName(): string
+    {
+        return 'quotation_number';
+    }
+
     protected $fillable = [
         'company_id', 'client_id', 'project_id', 'branch_id', 'salesperson_id', 'created_by', 'converted_invoice_id',
         'quotation_number', 'type', 'status', 'is_staged', 'issue_date', 'expiry_date', 'subtotal', 'discount_total', 'discount_type', 'discount_value',

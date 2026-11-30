@@ -13,6 +13,12 @@ class PurchaseOrder extends Model
 {
     use BelongsToCompany, ComputesDiscount;
 
+    /** Routes by the document's own number, not the internal id — see Invoice::getRouteKeyName(). */
+    public function getRouteKeyName(): string
+    {
+        return 'po_number';
+    }
+
     protected $fillable = [
         'company_id', 'supplier_id', 'project_id', 'branch_id', 'created_by', 'converted_bill_id',
         'po_number', 'quotation_reference', 'status', 'order_date', 'expected_date', 'subtotal',

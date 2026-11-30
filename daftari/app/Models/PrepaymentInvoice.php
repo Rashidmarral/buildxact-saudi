@@ -21,6 +21,12 @@ class PrepaymentInvoice extends Model
 {
     use BelongsToCompany;
 
+    /** Routes by the document's own number, not the internal id — see Invoice::getRouteKeyName(). */
+    public function getRouteKeyName(): string
+    {
+        return 'prepayment_number';
+    }
+
     protected $fillable = [
         'company_id', 'client_id', 'project_id', 'created_by', 'tax_rate_id',
         'prepayment_number', 'type', 'status', 'issue_date', 'description',

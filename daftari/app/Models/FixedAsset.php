@@ -10,6 +10,12 @@ class FixedAsset extends Model
 {
     use BelongsToCompany;
 
+    /** Routes by the document's own number, not the internal id — see Invoice::getRouteKeyName(). */
+    public function getRouteKeyName(): string
+    {
+        return 'asset_code';
+    }
+
     protected $fillable = [
         'company_id', 'created_by', 'account_id', 'bank_account_id', 'linked_bill_item_id', 'asset_code', 'name', 'category',
         'acquisition_date', 'acquisition_cost', 'salvage_value', 'useful_life_years',

@@ -14,6 +14,12 @@ class Bill extends Model
 {
     use BelongsToCompany, ComputesDiscount;
 
+    /** Routes by the document's own number, not the internal id — see Invoice::getRouteKeyName(). */
+    public function getRouteKeyName(): string
+    {
+        return 'bill_number';
+    }
+
     protected $fillable = [
         'company_id', 'supplier_id', 'project_id', 'branch_id', 'warehouse_id', 'purchase_order_id', 'created_by', 'bill_number',
         'supplier_reference', 'status', 'bill_date', 'due_date', 'subtotal',

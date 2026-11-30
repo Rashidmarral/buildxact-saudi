@@ -11,6 +11,12 @@ class JournalEntry extends Model
 {
     use BelongsToCompany;
 
+    /** Routes by the document's own number, not the internal id — see Invoice::getRouteKeyName(). */
+    public function getRouteKeyName(): string
+    {
+        return 'entry_number';
+    }
+
     protected $fillable = [
         'company_id', 'entry_number', 'entry_date', 'source_type', 'source_id', 'description', 'created_by',
     ];
@@ -59,21 +65,33 @@ class JournalEntry extends Model
         }
 
         $map = [
-            'invoice' => ['route' => 'app.invoices.show', 'label' => __('Invoice')],
-            'bill' => ['route' => 'app.bills.show', 'label' => __('Bill')],
-            'credit_note' => ['route' => 'app.credit-notes.show', 'label' => __('Credit note')],
-            'debit_note' => ['route' => 'app.debit-notes.show', 'label' => __('Debit note')],
+            'invoice' => ['model' => Invoice::class, 'route' => 'app.invoices.show', 'label' => __('Invoice')],
+            'bill' => ['model' => Bill::class, 'route' => 'app.bills.show', 'label' => __('Bill')],
+            'credit_note' => ['model' => CreditNote::class, 'route' => 'app.credit-notes.show', 'label' => __('Credit note')],
+            'debit_note' => ['model' => DebitNote::class, 'route' => 'app.debit-notes.show', 'label' => __('Debit note')],
             // Expense/Income have no dedicated "show" page of their own —
             // editing is where a mistake actually gets fixed.
-            'expense' => ['route' => 'app.expenses.edit', 'label' => __('Expense')],
-            'income' => ['route' => 'app.incomes.edit', 'label' => __('Income')],
-            'receipt_voucher' => ['route' => 'app.receipt-vouchers.show', 'label' => __('Receipt voucher')],
-            'payment_voucher' => ['route' => 'app.payment-vouchers.show', 'label' => __('Payment voucher')],
-            'bank_transfer' => ['route' => 'app.bank-transfers.show', 'label' => __('Bank transfer')],
+            'expense' => ['model' => Expense::class, 'route' => 'app.expenses.edit', 'label' => __('Expense')],
+            'income' => ['model' => Income::class, 'route' => 'app.incomes.edit', 'label' => __('Income')],
+            'receipt_voucher' => ['model' => ReceiptVoucher::class, 'route' => 'app.receipt-vouchers.show', 'label' => __('Receipt voucher')],
+            'payment_voucher' => ['model' => PaymentVoucher::class, 'route' => 'app.payment-vouchers.show', 'label' => __('Payment voucher')],
+            'bank_transfer' => ['model' => BankTransfer::class, 'route' => 'app.bank-transfers.show', 'label' => __('Bank transfer')],
         ];
 
         $mapped = $map[$this->source_type] ?? null;
 
-        return $mapped ? ['url' => route($mapped['route'], $this->source_id), 'label' => $mapped['label']] : null;
+        if (! $mapped) {
+            return null;
+        }
+
+        // Several of these models now route by their own document
+        // number rather than this id (see Invoice::getRouteKeyName()),
+        // so the actual model — not the raw source_id — has to be
+        // passed to route() for it to build the right URL. A source
+        // document deleted since this entry posted just drops the link
+        // rather than pointing somewhere broken.
+        $model = $mapped['model']::find($this->source_id);
+
+        return $model ? ['url' => route($mapped['route'], $model), 'label' => $mapped['label']] : null;
     }
 }

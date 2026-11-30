@@ -63,7 +63,7 @@ class FixedAssetFromBillLineTest extends TestCase
         $owner = $this->makeOwner();
         $item = $this->makePostedBillWithAssetLine($owner);
 
-        $response = $this->actingAs($owner)->get(route('app.bills.show', $item->bill_id));
+        $response = $this->actingAs($owner)->get(route('app.bills.show', $item->bill));
 
         $response->assertOk();
         $response->assertSee('Register as Fixed Asset');
@@ -114,7 +114,7 @@ class FixedAssetFromBillLineTest extends TestCase
         ])->assertSessionDoesntHaveErrors();
         $asset = FixedAsset::where('company_id', $owner->company_id)->firstOrFail();
 
-        $response = $this->actingAs($owner)->get(route('app.bills.show', $item->bill_id));
+        $response = $this->actingAs($owner)->get(route('app.bills.show', $item->bill));
 
         $response->assertOk();
         $response->assertSee($asset->asset_code);

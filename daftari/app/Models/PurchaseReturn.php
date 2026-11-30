@@ -11,6 +11,12 @@ class PurchaseReturn extends Model
 {
     use BelongsToCompany;
 
+    /** Routes by the document's own number, not the internal id — see Invoice::getRouteKeyName(). */
+    public function getRouteKeyName(): string
+    {
+        return 'return_number';
+    }
+
     public const REASON_TYPES = ['returned_goods', 'pricing_error', 'cancelled_order', 'other'];
 
     protected $fillable = [

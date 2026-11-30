@@ -12,6 +12,12 @@ class MachineryHireInContract extends Model
 {
     use BelongsToCompany;
 
+    /** Routes by the document's own number, not the internal id — see Invoice::getRouteKeyName(). */
+    public function getRouteKeyName(): string
+    {
+        return 'contract_number';
+    }
+
     protected $fillable = [
         'company_id', 'supplier_id', 'supplier_name', 'supplier_cr_number', 'supplier_phone',
         'contract_number', 'equipment_description', 'equipment_category', 'plate_or_chassis_number',

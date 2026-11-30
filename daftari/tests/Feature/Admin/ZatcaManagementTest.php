@@ -204,8 +204,8 @@ class ZatcaManagementTest extends TestCase
         $response->assertOk()
             ->assertSee($invoiceA->invoice_number)
             ->assertSee($invoiceB->invoice_number)
-            ->assertSee(route('admin.zatca.invoices.sync', $invoiceA), false)
-            ->assertSee(route('admin.zatca.invoices.sync', $invoiceB), false);
+            ->assertSee(route('admin.zatca.invoices.sync', $invoiceA->id), false)
+            ->assertSee(route('admin.zatca.invoices.sync', $invoiceB->id), false);
     }
 
     public function test_pending_documents_page_shows_a_nothing_pending_message_when_empty(): void
@@ -227,7 +227,7 @@ class ZatcaManagementTest extends TestCase
         $invoiceB = $this->makePendingInvoice($company);
 
         $response = $this->withConfirmedPassword($admin)
-            ->post(route('admin.zatca.invoices.sync', $invoiceA));
+            ->post(route('admin.zatca.invoices.sync', $invoiceA->id));
 
         $response->assertRedirect();
         $response->assertSessionHas('status');
@@ -248,7 +248,7 @@ class ZatcaManagementTest extends TestCase
         // BillingReference points back to this invoice, so it has to be
         // cleared/reported to ZATCA first before a correction document
         // referencing it can be submitted.
-        $this->withConfirmedPassword($admin)->post(route('admin.zatca.invoices.sync', $invoice));
+        $this->withConfirmedPassword($admin)->post(route('admin.zatca.invoices.sync', $invoice->id));
 
         $creditNote = CreditNote::create([
             'company_id' => $company->id, 'invoice_id' => $invoice->id, 'client_id' => $client->id,
@@ -261,8 +261,8 @@ class ZatcaManagementTest extends TestCase
             'subtotal' => 50, 'vat_total' => 7.5, 'total' => 57.5,
         ]);
 
-        $creditResponse = $this->withConfirmedPassword($admin)->post(route('admin.zatca.credit-notes.sync', $creditNote));
-        $debitResponse = $this->withConfirmedPassword($admin)->post(route('admin.zatca.debit-notes.sync', $debitNote));
+        $creditResponse = $this->withConfirmedPassword($admin)->post(route('admin.zatca.credit-notes.sync', $creditNote->id));
+        $debitResponse = $this->withConfirmedPassword($admin)->post(route('admin.zatca.debit-notes.sync', $debitNote->id));
 
         $creditResponse->assertSessionHas('status');
         $debitResponse->assertSessionHas('status');
@@ -275,7 +275,7 @@ class ZatcaManagementTest extends TestCase
         $invoice = $this->makePendingInvoice($company);
 
         $response = $this->withConfirmedPassword($admin)
-            ->post(route('admin.zatca.invoices.sync', $invoice));
+            ->post(route('admin.zatca.invoices.sync', $invoice->id));
 
         $response->assertRedirect();
         $response->assertSessionHas('error');

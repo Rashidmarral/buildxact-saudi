@@ -11,6 +11,12 @@ class DeliveryNote extends Model
 {
     use BelongsToCompany;
 
+    /** Routes by the document's own number, not the internal id — see Invoice::getRouteKeyName(). */
+    public function getRouteKeyName(): string
+    {
+        return 'delivery_note_number';
+    }
+
     protected $fillable = [
         'company_id', 'client_id', 'invoice_id', 'branch_id', 'created_by',
         'delivery_note_number', 'status', 'issue_date',

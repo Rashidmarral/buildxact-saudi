@@ -12,6 +12,12 @@ class MachineryRentalContract extends Model
 {
     use BelongsToCompany;
 
+    /** Routes by the document's own number, not the internal id — see Invoice::getRouteKeyName(). */
+    public function getRouteKeyName(): string
+    {
+        return 'contract_number';
+    }
+
     protected $fillable = [
         'company_id', 'machinery_asset_id', 'client_id', 'renter_name', 'renter_phone',
         'contract_number', 'start_date', 'end_date', 'rate', 'rate_type', 'deposit_amount',

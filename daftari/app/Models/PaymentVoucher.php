@@ -13,6 +13,12 @@ class PaymentVoucher extends Model
 {
     use BelongsToCompany, SoftDeletes;
 
+    /** Routes by the document's own number, not the internal id — see Invoice::getRouteKeyName(). */
+    public function getRouteKeyName(): string
+    {
+        return 'voucher_number';
+    }
+
     protected $fillable = [
         'company_id', 'bank_account_id', 'project_id', 'party_type', 'client_id', 'supplier_id', 'employee_id', 'counter_account_id',
         'expense_id', 'bill_id', 'bill_payment_id', 'created_by', 'voucher_number', 'date', 'payee_name',

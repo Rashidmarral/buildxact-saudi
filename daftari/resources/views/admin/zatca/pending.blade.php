@@ -54,7 +54,8 @@
                                 <td class="py-2 text-slate-500">{{ $doc->client?->name }}</td>
                                 <td class="py-2 text-end">{{ \App\Support\Money::format($doc->total) }}</td>
                                 <td class="py-2 text-end">
-                                    <form method="POST" action="{{ route('admin.zatca.invoices.sync', $doc) }}">
+                                    {{-- syncOneInvoice() takes a raw int id and looks the invoice up itself, deliberately bypassing company-scoped route binding for this admin page — $doc->id, not $doc, so this isn't keyed by invoice_number like the tenant-facing routes. --}}
+                                    <form method="POST" action="{{ route('admin.zatca.invoices.sync', $doc->id) }}">
                                         @csrf
                                         <button type="submit" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-brand-300 hover:text-brand-600">{{ __('Sync') }}</button>
                                     </form>
@@ -69,7 +70,7 @@
                                 <td class="py-2 text-slate-500">{{ $doc->client?->name }}</td>
                                 <td class="py-2 text-end">{{ \App\Support\Money::format($doc->total) }}</td>
                                 <td class="py-2 text-end">
-                                    <form method="POST" action="{{ route('admin.zatca.credit-notes.sync', $doc) }}">
+                                    <form method="POST" action="{{ route('admin.zatca.credit-notes.sync', $doc->id) }}">
                                         @csrf
                                         <button type="submit" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-brand-300 hover:text-brand-600">{{ __('Sync') }}</button>
                                     </form>
@@ -84,7 +85,7 @@
                                 <td class="py-2 text-slate-500">{{ $doc->client?->name }}</td>
                                 <td class="py-2 text-end">{{ \App\Support\Money::format($doc->total) }}</td>
                                 <td class="py-2 text-end">
-                                    <form method="POST" action="{{ route('admin.zatca.debit-notes.sync', $doc) }}">
+                                    <form method="POST" action="{{ route('admin.zatca.debit-notes.sync', $doc->id) }}">
                                         @csrf
                                         <button type="submit" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-brand-300 hover:text-brand-600">{{ __('Sync') }}</button>
                                     </form>

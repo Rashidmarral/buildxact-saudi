@@ -12,6 +12,12 @@ class DebitNote extends Model
 {
     use BelongsToCompany;
 
+    /** Routes by the document's own number, not the internal id — see Invoice::getRouteKeyName(). */
+    public function getRouteKeyName(): string
+    {
+        return 'debit_note_number';
+    }
+
     public const REASON_TYPES = ['price_correction', 'additional_charges', 'freight', 'other'];
 
     protected $fillable = [

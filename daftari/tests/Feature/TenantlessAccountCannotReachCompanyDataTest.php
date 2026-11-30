@@ -157,7 +157,7 @@ class TenantlessAccountCannotReachCompanyDataTest extends TestCase
         $superAdmin = User::factory()->create(['company_id' => null, 'role' => 'super_admin', 'status' => 'active']);
 
         $this->actingAs($superAdmin);
-        $bound = (new Invoice)->resolveRouteBinding($invoice->id);
+        $bound = (new Invoice)->resolveRouteBinding($invoice->getRouteKey());
 
         $this->assertNotNull($bound, 'A super_admin must be able to implicitly bind a route model belonging to any company.');
         $this->assertSame($invoice->id, $bound->id);
@@ -175,7 +175,7 @@ class TenantlessAccountCannotReachCompanyDataTest extends TestCase
         $partner = User::factory()->create(['company_id' => null, 'role' => 'partner', 'status' => 'active']);
 
         $this->actingAs($partner);
-        $bound = (new Invoice)->resolveRouteBinding($invoice->id);
+        $bound = (new Invoice)->resolveRouteBinding($invoice->getRouteKey());
 
         $this->assertNull($bound, 'A partner account must not be able to implicitly bind a route model belonging to any company.');
     }

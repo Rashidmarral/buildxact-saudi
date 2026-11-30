@@ -7,17 +7,34 @@ use App\Models\Concerns\ComputesDiscount;
 use App\Services\ZatcaQrGenerator;
 use App\Support\DocumentPartySnapshot;
 use App\Support\DocumentSellerSnapshot;
+use App\Support\Money;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 class Invoice extends Model
 {
     use BelongsToCompany, ComputesDiscount, SoftDeletes;
+
+    /**
+     * "i need it shows ... bill number is 12 and the id is showing 21" —
+     * every document-style model routes by its own user-facing number
+     * instead of the internal auto-increment id, so a URL reads the same
+     * number the document itself shows. Safe here specifically because
+     * invoice_number is already unique per company (see the invoices
+     * table migration) and every query already goes through
+     * BelongsToCompany's own company scope.
+     */
+    public function getRouteKeyName(): string
+    {
+        return 'invoice_number';
+    }
 
     protected $fillable = [
         'company_id', 'client_id', 'quotation_id', 'applies_prepayment_invoice_id', 'branch_id', 'salesperson_id', 'project_id', 'machinery_asset_id', 'created_by', 'invoice_number', 'type',
@@ -139,7 +156,7 @@ class Invoice extends Model
      * derived here by walking the schedule in due-date order and applying
      * amount_paid against each one until it runs out, oldest first.
      */
-    public function installmentSchedule(): \Illuminate\Support\Collection
+    public function installmentSchedule(): Collection
     {
         $remaining = (float) $this->amount_paid;
 
@@ -511,7 +528,7 @@ class Invoice extends Model
         // created_at's real time of day, so the QR has to encode that
         // exact same combination, not issue_date alone (always midnight).
         $issuedAt = $this->issue_date
-            ? \Illuminate\Support\Carbon::parse($this->issue_date->format('Y-m-d').' '.($this->created_at ?? now('UTC'))->format('H:i:s'))
+            ? Carbon::parse($this->issue_date->format('Y-m-d').' '.($this->created_at ?? now('UTC'))->format('H:i:s'))
             : now();
 
         $this->qr_code = $this->company->isZatcaQrEnabled()
@@ -584,7 +601,7 @@ class Invoice extends Model
             // from every layout — see the "payment display" fix). The
             // most recent recorded payment's method, or null once nothing
             // has been recorded yet (those layouts simply omit the row).
-            'payment_method' => \App\Models\InvoicePayment::methodLabel($this->invoicePayments()->latest('id')->value('method')),
+            'payment_method' => InvoicePayment::methodLabel($this->invoicePayments()->latest('id')->value('method')),
             'lines' => $this->items,
             'currency' => $this->currency,
             'subtotal' => $this->subtotal,
@@ -608,7 +625,7 @@ class Invoice extends Model
                 $this->prepaymentExtraRows(),
                 array_values(array_filter([
                     $this->amount_paid > 0 ? ['label' => __('Paid'), 'label_ar' => 'المدفوع', 'value' => $this->amount_paid, 'emphasis' => true, 'variant' => 'green'] : null,
-                    \App\Support\Money::balanceRow($this->balanceDue()),
+                    Money::balanceRow($this->balanceDue()),
                 ])),
             ),
             'bank_account' => $bankAccount,

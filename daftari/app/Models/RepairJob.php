@@ -11,6 +11,12 @@ class RepairJob extends Model
 {
     use BelongsToCompany;
 
+    /** Routes by the document's own number, not the internal id — see Invoice::getRouteKeyName(). */
+    public function getRouteKeyName(): string
+    {
+        return 'job_number';
+    }
+
     protected $fillable = [
         'company_id', 'job_number', 'client_id', 'item_description', 'brand', 'model', 'year', 'serial_or_plate',
         'issue_description', 'diagnosis_notes', 'status', 'approved_at', 'approved_by',

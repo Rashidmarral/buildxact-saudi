@@ -11,6 +11,12 @@ class RestaurantOrder extends Model
 {
     use BelongsToCompany;
 
+    /** Routes by the document's own number, not the internal id — see Invoice::getRouteKeyName(). */
+    public function getRouteKeyName(): string
+    {
+        return 'order_number';
+    }
+
     protected $fillable = [
         'company_id', 'order_number', 'order_type', 'table_id', 'customer_name', 'customer_phone',
         'status', 'notes', 'pos_sale_id', 'created_by', 'cancel_reason', 'completed_at',
