@@ -241,12 +241,37 @@ class Company extends Model
         return $this->hasMany(Payment::class);
     }
 
+    private bool $activeSubscriptionResolved = false;
+
+    private ?Subscription $cachedActiveSubscription = null;
+
+    /**
+     * "system is working very slow now... on going any page" —
+     * hasFeature()/hasModule() (route middleware on most protected
+     * routes, plus assorted inline checks) both go through this, so an
+     * unmemoized query here ran at least once, often several times,
+     * on every single request. Memoized per Company instance only — no
+     * cross-request cache — since Auth::user()->company already resolves
+     * to the same cached instance for the lifetime of one request, this
+     * alone collapses N identical queries down to 1 without risking
+     * seeing a subscription change made by a *different* request. A
+     * same-request mutation (every lifecycle method here calls ->update()
+     * on this exact object, never replaces it) is still reflected
+     * correctly, since the cached reference and the mutated one are the
+     * same PHP object.
+     */
     public function activeSubscription(): ?Subscription
     {
-        return $this->subscriptions()
-            ->whereIn('status', Subscription::NON_TERMINAL_STATUSES)
-            ->latest('id')
-            ->first();
+        if (! $this->activeSubscriptionResolved) {
+            $this->cachedActiveSubscription = $this->subscriptions()
+                ->whereIn('status', Subscription::NON_TERMINAL_STATUSES)
+                ->with('plan')
+                ->latest('id')
+                ->first();
+            $this->activeSubscriptionResolved = true;
+        }
+
+        return $this->cachedActiveSubscription;
     }
 
     /**
