@@ -425,7 +425,7 @@ class BillController extends Controller
      * (never trusting the amount the browser sent) in case either
      * changed since the page was loaded.
      */
-    public function linkPayment(Request $request, Bill $bill)
+    public function linkPayment(Request $request, Bill $bill, LedgerPostingService $ledger)
     {
         $data = $request->validate([
             'payments' => ['required', 'array', 'min:1'],
@@ -480,7 +480,7 @@ class BillController extends Controller
             ])]);
         }
 
-        DB::transaction(function () use ($bill, $toLink) {
+        DB::transaction(function () use ($bill, $toLink, $ledger) {
             foreach ($toLink as $row) {
                 ['voucher' => $voucher, 'amount' => $amount] = $row;
 
@@ -490,6 +490,15 @@ class BillController extends Controller
                     'method' => $voucher->method,
                     'reference' => $voucher->reference ?: $voucher->voucher_number,
                 ]);
+
+                // The voucher's own cash movement already posted — often
+                // to Operating Expenses or some other stand-in, since it
+                // had no bill to resolve a real payable account from yet
+                // (see LedgerPostingService::paymentVoucherCounterpart()).
+                // Without this, this bill's own Accounts Payable accrual
+                // is never actually relieved on the ledger even though
+                // it now shows as paid here.
+                $ledger->postBillPaymentLinkCorrection($bill, $voucher, $payment, $amount);
 
                 $bill->paymentAllocations()->create([
                     'payment_voucher_id' => $voucher->id,

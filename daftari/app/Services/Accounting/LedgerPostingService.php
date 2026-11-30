@@ -871,28 +871,7 @@ class LedgerPostingService
             ? $this->account($company, 'CHEQUES_ISSUED_HOLDING')
             : ($bankAccount ? $this->bankOrCashAccount($company, $bankAccount) : null);
 
-        // An explicit counter account on the voucher always wins. Otherwise:
-        // linked to a bill settles that specific supplier's own Accounts
-        // Payable sub-account (the bill already posted its accrual there
-        // — see postBillPosted()); linked to an expense settles the
-        // shared Accounts Payable instead (Expense has no formal
-        // supplier record to resolve a sub-account from — just a free-
-        // text vendor_name — see postExpense()); cash handed to an
-        // employee with nothing else attached is a cash advance — an
-        // asset the employee still owes back, not yet a real company cost
-        // — so it debits Due from Employees rather than being recognized
-        // as an expense the moment it's handed over (it becomes a real
-        // expense only when Expense::employee_id later settles it, see
-        // postExpense()); anything else is a direct, unaccrued payment
-        // booked straight to operating expenses.
-        $counterpart = $voucher->counterAccount
-            ?? ($voucher->bill_id
-                ? $this->payableAccount($company, $voucher->bill->supplier)
-                : ($voucher->expense_id
-                    ? $this->account($company, 'ACCOUNTS_PAYABLE')
-                    : ($voucher->party_type === 'employee'
-                        ? $this->account($company, 'EMPLOYEE_ADVANCES')
-                        : $this->account($company, 'DEFAULT_OPERATING_EXPENSES'))));
+        $counterpart = $this->paymentVoucherCounterpart($company, $voucher);
 
         $this->requireAccounts(['DEFAULT_CASH/DEFAULT_BANK' => $cashOrBank, 'counterpart' => $counterpart], 'payment voucher');
 
@@ -924,6 +903,81 @@ class LedgerPostingService
         }
 
         return $this->post($company, 'payment_voucher', $voucher->id, __('Payment voucher :number', ['number' => $voucher->voucher_number]), $voucher->date, $lines);
+    }
+
+    /**
+     * An explicit counter account on the voucher always wins. Otherwise:
+     * linked to a bill settles that specific supplier's own Accounts
+     * Payable sub-account (the bill already posted its accrual there —
+     * see postBillPosted()); linked to an expense settles the shared
+     * Accounts Payable instead (Expense has no formal supplier record to
+     * resolve a sub-account from — just a free-text vendor_name — see
+     * postExpense()); cash handed to an employee with nothing else
+     * attached is a cash advance — an asset the employee still owes back,
+     * not yet a real company cost — so it debits Due from Employees
+     * rather than being recognized as an expense the moment it's handed
+     * over (it becomes a real expense only when Expense::employee_id
+     * later settles it, see postExpense()); anything else is a direct,
+     * unaccrued payment booked straight to operating expenses.
+     *
+     * Also used by postBillPaymentLinkCorrection() to work out where a
+     * voucher's cash actually landed when it was posted — always true to
+     * re-derive this way as long as bill_id is still null at that point
+     * (guaranteed by BillController::linkPayment()'s own query), since
+     * nothing else this depends on (counterAccount, expense_id,
+     * party_type) can change after posting.
+     */
+    private function paymentVoucherCounterpart(Company $company, PaymentVoucher $voucher): ?Account
+    {
+        return $voucher->counterAccount
+            ?? ($voucher->bill_id
+                ? $this->payableAccount($company, $voucher->bill->supplier)
+                : ($voucher->expense_id
+                    ? $this->account($company, 'ACCOUNTS_PAYABLE')
+                    : ($voucher->party_type === 'employee'
+                        ? $this->account($company, 'EMPLOYEE_ADVANCES')
+                        : $this->account($company, 'DEFAULT_OPERATING_EXPENSES'))));
+    }
+
+    /**
+     * "first record the payment voucher ... then i have created the
+     * bills ... and link the payment voucher that's already created for
+     * that supplier" — a voucher posted before its bill existed has no
+     * bill to resolve its counterpart from yet, so its cash landed
+     * wherever paymentVoucherCounterpart()'s fallback chain pointed at
+     * the time — commonly Operating Expenses, or whatever counter
+     * account was picked by hand. BillController::linkPayment() only
+     * updates the bill's own paid/balance tracking; without this, the
+     * bill's own Accounts Payable accrual is never actually relieved on
+     * the ledger, and the voucher's original account keeps a balance
+     * that was really settled days or months later. This posts the
+     * missing reclassification: out of wherever the voucher's cash
+     * landed, into the bill's own payable account, for exactly the
+     * amount actually linked — a voucher can be split across several
+     * bills, so this may be less than the voucher's own full amount.
+     *
+     * Returns null, posting nothing, when the voucher's own counterpart
+     * already IS the bill's payable account (e.g. it was picked by hand
+     * to match) — there is nothing to reclassify in that case.
+     */
+    public function postBillPaymentLinkCorrection(Bill $bill, PaymentVoucher $voucher, BillPayment $payment, float $amount): ?JournalEntry
+    {
+        $company = $bill->company;
+        $billPayable = $this->payableAccount($company, $bill->supplier);
+        $voucherCounterpart = $this->paymentVoucherCounterpart($company, $voucher);
+
+        $this->requireAccounts(['ACCOUNTS_PAYABLE' => $billPayable, 'counterpart' => $voucherCounterpart], 'bill payment link');
+
+        if ($billPayable->id === $voucherCounterpart->id) {
+            return null;
+        }
+
+        $lines = [
+            ['account_id' => $billPayable->id, 'debit' => $amount],
+            ['account_id' => $voucherCounterpart->id, 'credit' => $amount],
+        ];
+
+        return $this->post($company, 'bill_payment', $payment->id, __('Reclassified :voucher against bill :bill', ['voucher' => $voucher->voucher_number, 'bill' => $bill->bill_number]), $payment->paid_at, $lines);
     }
 
     /**

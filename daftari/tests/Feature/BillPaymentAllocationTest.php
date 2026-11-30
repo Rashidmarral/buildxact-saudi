@@ -72,7 +72,21 @@ class BillPaymentAllocationTest extends TestCase
         return $voucher;
     }
 
-    public function test_linking_a_payment_voucher_settles_the_bill_without_a_new_journal_entry(): void
+    /**
+     * "first record the payment voucher the payment we have made after
+     * that they have send us the invoice then i have create the bills
+     * ... and link the payment voucher that's already created for that
+     * supplier" — the voucher here was posted before any bill existed,
+     * so its cash had no payable to settle yet and landed on Operating
+     * Expenses (paymentVoucherCounterpart()'s own fallback). Linking it
+     * must NOT duplicate the bill's own accrual or the voucher's own
+     * cash movement, but it DOES need to post the one entry that was
+     * genuinely missing before: reclassifying that amount out of
+     * Operating Expenses and into the bill's real Accounts Payable,
+     * which is what actually relieves it on the ledger rather than only
+     * on the bill's own amount_paid/balanceDue() display fields.
+     */
+    public function test_linking_a_payment_voucher_posts_the_missing_reclassification_without_duplicating_either_sides_own_entry(): void
     {
         $company = $this->makeCompany();
         $owner = $this->makeOwner($company);
@@ -81,15 +95,26 @@ class BillPaymentAllocationTest extends TestCase
         $bill = $this->makeBill($company, $supplier);
         $voucher = $this->makeUnallocatedVoucher($company, $bank, $supplier, 1150);
 
-        $journalCountBefore = JournalEntry::where('company_id', $company->id)->count();
-
         $response = $this->actingAs($owner)->post(route('app.bills.link-payment', $bill), [
             'payments' => [$voucher->id => ['amount' => 1150]],
         ]);
 
         $response->assertSessionDoesntHaveErrors();
-        $this->assertSame($journalCountBefore, JournalEntry::where('company_id', $company->id)->count(), 'Linking must never post a new journal entry.');
-        $this->assertSame(0, JournalEntry::where('company_id', $company->id)->where('source_type', 'bill_payment')->count());
+        // Exactly one new entry — the reclassification — not a second
+        // copy of the bill's own accrual or the voucher's own payment.
+        $this->assertSame(1, JournalEntry::where('company_id', $company->id)->where('source_type', 'bill_payment')->count());
+        $this->assertSame(1, JournalEntry::where('company_id', $company->id)->where('source_type', 'bill')->count());
+        $this->assertSame(1, JournalEntry::where('company_id', $company->id)->where('source_type', 'payment_voucher')->count());
+
+        $correction = JournalEntry::where('company_id', $company->id)->where('source_type', 'bill_payment')->first();
+        $operatingExpenses = AccountMapping::resolve($company->id, 'DEFAULT_OPERATING_EXPENSES');
+        // Re-fetched rather than reusing the $supplier variable above —
+        // that one was loaded before the bill's own posting resolved
+        // and persisted its glAccount(), so it still has no account_id
+        // in memory and would create a second, disconnected account.
+        $supplierPayable = Supplier::find($supplier->id)->glAccount();
+        $this->assertEqualsWithDelta(1150.0, (float) $correction->lines->where('account_id', $supplierPayable->id)->sum('debit'), 0.01);
+        $this->assertEqualsWithDelta(1150.0, (float) $correction->lines->where('account_id', $operatingExpenses->id)->sum('credit'), 0.01);
 
         $bill->refresh();
         $this->assertSame(1150.0, (float) $bill->amount_paid);
@@ -101,6 +126,34 @@ class BillPaymentAllocationTest extends TestCase
         $this->assertSame($voucher->id, $allocation->payment_voucher_id);
         $this->assertSame(1150.0, (float) $allocation->amount);
         $this->assertNotNull($allocation->bill_payment_id);
+    }
+
+    /**
+     * When the voucher already carried the supplier's own payable
+     * account as its counter account by hand (so it happened to post
+     * correctly even without a bill to resolve it from), there is
+     * nothing to reclassify — posting one anyway would double it up.
+     */
+    public function test_no_correction_is_posted_when_the_vouchers_own_account_already_matches_the_bills_payable(): void
+    {
+        $company = $this->makeCompany();
+        $owner = $this->makeOwner($company);
+        $supplier = Supplier::create(['company_id' => $company->id, 'name' => 'Al Jeul Building Materials']);
+        $bank = BankAccount::create(['company_id' => $company->id, 'name' => 'Main', 'type' => 'bank', 'currency' => 'SAR', 'is_active' => true]);
+        $bill = $this->makeBill($company, $supplier);
+
+        $voucher = PaymentVoucher::create([
+            'company_id' => $company->id, 'bank_account_id' => $bank->id, 'party_type' => 'supplier', 'supplier_id' => $supplier->id,
+            'counter_account_id' => $supplier->glAccount()->id, 'voucher_number' => 'PV-'.uniqid(), 'date' => now(),
+            'payee_name' => $supplier->name, 'amount' => 1150, 'method' => 'bank_transfer', 'status' => 'issued',
+        ]);
+        app(LedgerPostingService::class)->postPaymentVoucher($voucher);
+
+        $this->actingAs($owner)->post(route('app.bills.link-payment', $bill), ['payments' => [$voucher->id => ['amount' => 1150]]])
+            ->assertSessionDoesntHaveErrors();
+
+        $this->assertSame(0, JournalEntry::where('company_id', $company->id)->where('source_type', 'bill_payment')->count());
+        $this->assertSame(1150.0, (float) $bill->fresh()->amount_paid);
     }
 
     public function test_a_fully_linked_voucher_no_longer_appears_as_linkable(): void
@@ -236,6 +289,13 @@ class BillPaymentAllocationTest extends TestCase
         $this->assertSame(2000.0, (float) $otherBill->fresh()->amount_paid);
         $this->assertSame(2, BillPaymentAllocation::where('payment_voucher_id', $voucher->id)->count());
         $this->assertSame(10000.0, (float) BillPaymentAllocation::where('payment_voucher_id', $voucher->id)->sum('amount'));
+
+        // Each bill's own reclassification matches only the slice of the
+        // voucher it actually claimed — 8,000 and 2,000, never the
+        // voucher's full 10,000 posted twice.
+        $corrections = JournalEntry::where('company_id', $company->id)->where('source_type', 'bill_payment')->get();
+        $this->assertCount(2, $corrections);
+        $this->assertEqualsWithDelta(10000.0, $corrections->sum(fn ($entry) => (float) $entry->lines->sum('debit')), 0.01);
     }
 
     public function test_a_requested_amount_above_what_actually_remains_is_capped_not_rejected(): void
