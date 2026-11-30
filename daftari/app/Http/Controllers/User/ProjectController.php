@@ -10,8 +10,12 @@ use App\Models\Branch;
 use App\Models\Client;
 use App\Models\CostCenter;
 use App\Models\Employee;
+use App\Models\Item;
+use App\Models\MachineryAsset;
 use App\Models\Project;
 use App\Models\TaxRate;
+use App\Models\Unit;
+use App\Models\Warehouse;
 use App\Services\Features\FeatureAccessService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -67,6 +71,7 @@ class ProjectController extends Controller
             'client', 'invoices' => fn ($q) => $q->orderByDesc('issue_date')->with('client'),
             'expenses.category',
             'quotations.client', 'purchaseOrders.supplier', 'bills.supplier',
+            'paymentVouchers.billPaymentAllocations',
             'projectManager', 'businessLocation', 'costCenter', 'attachments.uploader',
             'boqItems.unit', 'budgetLines.creator', 'projectCosts.creator', 'tasks.assignee',
             'timesheets.employee', 'materialIssues.item', 'machineryDeployments.machinery',
@@ -79,11 +84,11 @@ class ProjectController extends Controller
 
         return view('user.projects.show', [
             'project' => $project,
-            'units' => \App\Models\Unit::orderBy('name')->get(),
-            'employees' => \App\Models\Employee::where('status', 'active')->orderBy('full_name')->get(),
-            'items' => \App\Models\Item::where('is_active', true)->orderBy('name')->get(),
-            'warehouses' => \App\Models\Warehouse::orderBy('name')->get(),
-            'machineryAssets' => \App\Models\MachineryAsset::orderBy('name')->get(),
+            'units' => Unit::orderBy('name')->get(),
+            'employees' => Employee::where('status', 'active')->orderBy('full_name')->get(),
+            'items' => Item::where('is_active', true)->orderBy('name')->get(),
+            'warehouses' => Warehouse::orderBy('name')->get(),
+            'machineryAssets' => MachineryAsset::orderBy('name')->get(),
             'remainingBoq' => $project->boqItems->filter(fn ($item) => $item->remainingToBill() > 0.01),
             'subcontractorPaymentsEnabled' => $featureAccess->enabled($project->company, 'subcontractor_payments'),
             'projectManagerBudgetsEnabled' => $featureAccess->enabled($project->company, 'project_manager_budgets'),

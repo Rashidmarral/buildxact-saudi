@@ -168,7 +168,38 @@ class Project extends Model
     {
         return (float) $this->expenses()->sum('amount')
             + (float) $this->bills()->whereNotIn('status', ['draft', 'void'])->sum('total')
-            + (float) $this->projectCosts()->sum('amount');
+            + (float) $this->projectCosts()->sum('amount')
+            + $this->directPaymentVoucherCosts();
+    }
+
+    /**
+     * "many payment vouchers like payment out for a project... project
+     * dashboard too much profit" — a Payment Voucher that settles a
+     * Bill is already counted above via that Bill's own total (bills()
+     * counts the full amount the moment it's posted, paid or not), so
+     * adding the voucher too would double that same cost. Only the part
+     * of a project-tagged voucher that ISN'T settling any bill — a
+     * sub-vendor or labourer paid straight out of an account with no
+     * Bill ever raised for it — was invisible to costs() entirely. A
+     * voucher's bill_id is the older, one-shot "pay this bill directly"
+     * link (the full amount settles exactly that one bill);
+     * billPaymentAllocations is the newer, splittable "Link Existing
+     * Payment" link (BillController::linkPayment()) that can cover more
+     * than one bill, or only part of the voucher, leaving a genuine
+     * remainder that still belongs here.
+     */
+    public function directPaymentVoucherCosts(): float
+    {
+        return (float) $this->paymentVouchers()
+            ->where('status', 'issued')
+            ->get()
+            ->sum(function (PaymentVoucher $voucher) {
+                $allocatedToBills = $voucher->bill_id
+                    ? (float) $voucher->amount
+                    : (float) $voucher->billPaymentAllocations()->sum('amount');
+
+                return max(0, (float) $voucher->amount - $allocatedToBills);
+            });
     }
 
     public function margin(): float

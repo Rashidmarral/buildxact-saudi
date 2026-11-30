@@ -193,6 +193,33 @@
                     </tbody>
                 </table>
             @endif
+            <p class="text-xs text-slate-400 mt-3 border-t border-slate-100 pt-3">{{ __('Missing one? Edit it and set its Project.') }}</p>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-100 p-6">
+            <h3 class="font-semibold text-slate-900 mb-4">{{ __('Linked payment vouchers') }}</h3>
+            @if ($project->paymentVouchers->isEmpty())
+                <p class="text-sm text-slate-400">{{ __('No payment vouchers linked to this project yet.') }}</p>
+            @else
+                <table class="w-full text-sm">
+                    <tbody>
+                        @foreach ($project->paymentVouchers as $voucher)
+                            @php($allocatedToBills = $voucher->bill_id ? (float) $voucher->amount : (float) $voucher->billPaymentAllocations->sum('amount'))
+                            @php($directCost = max(0, (float) $voucher->amount - $allocatedToBills))
+                            <tr class="border-b border-slate-50 last:border-0">
+                                <td class="py-2"><a href="{{ route('app.payment-vouchers.show', $voucher) }}" class="text-brand-700 hover:underline">{{ $voucher->voucher_number }}</a></td>
+                                <td class="py-2 text-slate-500">{{ $voucher->payee_name }}</td>
+                                <td class="py-2 text-end">
+                                    {{ \App\Support\Money::format($voucher->amount) }}
+                                    @if ($allocatedToBills > 0.004)
+                                        <span class="block text-xs text-slate-400">{{ __('Of which :amount already counted via a Bill', ['amount' => \App\Support\Money::format($allocatedToBills)]) }}</span>
+                                    @endif
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            @endif
+            <p class="text-xs text-slate-400 mt-3 border-t border-slate-100 pt-3">{{ __('Missing one? Edit it and set its Project — only the part not already settling a Bill counts as this project\'s own cost, to avoid double-counting.') }}</p>
         </div>
     </div>
 </div>
