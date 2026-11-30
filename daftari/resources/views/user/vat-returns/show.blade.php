@@ -40,11 +40,25 @@
         <div class="border-t border-slate-100 pt-4 grid sm:grid-cols-2 gap-4">
             <div>
                 <p class="text-xs text-slate-400">{{ __('Amount payable') }}</p>
-                <p class="text-xl font-bold {{ $period->amount_payable > 0 ? 'text-red-600' : 'text-slate-400' }} mt-1">{{ \App\Support\Money::format($period->amount_payable) }}</p>
+                <p class="text-xl font-bold {{ $period->remainingBalance() > 0.004 ? 'text-red-600' : 'text-slate-400' }} mt-1">{{ \App\Support\Money::format($period->amount_payable) }}</p>
+                @if ($period->amount_payable > 0.004)
+                    @if ($period->remainingBalance() > 0.004)
+                        <p class="text-xs text-red-500 mt-1">{{ __('Remaining: :amount', ['amount' => \App\Support\Money::format($period->remainingBalance())]) }}</p>
+                    @elseif ($period->overpaidAmount() > 0.004)
+                        <p class="text-xs text-emerald-600 mt-1">{{ __('Overpaid by :amount', ['amount' => \App\Support\Money::format($period->overpaidAmount())]) }}</p>
+                    @else
+                        <p class="text-xs text-emerald-600 mt-1">{{ __('Paid') }}</p>
+                    @endif
+                @endif
             </div>
             <div>
                 <p class="text-xs text-slate-400">{{ __('Credit carried forward to next period') }}</p>
-                <p class="text-xl font-bold {{ $period->credit_carried_forward > 0 ? 'text-emerald-600' : 'text-slate-400' }} mt-1">{{ \App\Support\Money::format($period->credit_carried_forward) }}</p>
+                <p class="text-xl font-bold {{ $period->totalCreditCarriedForward() > 0.004 ? 'text-emerald-600' : 'text-slate-400' }} mt-1">{{ \App\Support\Money::format($period->totalCreditCarriedForward()) }}</p>
+                @if ($period->credit_carried_forward > 0.004 && $period->cash_credit_carried_forward > 0.004)
+                    <p class="text-xs text-slate-400 mt-1">{{ __('Input tax: :input · Overpayment: :cash', ['input' => \App\Support\Money::format($period->credit_carried_forward), 'cash' => \App\Support\Money::format($period->cash_credit_carried_forward)]) }}</p>
+                @elseif ($period->cash_credit_carried_forward > 0.004)
+                    <p class="text-xs text-slate-400 mt-1">{{ __('From an overpaid SADAD payment') }}</p>
+                @endif
             </div>
         </div>
 

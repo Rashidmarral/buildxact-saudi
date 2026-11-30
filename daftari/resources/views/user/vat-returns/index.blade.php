@@ -78,7 +78,14 @@
                                 @endif
                             @endif
                         </td>
-                        <td class="px-6 py-3 text-right tabular-nums font-semibold {{ $period->credit_carried_forward > 0 ? 'text-emerald-600' : 'text-slate-400' }}">{{ \App\Support\Money::format($period->credit_carried_forward) }}</td>
+                        <td class="px-6 py-3 text-right tabular-nums font-semibold {{ $period->totalCreditCarriedForward() > 0.004 ? 'text-emerald-600' : 'text-slate-400' }}">
+                            {{ \App\Support\Money::format($period->totalCreditCarriedForward()) }}
+                            @if ($period->credit_carried_forward > 0.004 && $period->cash_credit_carried_forward > 0.004)
+                                <span class="block text-xs font-normal text-slate-400">{{ __('Input tax: :input · Overpayment: :cash', ['input' => \App\Support\Money::format($period->credit_carried_forward), 'cash' => \App\Support\Money::format($period->cash_credit_carried_forward)]) }}</span>
+                            @elseif ($period->cash_credit_carried_forward > 0.004)
+                                <span class="block text-xs font-normal text-slate-400">{{ __('From an overpaid SADAD payment') }}</span>
+                            @endif
+                        </td>
                         <td class="px-6 py-3 text-right text-xs text-slate-400">{{ __('By') }} {{ $period->creator?->name ?: '—' }}</td>
                     </tr>
                 @endforeach

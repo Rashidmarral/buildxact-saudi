@@ -131,6 +131,15 @@ class VatReturnLinkExistingPaymentTest extends TestCase
         $response->assertSee(Money::format(2925.59));
         $response->assertSee('Overpaid by');
         $response->assertSee(Money::format(187.82));
+        // "here must show... credit forward as well" — the overpayment
+        // also has to show up in "Credit carried forward", not just as
+        // a note under "Amount payable".
+        $response->assertSee('From an overpaid SADAD payment');
+
+        $showResponse = $this->actingAs($owner)->get(route('app.reports.vat-returns.show', $period));
+        $showResponse->assertOk();
+        $showResponse->assertSee('Overpaid by');
+        $showResponse->assertSee('From an overpaid SADAD payment');
     }
 
     public function test_a_linked_entry_no_longer_offers_itself_or_reverses_as_a_plain_manual_entry(): void

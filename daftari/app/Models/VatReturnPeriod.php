@@ -76,6 +76,21 @@ class VatReturnPeriod extends Model
     }
 
     /**
+     * "here must show... credit forward as well" — credit_carried_forward
+     * (unconsumed input tax) and cash_credit_carried_forward (an
+     * overpaid SADAD payment) are kept as two separate stored fields
+     * deliberately — see the cash_credit_* migration's own docblock —
+     * but from the filer's point of view they're both just "credit I
+     * have waiting for next period", so summary views show this total
+     * rather than only ever displaying credit_carried_forward and
+     * silently leaving the cash side out.
+     */
+    public function totalCreditCarriedForward(): float
+    {
+        return round((float) $this->credit_carried_forward + (float) $this->cash_credit_carried_forward, 2);
+    }
+
+    /**
      * The amount of this period's own input tax (plus whatever credit
      * was brought forward from the period before it — itself unconsumed
      * input tax still sitting in the VAT_INPUT account) that actually
