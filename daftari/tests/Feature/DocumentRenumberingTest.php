@@ -9,6 +9,7 @@ use App\Models\Bill;
 use App\Models\Company;
 use App\Models\CreditNote;
 use App\Models\DebitNote;
+use App\Models\Expense;
 use App\Models\FixedAsset;
 use App\Models\Invoice;
 use App\Models\JournalEntry;
@@ -232,5 +233,59 @@ class DocumentRenumberingTest extends TestCase
 
         $this->assertSame('AST-000001', $first->asset_code);
         $this->assertSame('AST-000002', $second->asset_code);
+    }
+
+    public function test_a_new_expense_gets_a_sequential_number_immediately(): void
+    {
+        $company = $this->makeCompany();
+
+        $first = Expense::create(['company_id' => $company->id, 'amount' => 100, 'vat_amount' => 15, 'expense_date' => '2026-01-01', 'status' => 'approved']);
+        $second = Expense::create(['company_id' => $company->id, 'amount' => 200, 'vat_amount' => 30, 'expense_date' => '2026-01-02', 'status' => 'approved']);
+
+        $this->assertSame('EXP-00001', $first->expense_number);
+        $this->assertSame('EXP-00002', $second->expense_number);
+    }
+
+    public function test_existing_unnumbered_expenses_are_assigned_numbers_by_date_order(): void
+    {
+        $admin = $this->makeAdmin();
+        $company = $this->makeCompany();
+
+        // Simulate pre-existing historical rows that never had a number
+        // at all (the migration leaves them null) — entered newest-first.
+        $newer = Expense::withoutEvents(fn () => Expense::create(['company_id' => $company->id, 'amount' => 100, 'vat_amount' => 15, 'expense_date' => '2026-02-01', 'status' => 'approved']));
+        $older = Expense::withoutEvents(fn () => Expense::create(['company_id' => $company->id, 'amount' => 200, 'vat_amount' => 30, 'expense_date' => '2026-01-01', 'status' => 'approved']));
+
+        $this->assertNull($newer->expense_number);
+        $this->assertNull($older->expense_number);
+
+        $this->actingAs($admin)
+            ->withSession(['auth.password_confirmed_at' => now()->timestamp])
+            ->post(route('admin.companies.renumber-documents.execute', $company), [
+                'categories' => ['expenses'], 'confirm_name' => $company->name,
+            ])->assertSessionDoesntHaveErrors();
+
+        $this->assertSame('EXP-00001', $older->fresh()->expense_number);
+        $this->assertSame('EXP-00002', $newer->fresh()->expense_number);
+    }
+
+    public function test_a_soft_deleted_expense_is_still_renumbered_to_avoid_a_collision(): void
+    {
+        $admin = $this->makeAdmin();
+        $company = $this->makeCompany();
+
+        $voided = Expense::create(['company_id' => $company->id, 'amount' => 100, 'vat_amount' => 15, 'expense_date' => '2026-01-05', 'status' => 'approved']);
+        $voided->delete();
+        $kept = Expense::create(['company_id' => $company->id, 'amount' => 200, 'vat_amount' => 30, 'expense_date' => '2026-01-01', 'status' => 'approved']);
+
+        $response = $this->actingAs($admin)
+            ->withSession(['auth.password_confirmed_at' => now()->timestamp])
+            ->post(route('admin.companies.renumber-documents.execute', $company), [
+                'categories' => ['expenses'], 'confirm_name' => $company->name,
+            ]);
+
+        $response->assertSessionDoesntHaveErrors();
+        $this->assertSame('EXP-00001', $kept->fresh()->expense_number);
+        $this->assertSame('EXP-00002', Expense::withTrashed()->find($voided->id)->expense_number);
     }
 }

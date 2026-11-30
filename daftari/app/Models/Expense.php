@@ -16,7 +16,7 @@ class Expense extends Model
     public const TAX_CATEGORIES = ['standard_15', 'zero_rated', 'exempt'];
 
     protected $fillable = [
-        'company_id', 'expense_category_id', 'project_id', 'machinery_asset_id', 'machinery_hire_in_contract_id', 'bank_account_id', 'employee_id', 'paid_by_owner', 'account_id', 'created_by',
+        'company_id', 'expense_number', 'expense_category_id', 'project_id', 'machinery_asset_id', 'machinery_hire_in_contract_id', 'bank_account_id', 'employee_id', 'paid_by_owner', 'account_id', 'created_by',
         'vendor_name', 'description', 'amount', 'gross_amount', 'vat_amount', 'tax_category',
         'reference', 'expense_date', 'receipt_path',
         'status', 'approved_by', 'approved_at', 'rejection_reason',
@@ -32,6 +32,23 @@ class Expense extends Model
             'approved_at' => 'datetime',
             'paid_by_owner' => 'boolean',
         ];
+    }
+
+    /**
+     * "expenses, ... anything else that fall in this category" — unlike
+     * Bills/Vouchers, an Expense never had its own sequential document
+     * number at all, so every existing row stays null until an admin
+     * runs the renumbering tool, which assigns one to every expense
+     * (oldest date first) in one pass. A newly created expense gets its
+     * number immediately, same as every other document type.
+     */
+    protected static function booted(): void
+    {
+        static::creating(function (Expense $expense) {
+            if (empty($expense->expense_number) && $expense->company_id) {
+                $expense->expense_number = Company::query()->whereKey($expense->company_id)->firstOrFail()->nextExpenseNumber();
+            }
+        });
     }
 
     public function approver(): BelongsTo

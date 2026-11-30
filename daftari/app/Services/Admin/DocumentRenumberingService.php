@@ -4,6 +4,7 @@ namespace App\Services\Admin;
 
 use App\Models\Bill;
 use App\Models\Company;
+use App\Models\Expense;
 use App\Models\FixedAsset;
 use App\Models\JournalEntry;
 use App\Models\PaymentVoucher;
@@ -88,6 +89,11 @@ class DocumentRenumberingService
                 'label' => __('Fixed Assets'),
                 'model' => FixedAsset::class, 'number_column' => 'asset_code', 'date_column' => 'acquisition_date',
                 'prefix_column' => 'asset_prefix', 'counter_column' => 'next_asset_number', 'pad' => 6, 'with_trashed' => false,
+            ],
+            'expenses' => [
+                'label' => __('Expenses'),
+                'model' => Expense::class, 'number_column' => 'expense_number', 'date_column' => 'expense_date',
+                'prefix_column' => 'expense_prefix', 'counter_column' => 'next_expense_number', 'pad' => 5, 'with_trashed' => true,
             ],
         ];
     }

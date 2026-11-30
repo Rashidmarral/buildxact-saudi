@@ -223,7 +223,7 @@
 
         <div class="bg-white rounded-xl border border-amber-100 p-6">
             <h3 class="font-semibold text-amber-700 mb-1">{{ __('Renumber documents by date') }}</h3>
-            <p class="text-sm text-slate-500 mb-4">{{ __('For when old, pre-Daftari records were entered out of date order: resequences Journal Entries, Receipt/Payment Vouchers, Bills, Purchase Orders, Purchase Returns, and Fixed Assets so the earliest dated record becomes number 1, the next number 2, and so on, within each category. Invoices, Credit Notes, and Debit Notes are never offered here — their numbers can already be on file with ZATCA.') }}</p>
+            <p class="text-sm text-slate-500 mb-4">{{ __('For when old, pre-Daftari records were entered out of date order: resequences Journal Entries, Receipt/Payment Vouchers, Bills, Purchase Orders, Purchase Returns, Fixed Assets, and Expenses so the earliest dated record becomes number 1, the next number 2, and so on, within each category. Invoices, Credit Notes, and Debit Notes are never offered here — their numbers can already be on file with ZATCA.') }}</p>
             <a href="{{ route('admin.companies.renumber-documents.show', $company) }}" class="inline-flex rounded-lg border border-amber-200 text-amber-700 px-4 py-2 text-sm font-semibold hover:bg-amber-50">{{ __('Open renumbering') }}</a>
         </div>
     </div>

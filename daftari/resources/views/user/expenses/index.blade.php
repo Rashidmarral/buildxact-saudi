@@ -24,6 +24,7 @@
         <table class="w-full text-sm">
             <thead>
                 <tr class="text-left text-slate-500 border-b border-slate-100">
+                    <th class="px-6 py-3 font-medium">{{ __('No.') }}</th>
                     <th class="px-6 py-3 font-medium">{{ __('Date') }}</th>
                     <th class="px-6 py-3 font-medium">{{ __('Expense account') }}</th>
                     <th class="px-6 py-3 font-medium">{{ __('Financial account') }}</th>
@@ -36,6 +37,7 @@
             <tbody>
                 @foreach ($expenses as $expense)
                     <tr class="border-b border-slate-50 last:border-0 hover:bg-slate-50">
+                        <td class="px-6 py-3 font-medium text-slate-700">{{ $expense->expense_number ?? '—' }}</td>
                         <td class="px-6 py-3">{{ $expense->expense_date->format('Y-m-d') }}</td>
                         <td class="px-6 py-3">{{ $expense->account?->label() ?? $expense->category?->name ?? '—' }}</td>
                         <td class="px-6 py-3">

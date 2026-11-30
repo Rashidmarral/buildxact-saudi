@@ -872,6 +872,13 @@ class Company extends Model
         return $this->asset_prefix.'-'.str_pad((string) $number, 6, '0', STR_PAD_LEFT);
     }
 
+    public function nextExpenseNumber(): string
+    {
+        $number = $this->nextSequenceNumber('next_expense_number');
+
+        return $this->expense_prefix.'-'.str_pad((string) $number, 5, '0', STR_PAD_LEFT);
+    }
+
     public function nextProjectCode(): string
     {
         $number = $this->nextSequenceNumber('next_project_number');
