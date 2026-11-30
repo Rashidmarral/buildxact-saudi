@@ -106,8 +106,17 @@
                                     @csrf
                                     <select name="matched_id_composite" onchange="this.form.matched_type.value=this.value.split(':')[0]; this.form.matched_id.value=this.value.split(':')[1];" class="w-full max-w-[160px] rounded-lg border border-slate-200 text-xs focus:border-brand-500 focus:ring-brand-500">
                                         <option value="">{{ __('Match to…') }}</option>
-                                        @foreach ($candidates->where('amount', (float) $line->amount) as $c)
-                                            <option value="{{ $c['type'] }}:{{ $c['id'] }}">{{ $c['label'] }}</option>
+                                        {{--
+                                            "that 1 halala difference is coming with my bank sheet" — exact
+                                            amount only used to hide a candidate that's just a hair off
+                                            (a rounding difference, a small bank fee) from this list
+                                            entirely, leaving no way to match it manually either. Within
+                                            1 of this line's amount still shows, closest first, so a
+                                            near-exact match is still easy to find without flooding the
+                                            list with unrelated amounts.
+                                        --}}
+                                        @foreach ($candidates->filter(fn ($c) => abs($c['amount'] - (float) $line->amount) < 1.00)->sortBy(fn ($c) => abs($c['amount'] - (float) $line->amount)) as $c)
+                                            <option value="{{ $c['type'] }}:{{ $c['id'] }}">{{ $c['label'] }}{{ abs($c['amount'] - (float) $line->amount) > 0.004 ? ' ('.\App\Support\Money::format($c['amount']).')' : '' }}</option>
                                         @endforeach
                                     </select>
                                     <input type="hidden" name="matched_type" value="">

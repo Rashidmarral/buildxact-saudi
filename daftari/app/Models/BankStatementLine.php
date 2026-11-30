@@ -15,6 +15,7 @@ class BankStatementLine extends Model
         'payment_voucher' => PaymentVoucher::class,
         'bank_transfer' => BankTransfer::class,
         'expense' => Expense::class,
+        'invoice_payment' => InvoicePayment::class,
     ];
 
     protected $fillable = [

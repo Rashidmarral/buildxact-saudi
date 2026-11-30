@@ -9,8 +9,10 @@ use App\Models\BankReconciliation;
 use App\Models\BankStatementLine;
 use App\Models\BankTransfer;
 use App\Models\Expense;
+use App\Models\InvoicePayment;
 use App\Models\PaymentVoucher;
 use App\Models\ReceiptVoucher;
+use App\Support\BankStatementPdfParser;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
@@ -100,7 +102,7 @@ class BankReconciliationController extends Controller
         // removable (destroyLine()) for the user to clean up, unlike a
         // clean CSV's rows which are trusted as-is.
         $result = $file->getClientOriginalExtension() === 'pdf' || $file->getMimeType() === 'application/pdf'
-            ? $this->runRowImport(\App\Support\BankStatementPdfParser::parse($file), $mapRow, $createRow)
+            ? $this->runRowImport(BankStatementPdfParser::parse($file), $mapRow, $createRow)
             : $this->runCsvImport($file, $mapRow, $createRow);
 
         $this->autoMatch($bankReconciliation);
@@ -240,6 +242,18 @@ class BankReconciliationController extends Controller
             ->get()
             ->map(fn (Expense $e) => ['type' => 'expense', 'id' => $e->id, 'date' => $e->expense_date, 'amount' => -(float) ($e->gross_amount ?? ($e->amount + $e->vat_amount)), 'label' => __('Expense — :vendor', ['vendor' => $e->vendor_name ?: $e->description])]);
 
-        return $receipts->concat($payments)->concat($transfersOut)->concat($transfersIn)->concat($expenses)->values();
+        // "that 1 halala difference is coming with my bank sheet" — a
+        // client's invoice payment tagged to this account is just as
+        // real a bank movement as a Receipt Voucher, but was never a
+        // reconcilable candidate at all before this, regardless of
+        // whether its amount happened to match the statement line
+        // exactly.
+        $invoicePayments = InvoicePayment::with('invoice.client')
+            ->where('bank_account_id', $accountId)
+            ->whereNotIn('id', $alreadyMatched('invoice_payment'))
+            ->get()
+            ->map(fn (InvoicePayment $p) => ['type' => 'invoice_payment', 'id' => $p->id, 'date' => $p->paid_at, 'amount' => (float) $p->amount, 'label' => __('Invoice payment :number — :client', ['number' => $p->invoice->invoice_number, 'client' => $p->invoice->client?->name ?: __('Client')])]);
+
+        return $receipts->concat($payments)->concat($transfersOut)->concat($transfersIn)->concat($expenses)->concat($invoicePayments)->values();
     }
 }
