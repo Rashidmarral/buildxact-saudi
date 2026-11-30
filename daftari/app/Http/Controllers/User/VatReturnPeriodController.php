@@ -147,6 +147,7 @@ class VatReturnPeriodController extends Controller
             'periodsByYear' => collect($selectableYears)->mapWithKeys(fn ($y) => [$y => VatPeriods::periodsForYear($frequency, $y)]),
             'summary' => $summary,
             'creditBroughtForward' => $priorPeriod?->credit_carried_forward ?? 0.0,
+            'cashCreditAvailable' => $priorPeriod?->cash_credit_carried_forward ?? 0.0,
             'priorPeriod' => $priorPeriod,
         ]);
     }
@@ -157,6 +158,7 @@ class VatReturnPeriodController extends Controller
             'period_start' => ['required', 'date'],
             'period_end' => ['required', 'date', 'after_or_equal:period_start'],
             'credit_brought_forward' => ['required', 'numeric', 'min:0'],
+            'cash_credit_available' => ['nullable', 'numeric', 'min:0'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
@@ -169,16 +171,27 @@ class VatReturnPeriodController extends Controller
         // the request — the same reasoning as ZakatController::store():
         // a user could otherwise submit any number for the base the
         // payable/carried-forward figures are built on. Only
-        // credit_brought_forward is a genuine user input, since periods
-        // filed before this feature existed have no prior record to pull
-        // it from automatically.
+        // credit_brought_forward and cash_credit_available are genuine
+        // user input, since periods filed before this feature existed
+        // have no prior record to pull them from automatically.
         $summary = $this->summarize($company, $periodStart, $periodEnd);
         $creditBroughtForward = (float) $data['credit_brought_forward'];
 
         $netBeforeCarryForward = $summary['outputTax'] - $summary['netRecoverableInputTax'];
         $netPosition = $netBeforeCarryForward - $creditBroughtForward;
-        $amountPayable = max(0, $netPosition);
+        $grossPayable = max(0, $netPosition);
         $creditCarriedForward = max(0, -$netPosition);
+
+        // A prior period's SADAD overpayment (see recordSadadPayment())
+        // reduces what's actually owed here dollar for dollar — it never
+        // touches net_recoverable_input_tax/credit_brought_forward above,
+        // since it never posted to the VAT_INPUT account at all; it's
+        // real cash already sitting as a debit in VAT_OUTPUT from last
+        // period's own payment entry, which this simply stops the user
+        // from being asked to pay twice.
+        $cashCreditAvailable = (float) ($data['cash_credit_available'] ?? 0);
+        $amountPayable = round(max(0, $grossPayable - $cashCreditAvailable), 2);
+        $cashCreditCarriedForward = round(max(0, $cashCreditAvailable - $grossPayable), 2);
 
         $period = $company->vatReturnPeriods()->create([
             'created_by' => Auth::id(),
@@ -191,6 +204,8 @@ class VatReturnPeriodController extends Controller
             'credit_brought_forward' => $creditBroughtForward,
             'amount_payable' => $amountPayable,
             'credit_carried_forward' => $creditCarriedForward,
+            'cash_credit_brought_forward' => $cashCreditAvailable,
+            'cash_credit_carried_forward' => $cashCreditCarriedForward,
             'notes' => $data['notes'] ?? null,
         ]);
 
@@ -239,6 +254,16 @@ class VatReturnPeriodController extends Controller
      * BankAccountController::transferGlOpeningBalance()); a payment can
      * be split across more than one SADAD transaction, each one posting
      * its own payment entry.
+     *
+     * "now net payable is coming 2925.59 but we have 3113.41... what
+     * other software doing this type?" — a real SADAD transfer can come
+     * in higher than this period's own calculated figure (purchase
+     * invoices not yet entered when it was filed, a rounding difference,
+     * ...). The amount is no longer capped at the remaining balance;
+     * whatever's paid beyond it is added onto cash_credit_carried_forward
+     * rather than rejected or left for a manual journal entry to patch
+     * up — see VatReturnPeriod::overpaidAmount() and this controller's
+     * store(), which applies it to the next period's amount_payable.
      */
     public function recordSadadPayment(Request $request, VatReturnPeriod $vatReturn, LedgerPostingService $ledger)
     {
@@ -251,12 +276,14 @@ class VatReturnPeriodController extends Controller
         $companyId = $vatReturn->company_id;
         $data = $request->validate([
             'bank_account_id' => ['required', Rule::exists('bank_accounts', 'id')->where('company_id', $companyId)],
-            'amount' => ['required', 'numeric', 'min:0.01', 'max:'.$remaining],
+            'amount' => ['required', 'numeric', 'min:0.01'],
             'paid_at' => ['required', 'date'],
             'reference' => ['nullable', 'string', 'max:255'],
         ]);
 
-        DB::transaction(function () use ($vatReturn, $data, $ledger) {
+        $overpaid = round($data['amount'] - $remaining, 2);
+
+        DB::transaction(function () use ($vatReturn, $data, $ledger, $overpaid) {
             if (! JournalEntry::where('company_id', $vatReturn->company_id)->where('source_type', 'vat_return_netting')->where('source_id', $vatReturn->id)->exists()) {
                 $ledger->postVatReturnNetting($vatReturn);
             }
@@ -270,13 +297,21 @@ class VatReturnPeriodController extends Controller
             ]);
 
             $ledger->postVatReturnSadadPayment($payment);
+
+            if ($overpaid > 0.004) {
+                $vatReturn->increment('cash_credit_carried_forward', $overpaid);
+            }
         });
 
         AuditLog::record('vat_return_period.sadad_payment', $vatReturn, __('Recorded a SADAD payment of :amount for VAT return :from to :to', [
             'amount' => $data['amount'], 'from' => $vatReturn->period_start->format('Y-m-d'), 'to' => $vatReturn->period_end->format('Y-m-d'),
         ]));
 
-        return back()->with('status', __('SADAD payment recorded. Remaining balance: :amount.', ['amount' => Money::format($vatReturn->fresh()->remainingBalance())]));
+        $status = $overpaid > 0.004
+            ? __('SADAD payment recorded. Overpaid by :overpaid — carried forward as a credit toward your next VAT return.', ['overpaid' => Money::format($overpaid)])
+            : __('SADAD payment recorded. Remaining balance: :amount.', ['amount' => Money::format($vatReturn->fresh()->remainingBalance())]);
+
+        return back()->with('status', $status);
     }
 
     /**

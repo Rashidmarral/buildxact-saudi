@@ -65,6 +65,9 @@
                 <div class="text-right">
                     <p class="text-xs text-slate-400">{{ __('Remaining balance') }}</p>
                     <p class="text-lg font-bold {{ $period->remainingBalance() > 0.004 ? 'text-red-600' : 'text-emerald-600' }}">{{ \App\Support\Money::format($period->remainingBalance()) }}</p>
+                    @if ($period->overpaidAmount() > 0.004)
+                        <p class="text-xs text-emerald-600 mt-1">{{ __('Overpaid by :amount — carried forward as a credit toward your next VAT return.', ['amount' => \App\Support\Money::format($period->overpaidAmount())]) }}</p>
+                    @endif
                 </div>
             </div>
 
@@ -109,7 +112,8 @@
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-slate-700">{{ __('Amount') }}</label>
-                        <input type="number" step="0.01" min="0.01" max="{{ $period->remainingBalance() }}" name="amount" value="{{ old('amount', $period->remainingBalance()) }}" required class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+                        <input type="number" step="0.01" min="0.01" name="amount" value="{{ old('amount', $period->remainingBalance()) }}" required class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+                        <p class="text-xs text-slate-400 mt-1">{{ __('Paying more than the remaining balance is fine — the extra carries forward as a credit toward your next return.') }}</p>
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-slate-700">{{ __('SADAD reference (optional)') }}</label>

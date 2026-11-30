@@ -114,6 +114,16 @@
         </div>
 
         <div>
+            <label class="block text-xs font-medium text-slate-500 mb-1">{{ __('Cash credit available (from an overpaid SADAD payment)') }}</label>
+            <input type="number" step="0.01" min="0" name="cash_credit_available" value="{{ old('cash_credit_available', $cashCreditAvailable) }}" class="w-full rounded-lg border border-slate-200 text-sm">
+            @if ($cashCreditAvailable > 0)
+                <p class="text-xs text-slate-400 mt-1">{{ __('Carried forward because the prior period was paid for more than it was calculated to owe — this reduces what you need to pay for this period, not your input tax.') }}</p>
+            @else
+                <p class="text-xs text-slate-400 mt-1">{{ __('Separate from the credit above — this is cash you already sent to ZATCA beyond a prior period\'s own calculated amount, not unconsumed input tax. Leave at 0 unless you know you overpaid before using this page.') }}</p>
+            @endif
+        </div>
+
+        <div>
             <label class="block text-xs font-medium text-slate-500 mb-1">{{ __('Notes (optional)') }}</label>
             <textarea name="notes" rows="2" class="w-full rounded-lg border border-slate-200 text-sm">{{ old('notes') }}</textarea>
         </div>

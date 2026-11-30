@@ -14,7 +14,8 @@ class VatReturnPeriod extends Model
     protected $fillable = [
         'company_id', 'created_by', 'period_start', 'period_end',
         'output_tax', 'input_tax_purchases', 'expense_tax', 'net_recoverable_input_tax',
-        'credit_brought_forward', 'amount_payable', 'credit_carried_forward', 'notes',
+        'credit_brought_forward', 'amount_payable', 'credit_carried_forward',
+        'cash_credit_brought_forward', 'cash_credit_carried_forward', 'notes',
     ];
 
     protected function casts(): array
@@ -29,6 +30,8 @@ class VatReturnPeriod extends Model
             'credit_brought_forward' => 'decimal:2',
             'amount_payable' => 'decimal:2',
             'credit_carried_forward' => 'decimal:2',
+            'cash_credit_brought_forward' => 'decimal:2',
+            'cash_credit_carried_forward' => 'decimal:2',
         ];
     }
 
@@ -56,6 +59,20 @@ class VatReturnPeriod extends Model
     public function remainingBalance(): float
     {
         return round((float) $this->amount_payable - $this->totalPaid(), 2);
+    }
+
+    /**
+     * "what other software doing this type?" — QuickBooks/Xero/Zoho let
+     * a VAT/tax payment exceed the period's calculated amount and simply
+     * carry the excess forward as a credit, rather than forcing an exact
+     * match. This is that excess: cash actually remitted to ZATCA beyond
+     * what this period's own figures said was owed — see
+     * VatReturnPeriodController::recordSadadPayment(), which adds it onto
+     * cash_credit_carried_forward the moment it happens.
+     */
+    public function overpaidAmount(): float
+    {
+        return round(max(0, $this->totalPaid() - (float) $this->amount_payable), 2);
     }
 
     /**

@@ -135,7 +135,13 @@ class VatReturnSadadPaymentTest extends TestCase
         $this->assertCount(2, $period->fresh()->payments);
     }
 
-    public function test_a_payment_larger_than_the_remaining_balance_is_rejected(): void
+    /**
+     * "now net payable is coming 2925.59 but we have 3113.41... what
+     * other software doing this type?" — QuickBooks/Xero/Zoho let a
+     * payment exceed the period's own calculated figure and carry the
+     * excess forward as a credit, rather than rejecting it outright.
+     */
+    public function test_a_payment_larger_than_the_remaining_balance_is_accepted_and_the_excess_carries_forward(): void
     {
         $company = $this->makeCompany();
         $owner = $this->makeOwner($company);
@@ -146,8 +152,48 @@ class VatReturnSadadPaymentTest extends TestCase
             'bank_account_id' => $bank->id, 'amount' => 600, 'paid_at' => '2026-10-05',
         ]);
 
-        $response->assertSessionHasErrors('amount');
-        $this->assertSame(0, JournalEntry::where('company_id', $company->id)->where('source_type', 'vat_return_payment')->count());
+        $response->assertSessionDoesntHaveErrors();
+        $this->assertSame(1, JournalEntry::where('company_id', $company->id)->where('source_type', 'vat_return_payment')->count());
+        $this->assertEqualsWithDelta(600.0, $period->fresh()->totalPaid(), 0.01);
+        // 600 paid against a 500 payable — 100 overpaid, tracked as this
+        // period's own carried-forward cash credit, never touching
+        // credit_carried_forward (the separate, input-tax-only chain).
+        $this->assertEqualsWithDelta(100.0, $period->fresh()->overpaidAmount(), 0.01);
+        $this->assertEqualsWithDelta(100.0, (float) $period->fresh()->cash_credit_carried_forward, 0.01);
+        $this->assertEqualsWithDelta(0.0, (float) $period->fresh()->credit_carried_forward, 0.01);
+    }
+
+    /**
+     * The cash credit from an overpaid period reduces the next period's
+     * amount_payable dollar for dollar — separate from, and on top of,
+     * the ordinary input-tax credit_brought_forward chain.
+     */
+    public function test_an_overpaid_periods_cash_credit_reduces_the_next_periods_amount_payable(): void
+    {
+        $company = $this->makeCompany();
+        $owner = $this->makeOwner($company);
+        $period = $this->makePeriod($company, $owner);
+        $bank = BankAccount::create(['company_id' => $company->id, 'name' => 'SNB Operating', 'type' => 'bank', 'currency' => 'SAR', 'is_active' => true]);
+
+        $this->actingAs($owner)->post(route('app.reports.vat-returns.sadad-payment', $period), [
+            'bank_account_id' => $bank->id, 'amount' => 600, 'paid_at' => '2026-10-05',
+        ])->assertSessionDoesntHaveErrors();
+
+        $createResponse = $this->actingAs($owner)->get(route('app.reports.vat-returns.create', ['custom' => 1, 'period_start' => '2026-10-01', 'period_end' => '2026-12-31']));
+        $createResponse->assertOk();
+        $createResponse->assertSee('value="100.00"', false);
+
+        $this->actingAs($owner)->post(route('app.reports.vat-returns.store'), [
+            'period_start' => '2026-10-01', 'period_end' => '2026-12-31',
+            'credit_brought_forward' => 0, 'cash_credit_available' => 100,
+        ])->assertSessionDoesntHaveErrors();
+
+        $q4 = VatReturnPeriod::where('company_id', $company->id)->where('id', '!=', $period->id)->latest('id')->firstOrFail();
+        // Q4 has no sales/purchases recorded in this test, so its own
+        // gross payable before the cash credit is 0 — the full 100
+        // simply has nothing to offset yet and rolls forward again.
+        $this->assertEqualsWithDelta(0.0, (float) $q4->amount_payable, 0.01);
+        $this->assertEqualsWithDelta(100.0, (float) $q4->cash_credit_carried_forward, 0.01);
     }
 
     public function test_a_period_with_nothing_payable_refuses_a_sadad_payment(): void
