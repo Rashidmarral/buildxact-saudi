@@ -34,7 +34,7 @@
         </div>
         <div>
             <label class="block text-sm font-medium text-slate-700">{{ __('Description') }}</label>
-            <input type="text" name="description" required value="{{ old('description') }}" placeholder="{{ __('e.g. Correct miscoded expense from July') }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+            <input type="text" name="description" required value="{{ old('description', $prefillDescription ?? '') }}" placeholder="{{ __('e.g. Correct miscoded expense from July') }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
         </div>
     </div>
 
@@ -85,7 +85,7 @@ function accountOptions() {
     return accounts.map(a => `<option value="${a.id}">${escapeHtml(a.label)}</option>`).join('');
 }
 
-function addRow() {
+function addRow(prefill) {
     const idx = rowIndex++;
     const tr = document.createElement('tr');
     tr.className = 'border-b border-slate-50';
@@ -96,12 +96,16 @@ function addRow() {
                 ${accountOptions()}
             </select>
         </td>
-        <td class="py-2 pe-3"><input type="number" step="0.01" min="0" name="lines[${idx}][debit]" data-role="debit" class="w-full rounded-lg border border-slate-200 text-end text-sm focus:border-brand-500 focus:ring-brand-500"></td>
-        <td class="py-2 pe-3"><input type="number" step="0.01" min="0" name="lines[${idx}][credit]" data-role="credit" class="w-full rounded-lg border border-slate-200 text-end text-sm focus:border-brand-500 focus:ring-brand-500"></td>
-        <td class="py-2 pe-3"><input type="text" name="lines[${idx}][memo]" class="w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500"></td>
+        <td class="py-2 pe-3"><input type="number" step="0.01" min="0" name="lines[${idx}][debit]" data-role="debit" value="${prefill?.debit ?? ''}" class="w-full rounded-lg border border-slate-200 text-end text-sm focus:border-brand-500 focus:ring-brand-500"></td>
+        <td class="py-2 pe-3"><input type="number" step="0.01" min="0" name="lines[${idx}][credit]" data-role="credit" value="${prefill?.credit ?? ''}" class="w-full rounded-lg border border-slate-200 text-end text-sm focus:border-brand-500 focus:ring-brand-500"></td>
+        <td class="py-2 pe-3"><input type="text" name="lines[${idx}][memo]" value="${escapeHtml(prefill?.memo ?? '')}" class="w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500"></td>
         <td class="py-2 text-end"><button type="button" class="remove-row text-slate-400 hover:text-red-600">✕</button></td>
     `;
     tbody.appendChild(tr);
+
+    if (prefill?.account_id) {
+        tr.querySelector('select').value = String(prefill.account_id);
+    }
 
     const debitInput = tr.querySelector('[data-role="debit"]');
     const creditInput = tr.querySelector('[data-role="credit"]');
@@ -123,8 +127,14 @@ function recalc() {
 
 document.getElementById('add-row').addEventListener('click', () => { addRow(); recalc(); });
 
-addRow();
-addRow();
+const prefillLines = @json($prefillLines ?? []);
+
+if (prefillLines.length > 0) {
+    prefillLines.forEach(line => addRow(line));
+} else {
+    addRow();
+    addRow();
+}
 recalc();
 </script>
 @endsection

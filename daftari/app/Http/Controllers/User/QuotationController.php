@@ -346,6 +346,63 @@ class QuotationController extends Controller
         ];
     }
 
+    /**
+     * "there is no option to duplicate or copy... quotation" — same
+     * client, lines and terms, but a fresh number, today's issue date, a
+     * recalculated expiry, and a clean 'draft' status with no
+     * acceptance/approval history carried over, matching Invoice's own
+     * duplicate().
+     */
+    public function duplicate(Quotation $quotation)
+    {
+        $company = Auth::user()->company;
+
+        $new = DB::transaction(function () use ($quotation, $company) {
+            $itemRows = $quotation->items->map(fn (QuotationItem $item) => [
+                'item_id' => $item->item_id,
+                'unit_id' => $item->unit_id,
+                'description' => $item->description,
+                'quantity' => $item->quantity,
+                'unit_price' => $item->unit_price,
+                'cost_price' => $item->cost_price,
+                'vat_rate' => $item->vat_rate,
+            ])->all();
+
+            $validityDays = $quotation->issue_date && $quotation->expiry_date
+                ? max(1, $quotation->issue_date->diffInDays($quotation->expiry_date))
+                : 30;
+
+            $new = Quotation::create([
+                'client_id' => $quotation->client_id,
+                'project_id' => $quotation->project_id,
+                'bank_account_id' => $quotation->bank_account_id,
+                'branch_id' => $quotation->branch_id,
+                'salesperson_id' => $quotation->salesperson_id,
+                'created_by' => Auth::id(),
+                'quotation_number' => $company->nextQuotationNumber($quotation->type),
+                'type' => $quotation->type,
+                'status' => 'draft',
+                'issue_date' => now()->toDateString(),
+                'expiry_date' => now()->addDays($validityDays)->toDateString(),
+                'discount_type' => $quotation->discount_type,
+                'discount_value' => $quotation->discount_value,
+                'advance_received' => $quotation->advance_received,
+                'currency' => $quotation->currency,
+                'notes' => $quotation->notes,
+                'terms_sections' => $quotation->terms_sections,
+            ]);
+
+            $this->syncItems($new, $itemRows);
+            $new->recalculateTotals();
+
+            return $new;
+        });
+
+        AuditLog::record('quotation.duplicate', $new, __('Duplicated :source as :number', ['source' => $quotation->quotation_number, 'number' => $new->quotation_number]));
+
+        return redirect()->route('app.quotations.edit', $new)->with('status', __('Duplicated as new draft :number — review it before sending.', ['number' => $new->quotation_number]));
+    }
+
     public function send(Quotation $quotation)
     {
         $this->requestIssue($quotation);

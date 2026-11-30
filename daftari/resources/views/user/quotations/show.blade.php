@@ -26,6 +26,10 @@
         @if ($quotation->status !== 'converted')
             <a href="{{ route('app.quotations.edit', $quotation) }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Edit') }}</a>
         @endif
+        <form method="POST" action="{{ route('app.quotations.duplicate', $quotation) }}">
+            @csrf
+            <button type="submit" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Duplicate') }}</button>
+        </form>
         @if (in_array($quotation->status, ['draft', 'issued']))
             <form method="POST" action="{{ route('app.quotations.accept', $quotation) }}">
                 @csrf

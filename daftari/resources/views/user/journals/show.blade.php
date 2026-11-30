@@ -33,6 +33,7 @@
         @elseif ($sourceDocumentLink = $journalEntry->sourceDocumentLink())
             <a href="{{ $sourceDocumentLink['url'] }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Open :label', ['label' => $sourceDocumentLink['label']]) }}</a>
         @endif
+        <a href="{{ route('app.journals.manual.create', ['duplicate_of' => $journalEntry->id]) }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Duplicate') }}</a>
         <a href="{{ route('app.journals.index') }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Back to journals') }}</a>
     </div>
 </div>

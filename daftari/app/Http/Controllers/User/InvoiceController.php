@@ -595,6 +595,72 @@ class InvoiceController extends Controller
         return redirect()->route('app.invoices.index')->with('status', __('Invoice deleted.'));
     }
 
+    /**
+     * "there is no option to duplicate or copy invoice... that helps
+     * users do their work more fast" — same client, same lines, same
+     * terms, but a fresh number, today's date, and a clean 'draft'
+     * status with no ZATCA/payment history carried over, since none of
+     * that belongs to a document that hasn't actually been issued yet.
+     * Opens the new draft in edit mode so dates/amounts can be reviewed
+     * before it's sent, matching how QuickBooks/Xero/Zoho's own "Copy"
+     * works.
+     */
+    public function duplicate(Invoice $invoice)
+    {
+        $company = Auth::user()->company;
+
+        if ($company->hasReachedPlanLimit('invoices')) {
+            return back()->withErrors(['plan_limit' => __('You have reached your plan\'s monthly invoice limit. Upgrade your plan to create more invoices this billing period.')]);
+        }
+
+        $new = DB::transaction(function () use ($invoice, $company) {
+            $itemRows = $invoice->items->map(fn (InvoiceItem $item) => [
+                'item_id' => $item->item_id,
+                'unit_id' => $item->unit_id,
+                'description' => $item->description,
+                'quantity' => $item->quantity,
+                'unit_price' => $item->unit_price,
+                'vat_rate' => $item->vat_rate,
+                'tax_rate_id' => $item->tax_rate_id,
+            ])->all();
+
+            $subtotal = collect($itemRows)->sum(fn ($row) => $row['quantity'] * $row['unit_price']);
+            $retentionAmount = round($subtotal * ((float) $invoice->retention_rate / 100), 2);
+
+            $new = Invoice::create([
+                'client_id' => $invoice->client_id,
+                'bank_account_id' => $invoice->bank_account_id,
+                'warehouse_id' => $invoice->warehouse_id,
+                'branch_id' => $invoice->branch_id,
+                'salesperson_id' => $invoice->salesperson_id,
+                'project_id' => $invoice->project_id,
+                'machinery_asset_id' => $invoice->machinery_asset_id,
+                'created_by' => Auth::id(),
+                'invoice_number' => $company->nextInvoiceNumber(),
+                'type' => $invoice->type,
+                'status' => 'draft',
+                'issue_date' => now()->toDateString(),
+                'due_date' => now()->addDays($company->default_payment_terms_days ?? 30)->toDateString(),
+                'discount_type' => $invoice->discount_type,
+                'discount_value' => $invoice->discount_value,
+                'retention_rate' => $invoice->retention_rate,
+                'retention_amount' => $retentionAmount,
+                'currency' => $invoice->currency,
+                'exchange_rate' => $invoice->exchange_rate,
+                'notes' => $invoice->notes,
+            ]);
+
+            $this->syncItems($new, $itemRows);
+            $new->recalculateTotals();
+
+            return $new;
+        });
+
+        AuditLog::record('invoice.duplicate', $new, __('Duplicated invoice :source as :number', ['source' => $invoice->invoice_number, 'number' => $new->invoice_number]));
+
+        return redirect()->route('app.invoices.edit', $new)->with('status', __('Duplicated as new draft invoice :number — review it before sending.', ['number' => $new->invoice_number]));
+    }
+
     public function send(Invoice $invoice, LedgerPostingService $ledger)
     {
         if ($blocked = $this->blockedByCreditHold($invoice)) {

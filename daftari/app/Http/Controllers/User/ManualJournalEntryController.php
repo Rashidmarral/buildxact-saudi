@@ -15,17 +15,55 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use InvalidArgumentException;
 
 class ManualJournalEntryController extends Controller
 {
     use EnforcesApprovalSeparation;
 
-    public function create()
+    /**
+     * "i will copy the journal if next manual entry is same... look for
+     * other competitors" — a ?duplicate_of=<journal entry id> pre-fills
+     * the same lines (account/debit/credit/memo) and description onto a
+     * brand-new, still-unposted form, rather than instantly creating
+     * another entry — a journal entry is a real GL posting, so unlike
+     * Invoice/Quotation's own duplicate() (which always starts as a
+     * harmless draft), this one is reviewed and explicitly posted again
+     * by the user, never auto-saved. The source can be any entry this
+     * company owns, manual or document-generated — useful as a one-off
+     * template either way, even though only a manual entry can itself
+     * be reversed/edited later.
+     */
+    public function create(Request $request)
     {
         $accounts = Auth::user()->company->accounts()->where('is_active', true)->orderBy('code')->get();
 
-        return view('user.journals.manual-create', ['accounts' => $accounts]);
+        $prefillLines = [];
+        $prefillDescription = null;
+
+        if ($request->filled('duplicate_of')) {
+            $source = JournalEntry::where('company_id', Auth::user()->company_id)
+                ->where('id', $request->integer('duplicate_of'))
+                ->with('lines')
+                ->first();
+
+            if ($source) {
+                $prefillDescription = $source->description;
+                $prefillLines = $source->lines->map(fn ($line) => [
+                    'account_id' => $line->account_id,
+                    'debit' => (float) $line->debit ?: null,
+                    'credit' => (float) $line->credit ?: null,
+                    'memo' => $line->memo,
+                ])->all();
+            }
+        }
+
+        return view('user.journals.manual-create', [
+            'accounts' => $accounts,
+            'prefillLines' => $prefillLines,
+            'prefillDescription' => $prefillDescription,
+        ]);
     }
 
     public function store(Request $request, LedgerPostingService $ledger): RedirectResponse
@@ -37,7 +75,7 @@ class ManualJournalEntryController extends Controller
             'entry_date' => ['required', 'date'],
             'description' => ['required', 'string', 'max:500'],
             'lines' => ['required', 'array', 'min:2'],
-            'lines.*.account_id' => ['required', \Illuminate\Validation\Rule::exists('accounts', 'id')->where('company_id', $companyId)->where('is_active', true)],
+            'lines.*.account_id' => ['required', Rule::exists('accounts', 'id')->where('company_id', $companyId)->where('is_active', true)],
             'lines.*.debit' => ['nullable', 'numeric', 'min:0'],
             'lines.*.credit' => ['nullable', 'numeric', 'min:0'],
             'lines.*.memo' => ['nullable', 'string', 'max:255'],
