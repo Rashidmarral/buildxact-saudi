@@ -9,6 +9,7 @@ use App\Models\Company;
 use App\Models\JournalEntry;
 use App\Models\User;
 use App\Models\VatReturnPeriod;
+use App\Support\Money;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -102,6 +103,34 @@ class VatReturnLinkExistingPaymentTest extends TestCase
         $this->assertSame(1, JournalEntry::where('company_id', $company->id)->where('source_type', 'vat_return_payment')->count());
         // The one-time netting entry was posted too.
         $this->assertSame(1, JournalEntry::where('company_id', $company->id)->where('source_type', 'vat_return_netting')->where('source_id', $period->id)->count());
+    }
+
+    /**
+     * "i have linked the payment here but it not reflect on vat return
+     * filing page... still showing amount in payable" — the filings
+     * list's "Amount payable" column always showed the frozen,
+     * calculated figure with no regard to whether it had since been
+     * paid, so a fully (or over-) paid period looked exactly like an
+     * unpaid one. It still shows that same figure (it's the real,
+     * on-file number), but now with a live status underneath it.
+     */
+    public function test_the_filings_list_shows_the_overpaid_status_not_just_the_static_payable_figure(): void
+    {
+        [$company, $owner] = $this->makeOwner();
+        $period = $this->makePeriod($company, $owner);
+        $bank = BankAccount::create(['company_id' => $company->id, 'name' => 'Company Account', 'type' => 'bank', 'currency' => 'SAR', 'is_active' => true]);
+        $entry = $this->makeManualVatPaymentEntry($company, $owner, $bank, 3113.41);
+
+        $this->actingAs($owner)->post(route('app.reports.vat-returns.link-payment', $period), [
+            'journal_entry_id' => $entry->id,
+        ])->assertSessionDoesntHaveErrors();
+
+        $response = $this->actingAs($owner)->get(route('app.reports.vat-returns.index'));
+
+        $response->assertOk();
+        $response->assertSee(Money::format(2925.59));
+        $response->assertSee('Overpaid by');
+        $response->assertSee(Money::format(187.82));
     }
 
     public function test_a_linked_entry_no_longer_offers_itself_or_reverses_as_a_plain_manual_entry(): void

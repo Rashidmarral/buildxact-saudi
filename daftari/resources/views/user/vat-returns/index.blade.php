@@ -66,7 +66,18 @@
                         <td class="px-6 py-3 text-right tabular-nums">{{ \App\Support\Money::format($period->output_tax) }}</td>
                         <td class="px-6 py-3 text-right tabular-nums">{{ \App\Support\Money::format($period->net_recoverable_input_tax) }}</td>
                         <td class="px-6 py-3 text-right tabular-nums">{{ \App\Support\Money::format($period->credit_brought_forward) }}</td>
-                        <td class="px-6 py-3 text-right tabular-nums font-semibold {{ $period->amount_payable > 0 ? 'text-red-600' : 'text-slate-400' }}">{{ \App\Support\Money::format($period->amount_payable) }}</td>
+                        <td class="px-6 py-3 text-right tabular-nums font-semibold {{ $period->remainingBalance() > 0.004 ? 'text-red-600' : 'text-slate-400' }}">
+                            {{ \App\Support\Money::format($period->amount_payable) }}
+                            @if ($period->amount_payable > 0.004)
+                                @if ($period->remainingBalance() > 0.004)
+                                    <span class="block text-xs font-normal text-red-500">{{ __('Remaining: :amount', ['amount' => \App\Support\Money::format($period->remainingBalance())]) }}</span>
+                                @elseif ($period->overpaidAmount() > 0.004)
+                                    <span class="block text-xs font-normal text-emerald-600">{{ __('Overpaid by :amount', ['amount' => \App\Support\Money::format($period->overpaidAmount())]) }}</span>
+                                @else
+                                    <span class="block text-xs font-normal text-emerald-600">{{ __('Paid') }}</span>
+                                @endif
+                            @endif
+                        </td>
                         <td class="px-6 py-3 text-right tabular-nums font-semibold {{ $period->credit_carried_forward > 0 ? 'text-emerald-600' : 'text-slate-400' }}">{{ \App\Support\Money::format($period->credit_carried_forward) }}</td>
                         <td class="px-6 py-3 text-right text-xs text-slate-400">{{ __('By') }} {{ $period->creator?->name ?: '—' }}</td>
                     </tr>
