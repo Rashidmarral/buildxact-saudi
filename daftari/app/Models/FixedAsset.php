@@ -11,7 +11,7 @@ class FixedAsset extends Model
     use BelongsToCompany;
 
     protected $fillable = [
-        'company_id', 'created_by', 'account_id', 'bank_account_id', 'asset_code', 'name', 'category',
+        'company_id', 'created_by', 'account_id', 'bank_account_id', 'linked_bill_item_id', 'asset_code', 'name', 'category',
         'acquisition_date', 'acquisition_cost', 'salvage_value', 'useful_life_years',
         'depreciation_method', 'accumulated_depreciation', 'status', 'disposed_at', 'disposal_proceeds', 'notes',
     ];
@@ -26,6 +26,11 @@ class FixedAsset extends Model
             'accumulated_depreciation' => 'decimal:2',
             'disposal_proceeds' => 'decimal:2',
         ];
+    }
+
+    public function linkedBillItem(): BelongsTo
+    {
+        return $this->belongsTo(BillItem::class);
     }
 
     protected static function booted(): void

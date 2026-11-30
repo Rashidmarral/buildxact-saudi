@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class BillItem extends Model
 {
@@ -43,6 +44,17 @@ class BillItem extends Model
     public function unit(): BelongsTo
     {
         return $this->belongsTo(Unit::class);
+    }
+
+    /**
+     * Set once this line has been registered in the Fixed Asset Register
+     * (see FixedAssetController::create()'s ?bill_item_id= flow) — lets
+     * the Bill's own show page offer "Register as Fixed Asset" only for
+     * a line that isn't tracked there yet.
+     */
+    public function fixedAsset(): HasOne
+    {
+        return $this->hasOne(FixedAsset::class, 'linked_bill_item_id');
     }
 
     public function recalculate(): void

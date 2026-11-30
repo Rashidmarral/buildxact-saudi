@@ -97,6 +97,26 @@
     </div>
 @endif
 
+@php $assetEligibleLines = $bill->items->filter(fn ($item) => $item->account && $item->account->type === 'asset' && ! $item->account->is_contra); @endphp
+@if ($assetEligibleLines->isNotEmpty())
+    <div class="bg-white rounded-xl border border-slate-100 p-6 mt-6 print:hidden">
+        <h3 class="text-sm font-semibold text-slate-900 mb-1">{{ __('Fixed Assets') }}</h3>
+        <p class="text-xs text-slate-400 mb-4">{{ __('A line coded to a Fixed Assets account posts its cost to the ledger when this bill is posted, but still needs to be registered here to appear in the Fixed Asset Register and start depreciation — registering it won\'t post a second entry.') }}</p>
+        <ul class="text-sm text-slate-600 space-y-2">
+            @foreach ($assetEligibleLines as $item)
+                <li class="flex items-center justify-between gap-3">
+                    <span>{{ $item->description }} — {{ \App\Support\Money::format($item->quantity * $item->unit_price) }} ({{ $item->account->code }} — {{ $item->account->name }})</span>
+                    @if ($item->fixedAsset)
+                        <a href="{{ route('app.fixed-assets.show', $item->fixedAsset) }}" class="text-xs font-semibold text-brand-700 hover:underline shrink-0">{{ __('View :code', ['code' => $item->fixedAsset->asset_code]) }}</a>
+                    @else
+                        <a href="{{ route('app.fixed-assets.create', ['bill_item_id' => $item->id]) }}" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-slate-300 shrink-0">{{ __('Register as Fixed Asset') }}</a>
+                    @endif
+                </li>
+            @endforeach
+        </ul>
+    </div>
+@endif
+
 @if (! $bill->isFullyPaid() && $linkableVouchers->isNotEmpty())
     <div id="link-payment-panel" class="hidden bg-white rounded-xl border border-slate-100 p-6 mt-6 print:hidden">
         <h3 class="text-sm font-semibold text-slate-900 mb-1">{{ __('Link Existing Payment') }}</h3>

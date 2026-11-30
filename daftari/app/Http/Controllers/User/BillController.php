@@ -212,7 +212,7 @@ class BillController extends Controller
 
     public function show(Bill $bill)
     {
-        $bill->load('items', 'supplier', 'project', 'billPayments', 'attachments', 'paymentAllocations.paymentVoucher');
+        $bill->load('items.account', 'items.fixedAsset', 'supplier', 'project', 'billPayments', 'attachments', 'paymentAllocations.paymentVoucher');
 
         $template = $bill->company->defaultTemplateFor('bill');
 

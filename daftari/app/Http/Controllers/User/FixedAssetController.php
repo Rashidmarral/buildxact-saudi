@@ -8,6 +8,7 @@ use App\Models\Account;
 use App\Models\AccountMapping;
 use App\Models\AuditLog;
 use App\Models\BankAccount;
+use App\Models\BillItem;
 use App\Models\FixedAsset;
 use App\Models\JournalEntry;
 use App\Services\Accounting\AssetDepreciationService;
@@ -27,7 +28,14 @@ class FixedAssetController extends Controller
         return view('user.fixed-assets.index', compact('assets'));
     }
 
-    public function create()
+    /**
+     * "i have create a bill for fixed asset but that fixed asset not
+     * showing into my asset show page" — ?bill_item_id= (from the "Register
+     * as Fixed Asset" link on a Bill's own show page) prefills the asset
+     * from a Bill line already coded to a Fixed Assets account, so
+     * registering it here never posts a second acquisition entry.
+     */
+    public function create(Request $request)
     {
         $company = Auth::user()->company;
 
@@ -38,8 +46,27 @@ class FixedAssetController extends Controller
         Account::seedSystemAccounts($company->id);
         AccountMapping::seedDefaults($company->id);
 
+        $asset = new FixedAsset(['acquisition_date' => now()->toDateString(), 'useful_life_years' => 5]);
+
+        if ($request->filled('bill_item_id')) {
+            $billItem = BillItem::whereHas('bill', fn ($q) => $q->where('company_id', $company->id))
+                ->whereDoesntHave('fixedAsset')
+                ->with('bill')
+                ->find($request->integer('bill_item_id'));
+
+            if ($billItem) {
+                $asset->fill([
+                    'name' => $billItem->description,
+                    'account_id' => $billItem->account_id,
+                    'acquisition_date' => $billItem->bill->bill_date->toDateString(),
+                    'acquisition_cost' => round((float) $billItem->quantity * (float) $billItem->unit_price, 2),
+                    'linked_bill_item_id' => $billItem->id,
+                ]);
+            }
+        }
+
         return view('user.fixed-assets.form', [
-            'asset' => new FixedAsset(['acquisition_date' => now()->toDateString(), 'useful_life_years' => 5]),
+            'asset' => $asset,
             'glAccounts' => $this->fixedAssetGlAccountOptions(),
             'bankAccounts' => BankAccount::where('is_active', true)->orderBy('name')->get(),
         ]);
@@ -72,6 +99,17 @@ class FixedAssetController extends Controller
     {
         $data = $this->validated($request);
         $company = Auth::user()->company;
+
+        if (! empty($data['linked_bill_item_id'])) {
+            $eligible = BillItem::whereHas('bill', fn ($q) => $q->where('company_id', $company->id))
+                ->whereDoesntHave('fixedAsset')
+                ->where('id', $data['linked_bill_item_id'])
+                ->exists();
+
+            if (! $eligible) {
+                return back()->withErrors(['linked_bill_item_id' => __('This bill line is no longer available to link — it may already be registered as a fixed asset.')])->withInput();
+            }
+        }
 
         $data['company_id'] = $company->id;
         $data['created_by'] = Auth::id();
@@ -161,6 +199,13 @@ class FixedAssetController extends Controller
             'salvage_value' => ['nullable', 'numeric', 'min:0'],
             'useful_life_years' => ['required', 'integer', 'min:1', 'max:100'],
             'notes' => ['nullable', 'string', 'max:1000'],
+            // Never trusted at face value — only ever a hidden field this
+            // controller itself wrote onto the create() form; re-verified
+            // against this company and re-checked for "not already
+            // claimed by another asset" in store() below, exactly like
+            // VatReturnPeriodController::linkPayment() re-verifies its own
+            // candidate list rather than trusting the posted id.
+            'linked_bill_item_id' => ['nullable', 'integer'],
         ]);
 
         // A left-blank field reaches here as an explicit null (Laravel's

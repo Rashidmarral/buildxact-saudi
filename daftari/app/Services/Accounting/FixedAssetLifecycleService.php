@@ -27,6 +27,13 @@ class FixedAssetLifecycleService
      * logic. Silently skips posting (asset still created) when a required
      * account mapping is missing, matching the pre-existing behavior this
      * was extracted from.
+     *
+     * "i have create a bill for fixed asset but that fixed asset not
+     * showing into my asset show page" — when $data['linked_bill_item_id']
+     * is set (FixedAssetController's ?bill_item_id= flow), the Bill this
+     * line belongs to already posted the exact same debit to the Fixed
+     * Assets account when it was posted — this only ever creates the
+     * tracking row, never a second acquisition entry on top of it.
      */
     public function acquire(Company $company, array $data): FixedAsset
     {
@@ -35,7 +42,9 @@ class FixedAssetLifecycleService
         return DB::transaction(function () use ($data, $company) {
             $asset = FixedAsset::create($data);
 
-            $this->postAcquisitionJournal($company, $asset, 'fixed_asset', __('Acquired :name (:code)', ['name' => $asset->name, 'code' => $asset->asset_code]));
+            if (! $asset->linked_bill_item_id) {
+                $this->postAcquisitionJournal($company, $asset, 'fixed_asset', __('Acquired :name (:code)', ['name' => $asset->name, 'code' => $asset->asset_code]));
+            }
 
             return $asset;
         });
@@ -59,6 +68,10 @@ class FixedAssetLifecycleService
 
         if ((float) $fixedAsset->accumulated_depreciation > 0) {
             return __('Depreciation has already been posted against this asset, so its acquisition facts can no longer be changed here — dispose it and register a corrected asset instead.');
+        }
+
+        if ($fixedAsset->linked_bill_item_id) {
+            return __('This asset is linked to a Bill, which already posted its acquisition cost — correct the Bill instead and its figures will carry over once posted again.');
         }
 
         $company = $fixedAsset->company;

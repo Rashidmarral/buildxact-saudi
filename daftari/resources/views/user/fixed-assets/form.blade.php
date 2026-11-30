@@ -7,16 +7,28 @@
 @section('content')
 <div class="max-w-2xl">
     <h1 class="text-xl font-bold text-slate-900 mb-1">{{ $editing ? __('Edit Fixed Asset') : __('New Fixed Asset') }}</h1>
-    @if ($editing)
+    @if ($editing && $asset->linked_bill_item_id)
+        <p class="text-sm text-slate-500 mb-6">{{ __('This asset is linked to a Bill, which already posted its acquisition cost — its facts can only be corrected by editing that Bill.') }}</p>
+    @elseif ($editing)
         <p class="text-sm text-slate-500 mb-6">{{ __('Correcting these facts rebuilds the acquisition journal entry from scratch. Only available before any depreciation has been posted against this asset.') }}</p>
+    @elseif ($asset->linked_bill_item_id)
+        <p class="text-sm text-slate-500 mb-6">{{ __('Prefilled from that Bill line — registering it here only adds the depreciation tracking record. It won\'t post a second acquisition entry, since the Bill already posted this cost.') }}</p>
     @else
         <p class="text-sm text-slate-500 mb-6">{{ __('Registering an asset posts its acquisition cost to your ledger and starts straight-line monthly depreciation.') }}</p>
     @endif
 
+    @if ($editing && $asset->linked_bill_item_id)
+        <div class="bg-white rounded-xl border border-slate-100 p-6">
+            <a href="{{ route('app.bills.show', $asset->linkedBillItem->bill_id) }}" class="inline-block rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Open the linked Bill') }}</a>
+        </div>
+    @else
     <form method="POST" action="{{ $editing ? route('app.fixed-assets.update', $asset) : route('app.fixed-assets.store') }}" class="bg-white rounded-xl border border-slate-100 p-6 space-y-4">
         @csrf
         @if ($editing)
             @method('PUT')
+        @endif
+        @if ($asset->linked_bill_item_id)
+            <input type="hidden" name="linked_bill_item_id" value="{{ $asset->linked_bill_item_id }}">
         @endif
 
         <div class="grid sm:grid-cols-2 gap-4">
@@ -86,5 +98,6 @@
 
         <button type="submit" class="rounded-lg bg-brand-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-brand-700">{{ $editing ? __('Save changes') : __('Register asset') }}</button>
     </form>
+    @endif
 </div>
 @endsection
