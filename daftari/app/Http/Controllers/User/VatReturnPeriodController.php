@@ -4,6 +4,7 @@ namespace App\Http\Controllers\User;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\User\Concerns\ResolvesPerPage;
+use App\Models\AccountMapping;
 use App\Models\AuditLog;
 use App\Models\BankAccount;
 use App\Models\Bill;
@@ -219,7 +220,119 @@ class VatReturnPeriodController extends Controller
         return view('user.vat-returns.show', [
             'period' => $vatReturn,
             'bankAccounts' => BankAccount::where('is_active', true)->orderBy('name')->get(),
+            'linkableEntries' => $this->linkableManualPaymentEntries($vatReturn->company_id),
         ]);
+    }
+
+    /**
+     * "i have already recorded manual entry for vat that i have paid
+     * from bank how can i link it" — every manual journal entry
+     * (source_type 'manual') that debits VAT_OUTPUT and credits a
+     * specific bank account's own ledger line looks exactly like a
+     * SADAD payment someone recorded by hand before finding this page,
+     * or instead of it. Offered here so it can be claimed as a
+     * period's own tracked payment instead of needing to be reversed
+     * and re-entered through the form.
+     */
+    private function linkableManualPaymentEntries(int $companyId)
+    {
+        $vatOutput = AccountMapping::resolve($companyId, 'VAT_OUTPUT');
+
+        if (! $vatOutput) {
+            return collect();
+        }
+
+        $bankAccountsByGlAccount = BankAccount::where('company_id', $companyId)->whereNotNull('account_id')->get()->keyBy('account_id');
+
+        if ($bankAccountsByGlAccount->isEmpty()) {
+            return collect();
+        }
+
+        return JournalEntry::where('company_id', $companyId)
+            ->where('source_type', 'manual')
+            ->with('lines')
+            ->get()
+            ->map(function (JournalEntry $entry) use ($vatOutput, $bankAccountsByGlAccount) {
+                $debitLine = $entry->lines->first(fn ($l) => (int) $l->account_id === $vatOutput->id && (float) $l->debit > 0);
+                $creditLine = $debitLine ? $entry->lines->first(fn ($l) => $bankAccountsByGlAccount->has($l->account_id) && (float) $l->credit > 0) : null;
+
+                if (! $debitLine || ! $creditLine) {
+                    return null;
+                }
+
+                return (object) [
+                    'entry' => $entry,
+                    'amount' => (float) $debitLine->debit,
+                    'bank_account' => $bankAccountsByGlAccount->get($creditLine->account_id),
+                ];
+            })
+            ->filter()
+            ->sortByDesc(fn ($row) => $row->entry->entry_date)
+            ->values();
+    }
+
+    /**
+     * Claims an existing manual entry as this period's own SADAD
+     * payment — never posts a second payment entry; the debit to
+     * VAT_OUTPUT already sitting in that entry is this payment's entry.
+     * Overpayment (the linked entry's amount exceeds what's still due)
+     * is handled exactly like recordSadadPayment() above: the excess is
+     * added onto cash_credit_carried_forward rather than rejected.
+     */
+    public function linkPayment(Request $request, VatReturnPeriod $vatReturn, LedgerPostingService $ledger)
+    {
+        $data = $request->validate([
+            'journal_entry_id' => ['required', Rule::exists('journal_entries', 'id')->where('company_id', $vatReturn->company_id)->where('source_type', 'manual')],
+        ]);
+
+        $remaining = $vatReturn->remainingBalance();
+
+        if ($remaining <= 0.004) {
+            return back()->withErrors(['journal_entry_id' => __('This period has nothing left to pay.')]);
+        }
+
+        $candidates = $this->linkableManualPaymentEntries($vatReturn->company_id);
+        $candidate = $candidates->first(fn ($row) => $row->entry->id === (int) $data['journal_entry_id']);
+
+        if (! $candidate) {
+            return back()->withErrors(['journal_entry_id' => __('This entry no longer looks like a VAT payment — it may have changed since the page loaded.')]);
+        }
+
+        $overpaid = round($candidate->amount - $remaining, 2);
+
+        DB::transaction(function () use ($vatReturn, $candidate, $overpaid, $ledger) {
+            if (! JournalEntry::where('company_id', $vatReturn->company_id)->where('source_type', 'vat_return_netting')->where('source_id', $vatReturn->id)->exists()) {
+                $ledger->postVatReturnNetting($vatReturn);
+            }
+
+            $payment = $vatReturn->payments()->create([
+                'bank_account_id' => $candidate->bank_account->id,
+                'created_by' => Auth::id(),
+                'amount' => $candidate->amount,
+                'paid_at' => $candidate->entry->entry_date,
+                'reference' => null,
+            ]);
+
+            // Re-parents the existing entry as this payment's own GL
+            // posting instead of creating a new one — the netting entry
+            // just above is the only new posting this ever makes.
+            $candidate->entry->update(['source_type' => 'vat_return_payment', 'source_id' => $payment->id]);
+
+            if ($overpaid > 0.004) {
+                $vatReturn->increment('cash_credit_carried_forward', $overpaid);
+            }
+        });
+
+        AuditLog::record('vat_return_period.sadad_payment', $vatReturn, __('Linked manual entry :number as a SADAD payment of :amount for VAT return :from to :to', [
+            'number' => $candidate->entry->entry_number, 'amount' => $candidate->amount,
+            'from' => $vatReturn->period_start->format('Y-m-d'), 'to' => $vatReturn->period_end->format('Y-m-d'),
+        ]));
+
+        $status = $overpaid > 0.004
+            ? __('Linked. Overpaid by :overpaid — carried forward as a credit toward your next VAT return.', ['overpaid' => Money::format($overpaid)])
+            : __('Linked. Remaining balance: :amount.', ['amount' => Money::format($vatReturn->fresh()->remainingBalance())]);
+
+        return back()->with('status', $status);
     }
 
     public function pdf(VatReturnPeriod $vatReturn, MpdfRenderer $renderer)

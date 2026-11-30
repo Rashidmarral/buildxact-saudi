@@ -123,6 +123,41 @@
                         <button type="submit" class="w-full sm:w-auto rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800">{{ __('Record SADAD Payment') }}</button>
                     </div>
                 </form>
+
+                @if ($linkableEntries->isNotEmpty())
+                    <div class="border-t border-slate-100 pt-4">
+                        <h3 class="text-sm font-semibold text-slate-900">{{ __('Or link a payment you already recorded as a manual entry') }}</h3>
+                        <p class="text-xs text-slate-400 mt-1 mb-3">{{ __('Each of these already debits VAT Output and credits a bank account — exactly what a SADAD payment looks like. Linking one claims it as this period\'s own payment instead of posting a new entry, so nothing is counted twice.') }}</p>
+                        <table class="w-full text-sm">
+                            <thead>
+                                <tr class="text-xs text-slate-400 text-left">
+                                    <th class="pb-2">{{ __('Date') }}</th>
+                                    <th class="pb-2">{{ __('Entry') }}</th>
+                                    <th class="pb-2">{{ __('Bank account') }}</th>
+                                    <th class="pb-2 text-right">{{ __('Amount') }}</th>
+                                    <th class="pb-2"></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($linkableEntries as $candidate)
+                                    <tr class="border-t border-slate-100">
+                                        <td class="py-2">{{ $candidate->entry->entry_date->format('Y-m-d') }}</td>
+                                        <td class="py-2"><a href="{{ route('app.journals.show', $candidate->entry) }}" class="text-brand-700 hover:underline">{{ $candidate->entry->entry_number }}</a></td>
+                                        <td class="py-2 text-slate-500">{{ $candidate->bank_account->name }}</td>
+                                        <td class="py-2 text-right">{{ \App\Support\Money::format($candidate->amount) }}</td>
+                                        <td class="py-2 text-right">
+                                            <form method="POST" action="{{ route('app.reports.vat-returns.link-payment', $period) }}" onsubmit="return confirm('{{ __('Link this entry as this period\'s SADAD payment?') }}')">
+                                                @csrf
+                                                <input type="hidden" name="journal_entry_id" value="{{ $candidate->entry->id }}">
+                                                <button type="submit" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-slate-300">{{ __('Link') }}</button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
             @endif
         </div>
     @endif
