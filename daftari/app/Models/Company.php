@@ -855,6 +855,23 @@ class Company extends Model
         return $this->journal_prefix.'-'.str_pad((string) $number, 5, '0', STR_PAD_LEFT);
     }
 
+    /**
+     * Fixed asset codes used to be a random 6-digit suffix (collision-
+     * checked, never meant to carry any order) — see
+     * FixedAsset::generateAssetCode()'s own history. A sequential counter
+     * here instead means a newly registered asset's code naturally
+     * continues on from wherever Admin\DocumentRenumberingService last
+     * left this company's assets after a date-ordered renumber, rather
+     * than immediately reintroducing a random code into an otherwise
+     * ordered sequence.
+     */
+    public function nextAssetNumber(): string
+    {
+        $number = $this->nextSequenceNumber('next_asset_number');
+
+        return $this->asset_prefix.'-'.str_pad((string) $number, 6, '0', STR_PAD_LEFT);
+    }
+
     public function nextProjectCode(): string
     {
         $number = $this->nextSequenceNumber('next_project_number');

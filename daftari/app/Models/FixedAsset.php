@@ -42,13 +42,15 @@ class FixedAsset extends Model
         });
     }
 
+    /**
+     * A per-company sequential counter (Company::nextAssetNumber()), not
+     * a random code — so a newly registered asset's code sorts after
+     * every existing one instead of landing at a random point in the
+     * list, the same reasoning as every other document's own numbering.
+     */
     public static function generateAssetCode(int $companyId): string
     {
-        do {
-            $code = 'AST-'.random_int(100000, 999999);
-        } while (static::withoutGlobalScopes()->where('company_id', $companyId)->where('asset_code', $code)->exists());
-
-        return $code;
+        return Company::query()->whereKey($companyId)->firstOrFail()->nextAssetNumber();
     }
 
     public function account(): BelongsTo

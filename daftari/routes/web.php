@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\CompanyDataResetController;
 use App\Http\Controllers\Admin\ComplianceController;
 use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\CurrencyController;
+use App\Http\Controllers\Admin\DocumentRenumberingController;
 use App\Http\Controllers\Admin\LeadController as AdminLeadController;
 use App\Http\Controllers\Admin\LegalDocumentController;
 use App\Http\Controllers\Admin\ModuleRequestController as AdminModuleRequestController;
@@ -1134,6 +1135,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:super_admin,ad
         Route::post('companies/{company}/purge-ledger-orphans', [CompanyController::class, 'purgeLedgerOrphans'])->name('companies.purge-ledger-orphans');
         Route::post('companies/{company}/deactivate-orphaned-bank-accounts', [CompanyController::class, 'deactivateOrphanedBankAccounts'])->name('companies.deactivate-orphaned-bank-accounts');
         Route::post('companies/{company}/data-reset', [CompanyDataResetController::class, 'execute'])->name('companies.data-reset.execute');
+        Route::post('companies/{company}/renumber-documents', [DocumentRenumberingController::class, 'execute'])->name('companies.renumber-documents.execute');
         Route::post('companies/{company}/upgrade-plan', [CompanyController::class, 'upgradePlan'])->name('companies.upgrade-plan');
         Route::post('companies/{company}/downgrade-plan', [CompanyController::class, 'downgradePlan'])->name('companies.downgrade-plan');
         Route::post('companies/{company}/add-grace-period', [CompanyController::class, 'addGracePeriod'])->name('companies.add-grace-period');
@@ -1150,6 +1152,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:super_admin,ad
         Route::get('companies', [CompanyController::class, 'index'])->name('companies.index');
         Route::get('companies/{company}', [CompanyController::class, 'show'])->name('companies.show');
         Route::get('companies/{company}/data-reset', [CompanyDataResetController::class, 'show'])->name('companies.data-reset.show');
+        Route::get('companies/{company}/renumber-documents', [DocumentRenumberingController::class, 'show'])->name('companies.renumber-documents.show');
         Route::get('module-requests', [AdminModuleRequestController::class, 'index'])->name('module-requests.index');
     });
 
