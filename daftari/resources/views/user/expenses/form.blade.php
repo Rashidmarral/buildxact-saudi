@@ -10,12 +10,19 @@
             <p class="text-sm text-slate-500 mt-1">{{ $expense->expense_number }}</p>
         @endif
     </div>
-    <a href="{{ route('app.expenses.index') }}" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Back') }}</a>
+    <a href="{{ ($bankReconciliationId ?? null) ? route('app.bank-reconciliations.show', $bankReconciliationId) : route('app.expenses.index') }}" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Back') }}</a>
 </div>
+
+@if ($bankStatementLineId ?? null)
+    <div class="mb-4 rounded-lg border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800">{{ __('Recording this expense will match it to the bank statement line you came from.') }}</div>
+@endif
 
 <form method="POST" action="{{ $expense->exists ? route('app.expenses.update', $expense) : route('app.expenses.store') }}" class="max-w-2xl bg-white rounded-xl border border-slate-100 p-6 space-y-5">
     @csrf
     @if ($expense->exists) @method('PUT') @endif
+    @if ($bankStatementLineId ?? old('bank_statement_line_id'))
+        <input type="hidden" name="bank_statement_line_id" value="{{ old('bank_statement_line_id', $bankStatementLineId ?? '') }}">
+    @endif
 
     <h2 class="text-lg font-semibold text-slate-900">{{ $expense->exists ? __('Edit Expense') : __('New Expense') }}</h2>
 

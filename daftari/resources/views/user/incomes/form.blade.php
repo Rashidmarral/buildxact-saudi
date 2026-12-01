@@ -5,12 +5,19 @@
 @section('content')
 <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
     <h1 class="text-2xl font-bold text-slate-900">{{ $income->exists ? __('Edit Income') : __('New Income') }}</h1>
-    <a href="{{ route('app.incomes.index') }}" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Back') }}</a>
+    <a href="{{ ($bankReconciliationId ?? null) ? route('app.bank-reconciliations.show', $bankReconciliationId) : route('app.incomes.index') }}" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Back') }}</a>
 </div>
+
+@if ($bankStatementLineId ?? null)
+    <div class="mb-4 rounded-lg border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800">{{ __('Recording this income will match it to the bank statement line you came from.') }}</div>
+@endif
 
 <form method="POST" action="{{ $income->exists ? route('app.incomes.update', $income) : route('app.incomes.store') }}" class="max-w-2xl bg-white rounded-xl border border-slate-100 p-6 space-y-5">
     @csrf
     @if ($income->exists) @method('PUT') @endif
+    @if ($bankStatementLineId ?? old('bank_statement_line_id'))
+        <input type="hidden" name="bank_statement_line_id" value="{{ old('bank_statement_line_id', $bankStatementLineId ?? '') }}">
+    @endif
 
     <div>
         <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Income date') }}</label>

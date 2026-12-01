@@ -85,17 +85,38 @@ class BankReconciliationController extends Controller
         $request->validate(['file' => ['required', 'file', 'mimes:csv,txt,pdf', 'max:5120']]);
 
         $file = $request->file('file');
-        $mapRow = function (array $row) {
+        $mapRow = function (array $row) use ($bankReconciliation) {
             if (empty($row['date']) || empty($row['amount'])) {
                 throw ValidationException::withMessages(['row' => __('Date and amount are required.')]);
             }
 
-            return [
+            $data = [
                 'date' => $row['date'],
                 'description' => $row['description'] ?? '',
                 'reference' => $row['reference'] ?? null,
                 'amount' => (float) str_replace(',', '', (string) $row['amount']),
             ];
+
+            // "what happened if i import the bank statement again what
+            // happened to already imported statement lines" — re-importing
+            // the same file (or re-uploading the same date range by habit)
+            // must never silently duplicate a line already on file for
+            // THIS reconciliation; skipped and reported exactly like any
+            // other unusable row, rather than inflating the unmatched
+            // count with a second copy of a line already there. Scoped to
+            // this reconciliation only — a line genuinely repeated across
+            // two different statements (two real transfers of the same
+            // amount on the same day, say) is still its own reconciliation
+            // each time and must still import normally.
+            $isDuplicate = $bankReconciliation->lines()
+                ->whereDate('date', $data['date'])->where('amount', $data['amount'])->where('description', $data['description'])
+                ->exists();
+
+            if ($isDuplicate) {
+                throw ValidationException::withMessages(['row' => __('Already imported — skipped as a duplicate.')]);
+            }
+
+            return $data;
         };
         $createRow = fn (array $data) => $bankReconciliation->lines()->create($data);
 
@@ -121,6 +142,25 @@ class BankReconciliationController extends Controller
         $bankStatementLine->delete();
 
         return back()->with('status', __('Statement line removed.'));
+    }
+
+    /**
+     * "add select option to remove multiple lines at a time" — one
+     * imported statement commonly needs several bad/duplicate rows
+     * cleared at once (a PDF misread several lines the same way, say);
+     * removing them one click at a time was the only option before this.
+     * Scoped to lines that actually belong to this reconciliation, so a
+     * tampered id list can never reach another one.
+     */
+    public function destroyLines(Request $request, BankReconciliation $bankReconciliation)
+    {
+        abort_if($bankReconciliation->status !== 'in_progress', 422, __('This reconciliation is already completed.'));
+
+        $data = $request->validate(['line_ids' => ['required', 'array', 'min:1'], 'line_ids.*' => ['integer']]);
+
+        $deleted = $bankReconciliation->lines()->whereIn('id', $data['line_ids'])->delete();
+
+        return back()->with('status', __(':count statement line(s) removed.', ['count' => $deleted]));
     }
 
     public function match(Request $request, BankStatementLine $bankStatementLine)

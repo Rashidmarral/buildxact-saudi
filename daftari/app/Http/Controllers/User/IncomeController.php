@@ -7,6 +7,7 @@ use App\Http\Controllers\User\Concerns\ResolvesPerPage;
 use App\Models\Account;
 use App\Models\AuditLog;
 use App\Models\BankAccount;
+use App\Models\BankStatementLine;
 use App\Models\Income;
 use App\Models\IncomeCategory;
 use App\Models\Project;
@@ -36,10 +37,27 @@ class IncomeController extends Controller
         return view('user.incomes.index', compact('incomes', 'categories'));
     }
 
+    /**
+     * "we can not directly import or add those transaction directly to
+     * our system if that transaction is not registered in our system" —
+     * reached from an unmatched bank reconciliation line the same way
+     * ExpenseController::create() is; see that method's own docblock.
+     */
     public function create(Request $request)
     {
+        $fromReconciliation = $request->filled('bank_statement_line_id');
+
         return view('user.incomes.form', [
-            'income' => new Income(['project_id' => $request->integer('project_id') ?: null]),
+            'income' => new Income([
+                'project_id' => $request->integer('project_id') ?: null,
+                'bank_account_id' => $request->integer('bank_account_id') ?: null,
+                'income_date' => $fromReconciliation ? $request->query('date') : null,
+                'gross_amount' => $fromReconciliation ? abs((float) $request->query('amount')) : null,
+                'description' => $fromReconciliation ? $request->query('description') : null,
+                'payer_name' => $fromReconciliation ? $request->query('description') : null,
+            ]),
+            'bankStatementLineId' => $fromReconciliation ? $request->integer('bank_statement_line_id') : null,
+            'bankReconciliationId' => $fromReconciliation ? $request->integer('reconciliation_id') : null,
             'categories' => IncomeCategory::orderBy('name')->get(),
             'projects' => Project::orderBy('name')->get(),
             'bankAccounts' => BankAccount::where('is_active', true)->orderBy('name')->get(),
@@ -64,6 +82,16 @@ class IncomeController extends Controller
         AuditLog::record('income.create', $income, __('Recorded income of :amount :currency', [
             'amount' => number_format($income->gross_amount, 2), 'currency' => $income->company->currency,
         ]));
+
+        $bankStatementLineId = $request->integer('bank_statement_line_id') ?: null;
+        $reconciliationLine = $bankStatementLineId ? BankStatementLine::find($bankStatementLineId) : null;
+
+        if ($reconciliationLine && ! $reconciliationLine->isMatched() && $reconciliationLine->reconciliation->status === 'in_progress') {
+            $reconciliationLine->update(['matched_type' => 'income', 'matched_id' => $income->id]);
+
+            return redirect()->route('app.bank-reconciliations.show', $reconciliationLine->bank_reconciliation_id)
+                ->with('status', __('Income recorded and matched to the statement line.'));
+        }
 
         return redirect()->route('app.incomes.index')->with('status', __('Income recorded.'));
     }

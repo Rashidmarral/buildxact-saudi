@@ -642,6 +642,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
         Route::post('bank-statement-lines/{bankStatementLine}/match', [BankReconciliationController::class, 'match'])->name('bank-statement-lines.match');
         Route::post('bank-statement-lines/{bankStatementLine}/unmatch', [BankReconciliationController::class, 'unmatch'])->name('bank-statement-lines.unmatch');
         Route::delete('bank-statement-lines/{bankStatementLine}', [BankReconciliationController::class, 'destroyLine'])->name('bank-statement-lines.destroy');
+        Route::delete('bank-reconciliations/{bankReconciliation}/lines', [BankReconciliationController::class, 'destroyLines'])->name('bank-reconciliations.destroy-lines');
     });
 
     Route::middleware('permission:purchases')->group(function () {

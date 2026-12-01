@@ -9,6 +9,7 @@ use App\Models\Account;
 use App\Models\Attachment;
 use App\Models\AuditLog;
 use App\Models\BankAccount;
+use App\Models\BankStatementLine;
 use App\Models\Employee;
 use App\Models\Expense;
 use App\Models\ExpenseCategory;
@@ -65,14 +66,32 @@ class ExpenseController extends Controller
         ]);
     }
 
+    /**
+     * "we can not directly import or add those transaction directly to
+     * our system if that transaction is not registered in our system" —
+     * the one unmatched reconciliation line a bank statement shows up
+     * with but no Expense/Income is behind yet. Coming from there,
+     * bank_statement_line_id carries the line to auto-match once this
+     * expense actually posts (see store()); amount/date/description
+     * prefill the form with exactly what the bank statement already
+     * says, rather than the user retyping it.
+     */
     public function create(Request $request, ReceiptOcrService $ocr)
     {
+        $fromReconciliation = $request->filled('bank_statement_line_id');
+
         return view('user.expenses.form', [
             'expense' => new Expense([
                 'project_id' => $request->integer('project_id') ?: null,
                 'machinery_hire_in_contract_id' => $request->integer('machinery_hire_in_contract_id') ?: null,
                 'bank_account_id' => $request->integer('bank_account_id') ?: null,
+                'expense_date' => $fromReconciliation ? $request->query('date') : null,
+                'gross_amount' => $fromReconciliation ? abs((float) $request->query('amount')) : null,
+                'description' => $fromReconciliation ? $request->query('description') : null,
+                'vendor_name' => $fromReconciliation ? $request->query('description') : null,
             ]),
+            'bankStatementLineId' => $fromReconciliation ? $request->integer('bank_statement_line_id') : null,
+            'bankReconciliationId' => $fromReconciliation ? $request->integer('reconciliation_id') : null,
             'categories' => ExpenseCategory::orderBy('name')->get(),
             'projects' => Project::orderBy('name')->get(),
             'machinery' => MachineryAsset::orderBy('name')->get(),
@@ -130,6 +149,9 @@ class ExpenseController extends Controller
             return $expense;
         });
 
+        $bankStatementLineId = $request->integer('bank_statement_line_id') ?: null;
+        $reconciliationLine = $bankStatementLineId ? BankStatementLine::find($bankStatementLineId) : null;
+
         if ($requiresApproval) {
             if ($chainSteps !== null && $chainSteps->isNotEmpty()) {
                 $chain->notifyStepApprovers($chain->currentStep($expense), fn (User $user) => $user->notify(new GenericNotification(
@@ -142,7 +164,19 @@ class ExpenseController extends Controller
                 $this->notifyApprovers($expense);
             }
 
+            if ($reconciliationLine) {
+                return redirect()->route('app.bank-reconciliations.show', $reconciliationLine->bank_reconciliation_id)
+                    ->with('status', __('Expense submitted for approval — it will be matchable here once approved and posted.'));
+            }
+
             return redirect()->route('app.expenses.index')->with('status', __('Expense submitted for approval.'));
+        }
+
+        if ($reconciliationLine && ! $reconciliationLine->isMatched() && $reconciliationLine->reconciliation->status === 'in_progress') {
+            $reconciliationLine->update(['matched_type' => 'expense', 'matched_id' => $expense->id]);
+
+            return redirect()->route('app.bank-reconciliations.show', $reconciliationLine->bank_reconciliation_id)
+                ->with('status', __('Expense recorded and matched to the statement line.'));
         }
 
         return redirect()->route('app.expenses.index')->with('status', __('Expense recorded.'));
