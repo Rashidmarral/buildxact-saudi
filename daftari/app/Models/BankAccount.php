@@ -73,11 +73,23 @@ class BankAccount extends Model
             throw new \RuntimeException("No free ledger code left for new {$this->type} accounts — contact support.");
         }
 
+        // "why it's showing only one account" (Cash Flow) — every report
+        // that groups accounts by category (Trial Balance Detailed,
+        // Balance Sheet, Cash Flow) identifies the cash/bank bucket this
+        // way, same as Supplier::glAccount() already does for a
+        // supplier's own Accounts Payable sub-account. Left unset here
+        // before, a per-bank-account ledger line never actually counted
+        // as "cash" to any of them — only the generic parent (1000/1100)
+        // did, and nothing ever posts to that parent directly.
+        $parent = AccountMapping::resolve($this->company_id, $isCash ? 'DEFAULT_CASH' : 'DEFAULT_BANK');
+
         $account = Account::create([
             'company_id' => $this->company_id,
             'code' => $code,
             'name' => $this->name,
             'type' => 'asset',
+            'category' => $parent?->category ?? 'Cash and cash equivalents',
+            'parent_account_id' => $parent?->id,
             'normal_balance' => 'debit',
             'is_system' => false,
         ]);

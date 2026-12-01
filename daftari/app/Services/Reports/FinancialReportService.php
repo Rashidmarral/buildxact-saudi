@@ -3,6 +3,7 @@
 namespace App\Services\Reports;
 
 use App\Models\Account;
+use App\Models\AccountMapping;
 use App\Models\BankAccount;
 use App\Models\BankReconciliation;
 use App\Models\BankStatementLine;
@@ -970,8 +971,30 @@ class FinancialReportService
      */
     public function cashFlow(Company $company, Carbon $from, Carbon $to): array
     {
-        $cashAccountCodes = ['1000', '1100'];
-        $fixedAssetCodes = ['1500', '1550'];
+        // "why it's showing only one account" — every real bank/cash
+        // account gets its own dedicated ledger line under the generic
+        // 1000/1100 parents (BankAccount::glAccount()), and nothing ever
+        // posts to those two parent codes directly — hardcoding just
+        // ['1000', '1100'] here counted a balance that's always close to
+        // zero as "all of cash" and missed every actual cash/bank
+        // account entirely. Every one of them (and the two parents
+        // themselves, in case something genuinely did post there) shares
+        // the same category, which is what every other report that
+        // groups by this already keys on (trialBalanceGrouped(), and the
+        // Balance Sheet's own cash-accounts filter).
+        $cashAccounts = Account::where('company_id', $company->id)->where('category', 'Cash and cash equivalents')->get();
+        $cashAccountIds = $cashAccounts->pluck('id');
+
+        // Same reasoning, for Fixed Assets: the system default (1500) and
+        // Accumulated Depreciation (1550) share this category, but a
+        // company can also capitalize against a custom asset-type
+        // account of its own (see FixedAssetController's scoped GL
+        // dropdown) — included here by checking which accounts fixed
+        // assets are actually posted against, not just the category.
+        $fixedAssetAccountIds = Account::where('company_id', $company->id)
+            ->where(fn ($q) => $q->where('category', 'Fixed Assets')
+                ->orWhereIn('id', FixedAsset::where('company_id', $company->id)->whereNotNull('account_id')->pluck('account_id')->unique()))
+            ->pluck('id');
 
         $balanceAt = function (Account $account, Carbon $asOf) {
             // whereDate(), not a raw Carbon comparison — see
@@ -986,16 +1009,24 @@ class FinancialReportService
         $income = $this->incomeStatement($company, $from, $to);
         $netIncome = (float) $income['netProfit'];
 
-        $depreciation = (float) Account::where('company_id', $company->id)
-            ->where('code', '5150')
-            ->get()
-            ->sum(fn (Account $a) => (float) $a->journalEntryLines()->whereHas('journalEntry', fn ($q) => $q->whereBetween('entry_date', [$from, $to]))->sum('debit')
-                - (float) $a->journalEntryLines()->whereHas('journalEntry', fn ($q) => $q->whereBetween('entry_date', [$from, $to]))->sum('credit'));
+        // Depreciation Expense defaults to code 5150 (see
+        // Account::seedSystemAccounts()), but what actually gets debited
+        // every month is whatever DEPRECIATION_EXPENSE_DEFAULT is mapped
+        // to (AssetDepreciationService::postForCompany()) — a company
+        // that repointed that mapping to its own account had every
+        // month's real depreciation missed here entirely.
+        $depreciationAccount = AccountMapping::resolve($company->id, 'DEPRECIATION_EXPENSE_DEFAULT')
+            ?? Account::where('company_id', $company->id)->where('code', '5150')->first();
+
+        $depreciation = $depreciationAccount
+            ? (float) $depreciationAccount->journalEntryLines()->whereHas('journalEntry', fn ($q) => $q->whereBetween('entry_date', [$from, $to]))->sum('debit')
+                - (float) $depreciationAccount->journalEntryLines()->whereHas('journalEntry', fn ($q) => $q->whereBetween('entry_date', [$from, $to]))->sum('credit')
+            : 0.0;
 
         $workingCapitalLines = Account::where('company_id', $company->id)
             ->where('is_active', true)
             ->whereIn('type', ['asset', 'liability'])
-            ->whereNotIn('code', [...$cashAccountCodes, ...$fixedAssetCodes])
+            ->whereNotIn('id', $cashAccountIds->merge($fixedAssetAccountIds))
             ->orderBy('code')
             ->get()
             ->map(function (Account $account) use ($balanceAt, $from, $to) {
@@ -1029,7 +1060,6 @@ class FinancialReportService
         $financingTotal = (float) $equityLines->sum('change');
         $netChange = $operatingTotal + $investingTotal + $financingTotal;
 
-        $cashAccounts = Account::where('company_id', $company->id)->whereIn('code', $cashAccountCodes)->get();
         $openingCash = (float) $cashAccounts->sum(fn (Account $a) => $balanceAt($a, $from->copy()->subDay()));
         $actualClosingCash = (float) $cashAccounts->sum(fn (Account $a) => $balanceAt($a, $to));
 
