@@ -149,6 +149,15 @@ class RecurringJournalEntryController extends Controller
             'lines.*.memo' => ['nullable', 'string', 'max:255'],
         ]);
 
+        // Defense in depth, mirrors ManualJournalEntryController::store():
+        // nothing server-side stopped a crafted request from setting both
+        // a debit and a credit on the same line.
+        foreach ($data['lines'] as $index => $line) {
+            if ((float) ($line['debit'] ?? 0) > 0 && (float) ($line['credit'] ?? 0) > 0) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['lines' => __('Line :number has both a debit and a credit — enter only one.', ['number' => $index + 1])]);
+            }
+        }
+
         $lines = collect($data['lines'])
             ->filter(fn (array $line) => (float) ($line['debit'] ?? 0) > 0 || (float) ($line['credit'] ?? 0) > 0)
             ->values();

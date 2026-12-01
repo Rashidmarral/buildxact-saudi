@@ -23,10 +23,24 @@
     <div class="flex items-center gap-2">
         @if ($journalEntry->source_type === 'manual')
             @if (! $alreadyReversed)
-                <form method="POST" action="{{ route('app.journals.reverse', $journalEntry) }}" onsubmit="return confirm('{{ __('Post a reversing entry for this journal entry?') }}')">
-                    @csrf
-                    <button type="submit" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Reverse') }}</button>
-                </form>
+                {{--
+                    "no way to record *why* it's being reversed" — a
+                    permanent, money-moving action gets its real amount in
+                    the confirm (not a generic message) and an optional
+                    reason captured into the reversal's own description and
+                    the audit log, rather than a bare one-click button.
+                --}}
+                <details class="relative">
+                    <summary class="list-none cursor-pointer select-none rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Reverse') }}</summary>
+                    <form method="POST" action="{{ route('app.journals.reverse', $journalEntry) }}"
+                        onsubmit="return confirm('{{ __('Post a reversing entry for :amount? This cannot be undone.', ['amount' => \App\Support\Money::format($journalEntry->lines->sum('debit'))]) }}')"
+                        class="absolute right-0 z-10 mt-2 w-72 rounded-lg border border-slate-200 bg-white p-4 shadow-lg space-y-2">
+                        @csrf
+                        <label class="block text-xs font-medium text-slate-500">{{ __('Reason (optional)') }}</label>
+                        <textarea name="reason" rows="2" class="w-full rounded-lg border border-slate-200 text-sm" placeholder="{{ __('e.g. Miscoded to the wrong account') }}"></textarea>
+                        <button type="submit" class="w-full rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">{{ __('Confirm reversal') }}</button>
+                    </form>
+                </details>
             @else
                 <span class="rounded-lg bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-500">{{ __('Reversed') }}</span>
             @endif

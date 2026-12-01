@@ -81,6 +81,17 @@ class ManualJournalEntryController extends Controller
             'lines.*.memo' => ['nullable', 'string', 'max:255'],
         ]);
 
+        // Defense in depth: the JS form only ever exposes one active field
+        // per line, but nothing server-side stopped a crafted request from
+        // setting both — which would silently double-count that line in
+        // both totalDebit and totalCredit below rather than cleanly
+        // rejecting it.
+        foreach ($data['lines'] as $index => $line) {
+            if ((float) ($line['debit'] ?? 0) > 0 && (float) ($line['credit'] ?? 0) > 0) {
+                return back()->withInput()->withErrors(['lines' => __('Line :number has both a debit and a credit — enter only one.', ['number' => $index + 1])]);
+            }
+        }
+
         $lines = collect($data['lines'])
             ->filter(fn (array $line) => (float) ($line['debit'] ?? 0) > 0 || (float) ($line['credit'] ?? 0) > 0)
             ->values()
@@ -221,23 +232,40 @@ class ManualJournalEntryController extends Controller
         return back()->with('status', __('Journal entry rejected.'));
     }
 
-    public function reverse(JournalEntry $journalEntry, LedgerPostingService $ledger): RedirectResponse
+    /**
+     * "No visible warning before reversing... no way to record *why* it's
+     * being reversed" — the confirm dialog now shows the real amount
+     * (resources/views/user/journals/show.blade.php), and a reason, while
+     * still optional (nothing calling this route before this change ever
+     * sent one), is now captured into both the reversing entry's own
+     * description and the audit log entry whenever given.
+     */
+    public function reverse(Request $request, JournalEntry $journalEntry, LedgerPostingService $ledger): RedirectResponse
     {
         abort_if($journalEntry->company_id !== Auth::user()->company_id, 404);
         abort_unless($journalEntry->source_type === 'manual', 403, __('Only manual journal entries can be reversed here — a document-generated entry reverses automatically when its document is voided.'));
+
+        $data = $request->validate(['reason' => ['nullable', 'string', 'max:1000']]);
+        $reason = $data['reason'] ?? null;
+
+        $description = $reason
+            ? __('Reversal of :number — :reason', ['number' => $journalEntry->entry_number, 'reason' => $reason])
+            : __('Reversal of :number', ['number' => $journalEntry->entry_number]);
 
         $reversal = $ledger->reverse(
             Auth::user()->company,
             'manual',
             $journalEntry->source_id,
-            __('Reversal of :number', ['number' => $journalEntry->entry_number])
+            $description
         );
 
         if (! $reversal) {
             return back()->withErrors(['reverse' => __('This entry has already been reversed.')]);
         }
 
-        AuditLog::record('journal_entry.reverse', $reversal, __('Reversed journal entry ":number"', ['number' => $journalEntry->entry_number]));
+        AuditLog::record('journal_entry.reverse', $reversal, $reason
+            ? __('Reversed journal entry ":number" — :reason', ['number' => $journalEntry->entry_number, 'reason' => $reason])
+            : __('Reversed journal entry ":number"', ['number' => $journalEntry->entry_number]));
 
         return redirect()->route('app.journals.show', $reversal)->with('status', __('Reversing entry posted.'));
     }

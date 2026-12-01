@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Account;
 use App\Models\AccountMapping;
 use App\Models\AccountMappingBranchOverride;
+use App\Models\AuditLog;
 use App\Models\Branch;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -164,7 +165,9 @@ class AccountController extends Controller
             'normal_balance' => ['required', 'in:debit,credit'],
         ]);
 
-        Auth::user()->company->accounts()->create($data);
+        $account = Auth::user()->company->accounts()->create($data);
+
+        AuditLog::record('account.create', $account, __('Created account :code — :name', ['code' => $account->code, 'name' => $account->name]));
 
         return back()->with('status', __('Account added.'));
     }
@@ -192,7 +195,14 @@ class AccountController extends Controller
             // mappings and the posting engine rely on these being fixed —
             // only the display name and parent (for tree-view grouping)
             // are editable.
-            $account->update(['name' => $data['name'], 'name_ar' => $data['name_ar'], 'parent_account_id' => $data['parent_account_id']]);
+            $old = ['name' => $account->name, 'name_ar' => $account->name_ar, 'parent_account_id' => $account->parent_account_id];
+            // name_ar/parent_account_id are both nullable, so $request->validate()
+            // omits either key entirely when the request didn't send it at
+            // all (as opposed to sending it blank) — direct array access
+            // here threw an "Undefined array key" the moment that happened.
+            $account->update(['name' => $data['name'], 'name_ar' => $data['name_ar'] ?? null, 'parent_account_id' => $data['parent_account_id'] ?? null]);
+
+            AuditLog::record('account.update', $account, __('Updated account :code', ['code' => $account->code]), old: $old, new: $account->only(array_keys($old)));
 
             return back()->with('status', __('Account updated.'));
         }
@@ -215,7 +225,10 @@ class AccountController extends Controller
             return back()->withErrors(['account' => __('This account has journal entries posted to it — its type and normal balance cannot be changed. Other fields can still be edited.')])->withInput();
         }
 
+        $old = $account->only(array_keys($data));
         $account->update($data);
+
+        AuditLog::record('account.update', $account, __('Updated account :code — :name', ['code' => $account->code, 'name' => $account->name]), old: $old, new: $account->only(array_keys($data)));
 
         return back()->with('status', __('Account updated.'));
     }
@@ -248,12 +261,16 @@ class AccountController extends Controller
 
         $account->update(['is_active' => false]);
 
+        AuditLog::record('account.deactivate', $account, __('Deactivated account :code — :name', ['code' => $account->code, 'name' => $account->name]));
+
         return back()->with('status', __('Account deactivated.'));
     }
 
     public function activate(Account $account): RedirectResponse
     {
         $account->update(['is_active' => true]);
+
+        AuditLog::record('account.activate', $account, __('Activated account :code — :name', ['code' => $account->code, 'name' => $account->name]));
 
         return back()->with('status', __('Account activated.'));
     }
@@ -272,7 +289,14 @@ class AccountController extends Controller
             return back()->withErrors(['account' => __('This account is used in an account mapping. Repoint the mapping before deleting it.')]);
         }
 
+        $code = $account->code;
+        $name = $account->name;
         $account->delete();
+
+        // $account's own row is gone, so it can't be morphTo'd as the
+        // log's subject — mirrors RecurringJournalEntryController's
+        // delete() logging, which has the exact same constraint.
+        AuditLog::record('account.delete', null, __('Deleted account :code — :name', ['code' => $code, 'name' => $name]));
 
         return back()->with('status', __('Account deleted.'));
     }
@@ -299,10 +323,25 @@ class AccountController extends Controller
             return back()->withErrors(['account_id' => __('This role requires a(n) :type account — the selected account is a(n) :actual account.', ['type' => $allowedType, 'actual' => $account->type])]);
         }
 
+        // Repointing a mapping silently changes where every FUTURE
+        // posting of that kind lands company-wide (e.g. every VAT Output
+        // credit, every new bank account's parent) without touching a
+        // single existing journal entry — exactly the kind of change a
+        // later "why does this report look different" investigation
+        // needs a record of, and nothing logged it before this.
+        $previousAccount = Auth::user()->company->accountMappings()->where('key', $data['key'])->first()?->account;
+
         Auth::user()->company->accountMappings()->updateOrCreate(
             ['key' => $data['key']],
             ['account_id' => $data['account_id']]
         );
+
+        $label = AccountMapping::catalog()[$data['key']]['label'] ?? $data['key'];
+        AuditLog::record('account_mapping.update', null, __('Remapped :label from :old to :new', [
+            'label' => $label,
+            'old' => $previousAccount ? "{$previousAccount->code} — {$previousAccount->name}" : __('(none)'),
+            'new' => "{$account->code} — {$account->name}",
+        ]));
 
         return back()->with('status', __('Mapping saved.'));
     }
