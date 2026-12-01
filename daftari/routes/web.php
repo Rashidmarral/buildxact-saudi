@@ -537,6 +537,8 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
             Route::post('pending/{pendingManualJournalEntry}/reject', [ManualJournalEntryController::class, 'rejectPending'])->name('pending.reject');
             Route::get('{journalEntry}', [JournalController::class, 'show'])->name('show');
             Route::post('{journalEntry}/reverse', [ManualJournalEntryController::class, 'reverse'])->name('reverse');
+            Route::post('{journalEntry}/attachments', [JournalController::class, 'storeAttachment'])->name('attachments.store');
+            Route::delete('{journalEntry}/attachments/{attachment}', [JournalController::class, 'destroyAttachment'])->name('attachments.destroy');
         });
 
         Route::resource('recurring-journal-entries', RecurringJournalEntryController::class)->except(['show']);

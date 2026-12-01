@@ -3,16 +3,20 @@
 namespace App\Http\Controllers\User;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\User\Concerns\EnforcesStorageQuota;
 use App\Http\Controllers\User\Concerns\ExportsCsv;
 use App\Http\Controllers\User\Concerns\ResolvesPerPage;
+use App\Models\Attachment;
 use App\Models\JournalEntry;
 use App\Services\MpdfRenderer;
+use App\Support\RecordRetentionPolicy;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 
 class JournalController extends Controller
 {
-    use ExportsCsv, ResolvesPerPage;
+    use EnforcesStorageQuota, ExportsCsv, ResolvesPerPage;
 
     /**
      * Columns a user can actually sort the journal by — not just the
@@ -67,7 +71,7 @@ class JournalController extends Controller
 
     public function show(JournalEntry $journalEntry)
     {
-        $journalEntry->load('lines.account', 'lines.costCenter', 'creator');
+        $journalEntry->load('lines.account', 'lines.costCenter', 'creator', 'attachments');
 
         $alreadyReversed = $journalEntry->source_type === 'manual' && JournalEntry::where('company_id', $journalEntry->company_id)
             ->where('source_type', 'manual_reversal')
@@ -75,6 +79,49 @@ class JournalController extends Controller
             ->exists();
 
         return view('user.journals.show', compact('journalEntry', 'alreadyReversed'));
+    }
+
+    /**
+     * "No attachments on Manual Journal Entries" — see
+     * JournalEntry::attachments()'s own docblock. Mirrors
+     * ExpenseController::storeAttachment()/destroyAttachment(), including
+     * the same 6-year record-retention protection (Saudi VAT Implementing
+     * Regulations Article 66) once the entry is past the window a correcting
+     * reversal could still plausibly need its evidence for.
+     */
+    public function storeAttachment(Request $request, JournalEntry $journalEntry)
+    {
+        if ($rejected = $this->rejectIfStorageQuotaReached($journalEntry->company)) {
+            return $rejected;
+        }
+
+        $request->validate(['file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png,gif,webp,doc,docx,xls,xlsx,csv,txt', 'max:10240']]);
+
+        $file = $request->file('file');
+        $journalEntry->attachments()->create([
+            'company_id' => $journalEntry->company_id,
+            'uploaded_by' => Auth::id(),
+            'original_name' => $file->getClientOriginalName(),
+            'path' => $file->store('journal-entry-attachments', 'public'),
+            'size' => $file->getSize(),
+            'mime_type' => $file->getMimeType(),
+        ]);
+
+        return back()->with('status', __('File attached.'));
+    }
+
+    public function destroyAttachment(JournalEntry $journalEntry, Attachment $attachment)
+    {
+        abort_unless($attachment->attachable_type === JournalEntry::class && $attachment->attachable_id === $journalEntry->id, 404);
+
+        if (RecordRetentionPolicy::isWithinRetentionWindow($journalEntry->entry_date)) {
+            return back()->withErrors(['attachment' => __('This entry is within the :years-year record retention period required by Saudi VAT law — its attachments cannot be removed.', ['years' => RecordRetentionPolicy::RETENTION_YEARS])]);
+        }
+
+        Storage::disk('public')->delete($attachment->path);
+        $attachment->delete();
+
+        return back()->with('status', __('Attachment removed.'));
     }
 
     public function ledger(Request $request)

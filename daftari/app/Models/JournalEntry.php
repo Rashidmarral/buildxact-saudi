@@ -6,6 +6,7 @@ use App\Models\Concerns\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class JournalEntry extends Model
 {
@@ -34,6 +35,20 @@ class JournalEntry extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * "No attachments on Manual Journal Entries" — supporting evidence
+     * (a bank fee notice, a correction memo, a backing calculation) for
+     * ANY journal entry, manual or document-generated: the latter
+     * already carries its own attachments via its source document
+     * (Expense::attachments(), ...), but a note specific to the ledger
+     * posting itself — not the document that caused it — had nowhere to
+     * go before this.
+     */
+    public function attachments(): MorphMany
+    {
+        return $this->morphMany(Attachment::class, 'attachable');
     }
 
     public function totalDebit(): float
