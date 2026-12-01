@@ -30,6 +30,22 @@
     <button type="submit" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Filter') }}</button>
 </form>
 
+@if ($account && ($usingDefaultRange ?? false))
+    {{--
+        "gets progressively slower... the one page a user is most
+        likely to open on their busiest account" — showing the current
+        fiscal year by default (rather than every line this account has
+        ever posted) is what keeps this bounded; this makes that default
+        visible instead of silently hiding older history with no
+        explanation, and offers a one-click way past it when it's
+        genuinely needed.
+    --}}
+    <div class="mb-6 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600 flex items-center justify-between flex-wrap gap-2">
+        <span>{{ __('Showing the current fiscal year (:from to :to) by default.', ['from' => $from, 'to' => $to]) }}</span>
+        <a href="{{ route('app.ledger.index', ['account_id' => $account->id, 'from' => optional($company->books_start_date)->toDateString() ?? '2000-01-01']) }}" class="font-semibold text-brand-700 hover:underline">{{ __('View full history') }}</a>
+    </div>
+@endif
+
 @if ($account)
     <div class="bg-white rounded-xl border border-slate-100">
         <table class="w-full text-sm">

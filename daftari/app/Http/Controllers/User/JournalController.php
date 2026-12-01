@@ -137,18 +137,32 @@ class JournalController extends Controller
         }
         $account ??= $accounts->first();
 
+        // "the account ledger... gets progressively slower" — browsing
+        // the one account most likely to carry real history (a main bank
+        // account, the AR/AP control account) with no date filter at all
+        // used to load every line ever posted to it in a single query,
+        // sorted in PHP — exactly the busiest account in the company, and
+        // exactly the page a user lands on with no filter chosen yet.
+        // Defaulting to the current fiscal year when neither from/to is
+        // given keeps that default view bounded without changing what an
+        // explicit date range already does (including widening it back
+        // to "everything" with an old enough from date).
+        $usingDefaultRange = ! $request->filled('from') && ! $request->filled('to');
+        $from = $request->query('from') ?: ($usingDefaultRange ? $company->fiscalYearStartFor(now())->toDateString() : null);
+        $to = $request->query('to') ?: ($usingDefaultRange ? now()->toDateString() : null);
+
         if ($account) {
             $query = $account->journalEntryLines()->with('journalEntry');
 
-            if ($request->filled('from')) {
-                $openingDebit = (clone $query)->whereHas('journalEntry', fn ($q) => $q->whereDate('entry_date', '<', $request->query('from')))->sum('debit');
-                $openingCredit = (clone $query)->whereHas('journalEntry', fn ($q) => $q->whereDate('entry_date', '<', $request->query('from')))->sum('credit');
+            if ($from) {
+                $openingDebit = (clone $query)->whereHas('journalEntry', fn ($q) => $q->whereDate('entry_date', '<', $from))->sum('debit');
+                $openingCredit = (clone $query)->whereHas('journalEntry', fn ($q) => $q->whereDate('entry_date', '<', $from))->sum('credit');
                 $openingBalance = $account->normal_balance === 'debit' ? $openingDebit - $openingCredit : $openingCredit - $openingDebit;
-                $query->whereHas('journalEntry', fn ($q) => $q->whereDate('entry_date', '>=', $request->query('from')));
+                $query->whereHas('journalEntry', fn ($q) => $q->whereDate('entry_date', '>=', $from));
             }
 
-            if ($request->filled('to')) {
-                $query->whereHas('journalEntry', fn ($q) => $q->whereDate('entry_date', '<=', $request->query('to')));
+            if ($to) {
+                $query->whereHas('journalEntry', fn ($q) => $q->whereDate('entry_date', '<=', $to));
             }
 
             $lines = $query->get()->sortBy(fn ($l) => $l->journalEntry->entry_date.'-'.$l->id);
@@ -187,6 +201,6 @@ class JournalController extends Controller
             return response($pdf, 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'attachment; filename="account-ledger-'.$account->code.'.pdf"']);
         }
 
-        return view('user.journals.ledger', compact('accounts', 'account', 'lines', 'openingBalance'));
+        return view('user.journals.ledger', compact('company', 'accounts', 'account', 'lines', 'openingBalance', 'usingDefaultRange', 'from', 'to'));
     }
 }
