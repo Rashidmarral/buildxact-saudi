@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class FixedAsset extends Model
 {
@@ -17,7 +18,8 @@ class FixedAsset extends Model
     }
 
     protected $fillable = [
-        'company_id', 'created_by', 'account_id', 'bank_account_id', 'linked_bill_item_id', 'asset_code', 'name', 'category',
+        'company_id', 'created_by', 'account_id', 'bank_account_id', 'branch_id', 'linked_bill_item_id',
+        'asset_code', 'name', 'serial_number', 'category', 'fixed_asset_category_id',
         'acquisition_date', 'acquisition_cost', 'salvage_value', 'useful_life_years',
         'depreciation_method', 'accumulated_depreciation', 'status', 'disposed_at', 'disposal_proceeds', 'notes',
     ];
@@ -69,9 +71,35 @@ class FixedAsset extends Model
         return $this->belongsTo(BankAccount::class);
     }
 
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class);
+    }
+
+    public function fixedAssetCategory(): BelongsTo
+    {
+        return $this->belongsTo(FixedAssetCategory::class);
+    }
+
+    public function attachments(): MorphMany
+    {
+        return $this->morphMany(Attachment::class, 'attachable');
+    }
+
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * The new list-based category when set; the old free-text column
+     * for a row the backfill migration couldn't match (shouldn't happen
+     * in practice, but a direct DB edit could still leave one that way)
+     * or simply hasn't been given one at all.
+     */
+    public function categoryLabel(): ?string
+    {
+        return $this->fixedAssetCategory?->name ?? $this->category;
     }
 
     public function depreciableBase(): float

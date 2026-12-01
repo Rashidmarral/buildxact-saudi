@@ -3,27 +3,32 @@
 namespace App\Http\Controllers\User;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\User\Concerns\EnforcesStorageQuota;
 use App\Http\Controllers\User\Concerns\ResolvesPerPage;
 use App\Models\Account;
 use App\Models\AccountMapping;
+use App\Models\Attachment;
 use App\Models\AuditLog;
 use App\Models\BankAccount;
 use App\Models\BillItem;
+use App\Models\Branch;
 use App\Models\FixedAsset;
+use App\Models\FixedAssetCategory;
 use App\Models\JournalEntry;
 use App\Services\Accounting\AssetDepreciationService;
 use App\Services\Accounting\FixedAssetLifecycleService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 class FixedAssetController extends Controller
 {
-    use ResolvesPerPage;
+    use EnforcesStorageQuota, ResolvesPerPage;
 
     public function index(Request $request)
     {
-        $assets = FixedAsset::orderBy('status')->orderByDesc('acquisition_date')->paginate($this->resolvePerPage($request))->withQueryString();
+        $assets = FixedAsset::with('fixedAssetCategory')->orderBy('status')->orderByDesc('acquisition_date')->paginate($this->resolvePerPage($request))->withQueryString();
 
         return view('user.fixed-assets.index', compact('assets'));
     }
@@ -45,6 +50,7 @@ class FixedAssetController extends Controller
         // Account::seedSystemAccounts() at signup.
         Account::seedSystemAccounts($company->id);
         AccountMapping::seedDefaults($company->id);
+        FixedAssetCategory::seedDefaults($company->id);
 
         $asset = new FixedAsset(['acquisition_date' => now()->toDateString(), 'useful_life_years' => 5]);
 
@@ -69,6 +75,8 @@ class FixedAssetController extends Controller
             'asset' => $asset,
             'glAccounts' => $this->fixedAssetGlAccountOptions(),
             'bankAccounts' => BankAccount::where('is_active', true)->orderBy('name')->get(),
+            'categories' => FixedAssetCategory::where('is_active', true)->orderBy('name')->get(),
+            'branches' => Branch::orderBy('name')->get(),
         ]);
     }
 
@@ -133,6 +141,11 @@ class FixedAssetController extends Controller
             'asset' => $fixedAsset,
             'glAccounts' => $this->fixedAssetGlAccountOptions(),
             'bankAccounts' => BankAccount::where('is_active', true)->orderBy('name')->get(),
+            // A category this asset already uses stays offered even if it
+            // was deactivated since — otherwise saving the form with no
+            // other change would silently clear it.
+            'categories' => FixedAssetCategory::where(fn ($q) => $q->where('is_active', true)->orWhere('id', $fixedAsset->fixed_asset_category_id))->orderBy('name')->get(),
+            'branches' => Branch::orderBy('name')->get(),
         ]);
     }
 
@@ -153,6 +166,8 @@ class FixedAssetController extends Controller
 
     public function show(FixedAsset $fixedAsset)
     {
+        $fixedAsset->load('fixedAssetCategory', 'branch', 'attachments');
+
         $depreciationEntries = JournalEntry::where('company_id', $fixedAsset->company_id)
             ->where('source_type', 'fixed_asset_depreciation')
             ->whereBetween('source_id', [$fixedAsset->id * 1_000_000, ($fixedAsset->id + 1) * 1_000_000 - 1])
@@ -191,13 +206,47 @@ class FixedAssetController extends Controller
         return redirect()->route('app.fixed-assets.show', $fixedAsset)->with('status', __('Asset marked as disposed.'));
     }
 
+    public function storeAttachment(Request $request, FixedAsset $fixedAsset)
+    {
+        if ($rejected = $this->rejectIfStorageQuotaReached($fixedAsset->company)) {
+            return $rejected;
+        }
+
+        $request->validate(['file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png,gif,webp,doc,docx,xls,xlsx,csv,txt', 'max:10240']]);
+
+        $file = $request->file('file');
+
+        $fixedAsset->attachments()->create([
+            'company_id' => $fixedAsset->company_id,
+            'uploaded_by' => Auth::id(),
+            'original_name' => $file->getClientOriginalName(),
+            'path' => $file->store('fixed-asset-attachments', 'public'),
+            'size' => $file->getSize(),
+            'mime_type' => $file->getMimeType(),
+        ]);
+
+        return back()->with('status', __('File attached.'));
+    }
+
+    public function destroyAttachment(FixedAsset $fixedAsset, Attachment $attachment)
+    {
+        abort_unless($attachment->attachable_type === FixedAsset::class && $attachment->attachable_id === $fixedAsset->id, 404);
+
+        Storage::disk('public')->delete($attachment->path);
+        $attachment->delete();
+
+        return back()->with('status', __('Attachment removed.'));
+    }
+
     private function validated(Request $request): array
     {
         $companyId = Auth::user()->company_id;
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'category' => ['nullable', 'string', 'max:100'],
+            'serial_number' => ['nullable', 'string', 'max:255'],
+            'fixed_asset_category_id' => ['nullable', Rule::exists('fixed_asset_categories', 'id')->where('company_id', $companyId)],
+            'branch_id' => ['nullable', Rule::exists('branches', 'id')->where('company_id', $companyId)],
             'account_id' => ['nullable', Rule::exists('accounts', 'id')->where('company_id', $companyId)->where('is_active', true)],
             'bank_account_id' => ['nullable', Rule::exists('bank_accounts', 'id')->where('company_id', $companyId)],
             'acquisition_date' => ['required', 'date'],

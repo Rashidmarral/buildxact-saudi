@@ -88,6 +88,7 @@ use App\Http\Controllers\User\DocumentArchiveController;
 use App\Http\Controllers\User\EmployeeController;
 use App\Http\Controllers\User\ExpenseCategoryController;
 use App\Http\Controllers\User\ExpenseController;
+use App\Http\Controllers\User\FixedAssetCategoryController;
 use App\Http\Controllers\User\FixedAssetController;
 use App\Http\Controllers\User\FxRevaluationController;
 use App\Http\Controllers\User\GlobalSearchController;
@@ -565,6 +566,8 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
             Route::get('{zakat}/pdf', [ZakatController::class, 'downloadPdf'])->name('pdf');
         });
 
+        Route::resource('fixed-asset-categories', FixedAssetCategoryController::class)->except(['show']);
+
         Route::prefix('fixed-assets')->name('fixed-assets.')->group(function () {
             Route::get('/', [FixedAssetController::class, 'index'])->name('index');
             Route::get('create', [FixedAssetController::class, 'create'])->name('create');
@@ -574,6 +577,8 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
             Route::get('{fixedAsset}', [FixedAssetController::class, 'show'])->name('show');
             Route::post('run-depreciation', [FixedAssetController::class, 'runDepreciation'])->name('run-depreciation');
             Route::post('{fixedAsset}/dispose', [FixedAssetController::class, 'dispose'])->name('dispose');
+            Route::post('{fixedAsset}/attachments', [FixedAssetController::class, 'storeAttachment'])->name('attachments.store');
+            Route::delete('{fixedAsset}/attachments/{attachment}', [FixedAssetController::class, 'destroyAttachment'])->name('attachments.destroy');
         });
 
         Route::resource('budgets', BudgetController::class)->except(['show']);

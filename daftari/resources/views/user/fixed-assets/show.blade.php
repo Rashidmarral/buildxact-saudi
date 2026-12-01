@@ -6,7 +6,12 @@
 <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
     <div>
         <h1 class="text-xl font-bold text-slate-900">{{ $asset->name }}</h1>
-        <p class="text-sm text-slate-500 mt-1">{{ $asset->asset_code }} @if($asset->category) · {{ $asset->category }} @endif</p>
+        <p class="text-sm text-slate-500 mt-1">
+            {{ $asset->asset_code }}
+            @if($asset->categoryLabel()) · {{ $asset->categoryLabel() }} @endif
+            @if($asset->serial_number) · {{ __('S/N :number', ['number' => $asset->serial_number]) }} @endif
+            @if($asset->branch) · {{ $asset->branch->name }} @endif
+        </p>
     </div>
     <div class="flex items-center gap-2">
         @if ($asset->status === 'disposed')
@@ -27,6 +32,21 @@
         <div class="bg-white rounded-xl border border-slate-100 p-6">
             <h2 class="text-sm font-semibold text-slate-900 mb-4">{{ __('Asset details') }}</h2>
             <dl class="grid grid-cols-2 gap-y-3 text-sm">
+                @if ($asset->categoryLabel())
+                    <dt class="text-slate-500">{{ __('Category') }}</dt>
+                    <dd class="text-right font-medium text-slate-900">{{ $asset->categoryLabel() }}</dd>
+                @endif
+
+                @if ($asset->serial_number)
+                    <dt class="text-slate-500">{{ __('Serial number') }}</dt>
+                    <dd class="text-right font-medium text-slate-900">{{ $asset->serial_number }}</dd>
+                @endif
+
+                @if ($asset->branch)
+                    <dt class="text-slate-500">{{ __('Location / Branch') }}</dt>
+                    <dd class="text-right font-medium text-slate-900">{{ $asset->branch->name }}</dd>
+                @endif
+
                 <dt class="text-slate-500">{{ __('Acquisition date') }}</dt>
                 <dd class="text-right font-medium text-slate-900">{{ $asset->acquisition_date->format('Y-m-d') }}</dd>
 
@@ -86,6 +106,35 @@
     </div>
 
     <div class="space-y-6">
+        <div class="bg-white rounded-xl border border-slate-100 p-6">
+            <h2 class="text-sm font-semibold text-slate-900 mb-1">{{ __('Attachments') }}</h2>
+            <p class="text-xs text-slate-400 mb-4">{{ __('A photo of the asset, the purchase invoice or receipt, warranty card — whatever is useful to keep with it.') }}</p>
+
+            @if ($asset->attachments->isNotEmpty())
+                <ul class="divide-y divide-slate-50 mb-4">
+                    @foreach ($asset->attachments as $attachment)
+                        <li class="py-2 flex items-center justify-between gap-3">
+                            <a href="{{ Storage::url($attachment->path) }}" target="_blank" class="text-sm text-brand-700 hover:underline truncate">{{ $attachment->original_name }}</a>
+                            <div class="flex items-center gap-3 shrink-0">
+                                <span class="text-xs text-slate-400">{{ $attachment->humanSize() }}</span>
+                                <form method="POST" action="{{ route('app.fixed-assets.attachments.destroy', [$asset, $attachment]) }}" onsubmit="return confirm('{{ __('Remove this attachment?') }}')">
+                                    @csrf @method('DELETE')
+                                    <button type="submit" class="text-xs text-red-600 hover:underline">{{ __('Remove') }}</button>
+                                </form>
+                            </div>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+
+            <form method="POST" action="{{ route('app.fixed-assets.attachments.store', $asset) }}" enctype="multipart/form-data" class="flex items-center gap-2">
+                @csrf
+                <input type="file" name="file" required class="flex-1 text-xs">
+                <button type="submit" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-slate-300 whitespace-nowrap">{{ __('Attach') }}</button>
+            </form>
+            @error('file')<p class="text-xs text-red-600 mt-2">{{ $message }}</p>@enderror
+        </div>
+
         @if ($asset->status === 'active')
             <div class="bg-white rounded-xl border border-slate-100 p-6">
                 <h2 class="text-sm font-semibold text-slate-900 mb-3">{{ __('Dispose asset') }}</h2>
