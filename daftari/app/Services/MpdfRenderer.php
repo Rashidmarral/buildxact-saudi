@@ -333,9 +333,36 @@ class MpdfRenderer
      * writing anyway, so stripping them here is invisible in practice and
      * keeps every current and future document's PDF path safe.
      */
+    /**
+     * "PDF generation failed" on the Year-End Audit Pack specifically —
+     * preg_replace() with the /u (UTF-8) modifier returns null for the
+     * WHOLE subject string the instant it hits even one malformed UTF-8
+     * byte anywhere in it (a name/memo/address saved under a different
+     * encoding at some point, a bad copy-paste, ...), not just a missing
+     * match. That null then reached WriteHTML(), which throws outright
+     * for anything that isn't a string — taking the whole document down
+     * over one bad byte anywhere in it. The Audit Pack combines by far
+     * the most user-entered text of any PDF in the app (trial balance,
+     * full general ledger, aged AR/AP, fixed asset schedule, ...), so it
+     * was the one most likely to actually contain one.
+     */
     private function stripArabicDiacritics(string $html): string
     {
-        return preg_replace('/[\x{0610}-\x{061A}\x{064B}-\x{065F}\x{0670}\x{06D6}-\x{06ED}]/u', '', $html);
+        $pattern = '/[\x{0610}-\x{061A}\x{064B}-\x{065F}\x{0670}\x{06D6}-\x{06ED}]/u';
+        $stripped = preg_replace($pattern, '', $html);
+
+        if ($stripped !== null) {
+            return $stripped;
+        }
+
+        // mb_convert_encoding() from UTF-8 to UTF-8 re-decodes and
+        // re-encodes the string, replacing any invalid byte sequence
+        // with the substitute character along the way — unlike
+        // preg_replace(), it always returns a string, never null, so
+        // this is guaranteed to recover rather than merely retry.
+        $sanitized = mb_convert_encoding($html, 'UTF-8', 'UTF-8');
+
+        return preg_replace($pattern, '', $sanitized) ?? $sanitized;
     }
 
     /**
