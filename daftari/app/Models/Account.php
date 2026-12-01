@@ -193,6 +193,24 @@ class Account extends Model
         return $this->hasMany(JournalEntryLine::class);
     }
 
+    /**
+     * "No account balance or 'view ledger' link on the Chart of Accounts
+     * list" — every real balance in this app is computed from this exact
+     * relation (Trial Balance, Balance Sheet, BankAccount::currentBalance()
+     * for the cash/bank sub-ledger lines, ...), so this is the single-
+     * account convenience version of the same thing. For the Chart of
+     * Accounts LIST specifically, don't call this per row — it's one query
+     * per account; AccountController::index() instead computes every
+     * row's balance with a single grouped query up front.
+     */
+    public function currentBalance(): float
+    {
+        $debit = (float) $this->journalEntryLines()->sum('debit');
+        $credit = (float) $this->journalEntryLines()->sum('credit');
+
+        return $this->normal_balance === 'debit' ? $debit - $credit : $credit - $debit;
+    }
+
     public function parent(): BelongsTo
     {
         return $this->belongsTo(self::class, 'parent_account_id');

@@ -10,14 +10,17 @@
         'revenue' => __('Revenue'),
         'expense' => __('Expenses'),
     ];
-    $renderAccountRow = function (\App\Models\Account $account, $depth = 0) use ($typeLabels) {
+    $renderAccountRow = function (\App\Models\Account $account, $depth = 0) use ($typeLabels, $balances) {
         $padding = 1.25 + $depth * 1.5;
+        $balance = $balances[$account->id] ?? 0.0;
         echo '<div class="flex items-center justify-between px-5 py-3" style="padding-inline-start: '.$padding.'rem">';
         echo '<div><span class="font-semibold text-slate-900">'.e($account->code.' '.$account->name).'</span>';
         if ($account->is_system) echo ' <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">'.e(__('System Account')).'</span>';
         if (! $account->is_active) echo ' <span class="rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-semibold text-red-500">'.e(__('Inactive')).'</span>';
         echo '</div>';
         echo '<div class="flex items-center gap-3 text-xs">';
+        echo '<span class="font-medium text-slate-600 tabular-nums">'.e(\App\Support\Money::format(abs($balance)).' '.$account->drCrSuffix($balance)).'</span>';
+        echo '<a href="'.e(route('app.ledger.index', ['account_id' => $account->id])).'" class="text-slate-500 hover:underline">'.e(__('Ledger')).'</a>';
         echo '<button type="button" onclick="openEditAccount('.$account->id.', \''.e(addslashes($account->code)).'\', \''.e(addslashes($account->name)).'\', \''.e(addslashes($account->name_ar)).'\', \''.$account->type.'\', \''.$account->normal_balance.'\', '.($account->is_system ? 'true' : 'false').', '.($account->parent_account_id ?? 'null').', \''.e(addslashes($account->category ?? '')).'\')" class="text-brand-700 hover:underline">'.e(__('Edit')).'</button>';
         echo '</div></div>';
     };
@@ -84,6 +87,9 @@
                     <p class="text-xs text-slate-400 mt-0.5">{{ $typeLabels[$account->type] }} — {{ $account->normal_balance === 'debit' ? __('Debit') : __('Credit') }}@if ($account->category) — {{ $account->category }}@endif</p>
                 </div>
                 <div class="flex items-center gap-3 text-xs">
+                    @php($balance = $balances[$account->id] ?? 0.0)
+                    <span class="font-medium text-slate-600 tabular-nums">{{ \App\Support\Money::format(abs($balance)) }} {{ $account->drCrSuffix($balance) }}</span>
+                    <a href="{{ route('app.ledger.index', ['account_id' => $account->id]) }}" class="text-slate-500 hover:underline">{{ __('Ledger') }}</a>
                     <button type="button"
                         onclick="openEditAccount({{ $account->id }}, '{{ addslashes($account->code) }}', '{{ addslashes($account->name) }}', '{{ addslashes($account->name_ar) }}', '{{ $account->type }}', '{{ $account->normal_balance }}', {{ $account->is_system ? 'true' : 'false' }}, {{ $account->parent_account_id ?? 'null' }}, '{{ addslashes($account->category ?? '') }}')"
                         class="text-brand-700 hover:underline">{{ __('Edit') }}</button>

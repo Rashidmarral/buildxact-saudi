@@ -8,6 +8,7 @@ use App\Models\AccountMapping;
 use App\Models\AccountMappingBranchOverride;
 use App\Models\AuditLog;
 use App\Models\Branch;
+use App\Models\JournalEntryLine;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -73,8 +74,28 @@ class AccountController extends Controller
         $mappings = $company->accountMappings()->with('account')->get()->keyBy('key');
         $activeAccounts = $company->accounts()->where('is_active', true)->orderBy('code')->get();
 
+        // "No account balance or 'view ledger' link on the Chart of
+        // Accounts list" — one grouped query for every account shown,
+        // not one query per row (Account::currentBalance() exists for a
+        // single account elsewhere, but calling it per row here would be
+        // exactly the N+1 this audit is trying to get the app away from).
+        $balancesByAccountId = JournalEntryLine::whereIn('account_id', $accounts->pluck('id'))
+            ->selectRaw('account_id, SUM(debit) as total_debit, SUM(credit) as total_credit')
+            ->groupBy('account_id')
+            ->get()
+            ->keyBy('account_id');
+
+        $balances = $accounts->mapWithKeys(function (Account $account) use ($balancesByAccountId) {
+            $totals = $balancesByAccountId->get($account->id);
+            $debit = (float) ($totals->total_debit ?? 0);
+            $credit = (float) ($totals->total_credit ?? 0);
+
+            return [$account->id => $account->normal_balance === 'debit' ? $debit - $credit : $credit - $debit];
+        });
+
         return view('user.accounts.index', [
             'accounts' => $accounts,
+            'balances' => $balances,
             'types' => self::TYPES,
             'mappings' => $mappings,
             'mappingCatalog' => AccountMapping::catalog(),
