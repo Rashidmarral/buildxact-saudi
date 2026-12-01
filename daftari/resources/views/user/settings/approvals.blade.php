@@ -140,6 +140,24 @@
     @endif
 
     <div class="bg-white rounded-xl border border-slate-100 p-6 space-y-4">
+        <h3 class="text-sm font-semibold text-slate-800">{{ __('Staff lock date') }}</h3>
+        <p class="text-xs text-slate-500">{{ __('A lighter, routine lock: blocks anyone without Settings access from posting on or before this date, while an owner or Settings-level user can still post up until the full lock date above. Useful for a monthly close your accountant can still adjust.') }}</p>
+        @if ($company->staff_lock_date)
+            <div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                {{ __('Staff are currently locked out through :date.', ['date' => $company->staff_lock_date->format('Y-m-d')]) }}
+            </div>
+        @endif
+        <form method="POST" action="{{ route('app.settings.approvals.staff-lock-date') }}" class="flex items-end gap-3">
+            @csrf
+            <div>
+                <label class="block text-xs font-medium text-slate-500 mb-1">{{ __('Lock through date (blank = no staff lock)') }}</label>
+                <input type="date" name="staff_lock_date" value="{{ old('staff_lock_date', $company->staff_lock_date?->toDateString()) }}" class="rounded-lg border border-slate-200 text-sm">
+            </div>
+            <button type="submit" class="rounded-lg bg-brand-600 px-5 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Save') }}</button>
+        </form>
+    </div>
+
+    <div class="bg-white rounded-xl border border-slate-100 p-6 space-y-4">
         <h3 class="text-sm font-semibold text-slate-800">{{ __('Close a period') }}</h3>
         <form method="POST" action="{{ route('app.settings.approvals.close-period.preview') }}" class="flex items-end gap-3">
             @csrf

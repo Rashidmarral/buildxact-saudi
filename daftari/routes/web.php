@@ -1042,6 +1042,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
         Route::post('settings/approvals/close-period', [ApprovalSettingsController::class, 'closePeriod'])->name('settings.approvals.close-period');
         Route::post('settings/approvals/close-period/preview', [ApprovalSettingsController::class, 'previewClosePeriod'])->name('settings.approvals.close-period.preview');
         Route::post('settings/approvals/reopen-period', [ApprovalSettingsController::class, 'reopenPeriod'])->name('settings.approvals.reopen-period');
+        Route::post('settings/approvals/staff-lock-date', [ApprovalSettingsController::class, 'updateStaffLockDate'])->name('settings.approvals.staff-lock-date');
         Route::post('settings/approvals/dunning', [ApprovalSettingsController::class, 'updateDunning'])->name('settings.approvals.dunning');
         Route::post('settings/approvals/financial-statements', [ApprovalSettingsController::class, 'updateFinancialStatementsAutoEmail'])->name('settings.approvals.financial-statements');
         Route::get('settings/barcode-sku', [ItemSettingsController::class, 'show'])->name('settings.barcode-sku');

@@ -68,6 +68,8 @@ class LedgerPostingService
             throw new PeriodLockedException(__('The books are locked through :date — this transaction falls inside a closed period and cannot be posted. Move the lock date forward in Settings to reopen it.', ['date' => $company->accounting_lock_date->format('Y-m-d')]));
         }
 
+        $this->guardAgainstStaffLock($company, $date);
+
         $this->guardAgainstPartyLock($sourceType, $sourceId, $date);
 
         $totalDebit = round(array_sum(array_map(fn ($l) => (float) ($l['debit'] ?? 0), $lines)), 2);
@@ -139,6 +141,8 @@ class LedgerPostingService
         if ($company->accounting_lock_date && Carbon::parse($date)->startOfDay()->lte($company->accounting_lock_date)) {
             throw new PeriodLockedException(__('The books are locked through :date — this transaction falls inside a closed period and cannot be posted. Move the lock date forward in Settings to reopen it.', ['date' => $company->accounting_lock_date->format('Y-m-d')]));
         }
+
+        $this->guardAgainstStaffLock($company, $date);
 
         $totalDebit = round(array_sum(array_map(fn ($l) => (float) ($l['debit'] ?? 0), $lines)), 2);
         $totalCredit = round(array_sum(array_map(fn ($l) => (float) ($l['credit'] ?? 0), $lines)), 2);
@@ -274,6 +278,36 @@ class LedgerPostingService
     private function account(Company $company, string $key, ?int $branchId = null): ?Account
     {
         return AccountMapping::resolve($company->id, $key, $branchId);
+    }
+
+    /**
+     * "Period locking with role-tiered override" — a second, independent
+     * lock date, checked only AFTER the hard accounting_lock_date above
+     * has already let the posting through. accounting_lock_date still
+     * blocks absolutely everyone with no exception (unchanged — see
+     * AccountingPeriodLockTest, which deliberately asserts this even for
+     * the owner); staff_lock_date is new and additive, and only ever
+     * blocks a user who does NOT hold the 'settings' permission (the
+     * same permission already required to move either lock date in the
+     * first place — see ApprovalSettingsController). A company that never
+     * sets staff_lock_date sees no change at all. No signed-in user at
+     * all (a scheduled command, a seeder) is never exempted here — there
+     * is no one to hold an override permission, so this never loosens
+     * what an automated process could already post.
+     */
+    private function guardAgainstStaffLock(Company $company, \DateTimeInterface $date): void
+    {
+        if (! $company->staff_lock_date || Carbon::parse($date)->startOfDay()->gt($company->staff_lock_date)) {
+            return;
+        }
+
+        if (Auth::user()?->hasPermission('settings')) {
+            return;
+        }
+
+        throw new PeriodLockedException(__('The books are locked for your role through :date — ask an accountant or admin to post this for you.', [
+            'date' => $company->staff_lock_date->format('Y-m-d'),
+        ]));
     }
 
     /**

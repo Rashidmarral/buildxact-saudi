@@ -189,6 +189,38 @@ class ApprovalSettingsController extends Controller
     }
 
     /**
+     * "Period locking with role-tiered override" — a second, lighter lock
+     * date that blocks only a user who lacks the 'settings' permission
+     * (ordinary staff); a user who holds it (owner, or an accountant/
+     * admin role granted Settings — the same permission this very route
+     * requires) can still post up until the real, always-enforced
+     * accounting_lock_date. Unlike that one, this can move either
+     * direction and needs no reason or preview: it's a routine monthly
+     * convenience, not a formally reported close. See
+     * LedgerPostingService::guardAgainstStaffLock() for the enforcement.
+     */
+    public function updateStaffLockDate(Request $request)
+    {
+        $data = $request->validate(['staff_lock_date' => ['nullable', 'date']]);
+
+        $company = Auth::user()->company;
+        $old = $company->staff_lock_date?->toDateString();
+        $new = $data['staff_lock_date'] ?: null;
+
+        $company->update(['staff_lock_date' => $new]);
+
+        AuditLog::record(
+            'company.staff_lock_date_update',
+            null,
+            $new ? __('Set the staff lock date to :date', ['date' => $new]) : __('Cleared the staff lock date'),
+            old: ['staff_lock_date' => $old],
+            new: ['staff_lock_date' => $new],
+        );
+
+        return back()->with('status', __('Staff lock date saved.'));
+    }
+
+    /**
      * The only path that can move the lock date backward or clear it —
      * always requires a reason, which the close action above does not.
      */
