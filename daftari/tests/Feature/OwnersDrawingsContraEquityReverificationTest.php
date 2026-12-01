@@ -58,7 +58,15 @@ class OwnersDrawingsContraEquityReverificationTest extends TestCase
         $bank = Account::where('company_id', $company->id)->where('code', '1100')->firstOrFail();
         $ledger = app(LedgerPostingService::class);
 
-        $ledger->postManual($company, 'Capital contribution', now()->subDays(10), [
+        // The start of the current month, not a fixed "10 days ago" —
+        // the Statement of Changes in Equity test below reports from
+        // now()->startOfMonth() through today, and subDays(10) landed in
+        // the PREVIOUS month (silently moving this contribution into
+        // "opening balance" instead of "this period's movement") on
+        // every run during the first 10 days of a month. The 1st of this
+        // month is always within [startOfMonth(), today], whichever day
+        // today happens to be.
+        $ledger->postManual($company, 'Capital contribution', now()->startOfMonth(), [
             ['account_id' => $bank->id, 'debit' => $contribution],
             ['account_id' => $equity->id, 'credit' => $contribution],
         ]);
