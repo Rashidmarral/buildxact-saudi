@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Account;
 use App\Models\AccountMapping;
+use App\Models\BankAccount;
 use App\Models\Bill;
 use App\Models\BillItem;
 use App\Models\Company;
@@ -81,6 +82,43 @@ class FixedAssetFromBillLineTest extends TestCase
         $response->assertSee('value="Office laptop"', false);
         $response->assertSee('value="5000.00"', false);
         $response->assertSee('value="'.$item->id.'"', false);
+    }
+
+    /**
+     * "here screen ask to choose financial account for payment but i
+     * have already cleared that bill amount through payment voucher" —
+     * whatever this field is set to is never read once the asset is
+     * linked to a Bill line (acquire() skips posting an acquisition
+     * entry entirely), so offering it as a live choice only invited
+     * exactly this confusion.
+     */
+    public function test_the_create_form_hides_the_financial_account_field_when_linked_to_a_bill(): void
+    {
+        $owner = $this->makeOwner();
+        $item = $this->makePostedBillWithAssetLine($owner);
+
+        $response = $this->actingAs($owner)->get(route('app.fixed-assets.create', ['bill_item_id' => $item->id]));
+
+        $response->assertOk();
+        $response->assertDontSee('name="bank_account_id"', false);
+        $response->assertSee(__('How this was paid is already on the linked Bill — nothing more to choose here.'));
+    }
+
+    public function test_a_stray_financial_account_submitted_while_linked_is_ignored(): void
+    {
+        $owner = $this->makeOwner();
+        $item = $this->makePostedBillWithAssetLine($owner);
+        $bankAccount = BankAccount::create(['company_id' => $owner->company_id, 'name' => 'Main Bank', 'type' => 'bank', 'currency' => 'SAR', 'is_active' => true]);
+
+        $response = $this->actingAs($owner)->post(route('app.fixed-assets.store'), [
+            'name' => 'Office laptop', 'acquisition_date' => now()->subDays(5)->toDateString(),
+            'acquisition_cost' => 5000, 'useful_life_years' => 5, 'linked_bill_item_id' => $item->id,
+            'bank_account_id' => $bankAccount->id,
+        ]);
+
+        $response->assertSessionDoesntHaveErrors();
+        $asset = FixedAsset::where('company_id', $owner->company_id)->firstOrFail();
+        $this->assertNull($asset->bank_account_id);
     }
 
     public function test_registering_the_asset_creates_the_row_without_a_second_journal_entry(): void

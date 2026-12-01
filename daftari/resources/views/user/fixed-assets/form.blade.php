@@ -70,16 +70,35 @@
         </div>
 
         <div class="grid sm:grid-cols-2 gap-4">
-            <div>
-                <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Financial account') }}</label>
-                <select name="bank_account_id" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
-                    <option value="" @selected(! old('bank_account_id', $asset->bank_account_id))>{{ __('Unpaid (record as payable)') }}</option>
-                    @foreach ($bankAccounts as $account)
-                        <option value="{{ $account->id }}" @selected(old('bank_account_id', $asset->bank_account_id) == $account->id)>{{ $account->name }}</option>
-                    @endforeach
-                </select>
-                <p class="text-xs text-slate-400 mt-1">{{ __('Leave unpaid to settle later with a payment voucher.') }}</p>
-            </div>
+            @if ($asset->linked_bill_item_id)
+                {{--
+                    "i have open the fixed asset bill and when i click
+                    register as fixed at it will take me to new asset
+                    screen here screen ask to choose financial account
+                    for payment but i have already cleared that bill
+                    amount through payment voucher" — this field (and
+                    whatever it's set to) is never read here: acquire()
+                    skips postAcquisitionJournal() entirely once
+                    linked_bill_item_id is set, since the Bill already
+                    posted both the cost and however it was paid.
+                    Showing it as a live choice only invited exactly
+                    this confusion.
+                --}}
+                <div class="rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 text-xs text-slate-500">
+                    {{ __('How this was paid is already on the linked Bill — nothing more to choose here.') }}
+                </div>
+            @else
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Financial account') }}</label>
+                    <select name="bank_account_id" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+                        <option value="" @selected(! old('bank_account_id', $asset->bank_account_id))>{{ __('Unpaid (record as payable)') }}</option>
+                        @foreach ($bankAccounts as $account)
+                            <option value="{{ $account->id }}" @selected(old('bank_account_id', $asset->bank_account_id) == $account->id)>{{ $account->name }}</option>
+                        @endforeach
+                    </select>
+                    <p class="text-xs text-slate-400 mt-1">{{ __('Leave unpaid to settle later with a payment voucher.') }}</p>
+                </div>
+            @endif
             <div>
                 <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Fixed asset GL account') }}</label>
                 <select name="account_id" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">

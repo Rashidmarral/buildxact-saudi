@@ -109,6 +109,12 @@ class FixedAssetController extends Controller
             if (! $eligible) {
                 return back()->withErrors(['linked_bill_item_id' => __('This bill line is no longer available to link — it may already be registered as a fixed asset.')])->withInput();
             }
+
+            // The form hides this field once linked (nothing it's set to
+            // is ever read — acquire() skips posting an acquisition entry
+            // entirely here), but a stray value from a stale page still
+            // shouldn't end up stored as if it meant something.
+            $data['bank_account_id'] = null;
         }
 
         $data['company_id'] = $company->id;
