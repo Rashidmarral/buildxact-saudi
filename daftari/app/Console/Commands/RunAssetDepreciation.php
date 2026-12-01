@@ -10,7 +10,7 @@ class RunAssetDepreciation extends Command
 {
     protected $signature = 'assets:run-depreciation';
 
-    protected $description = 'Post this month\'s straight-line depreciation for every active fixed asset, for every company';
+    protected $description = 'Post straight-line depreciation for every active fixed asset, for every company, catching up any month since its acquisition nothing has posted for yet';
 
     public function handle(AssetDepreciationService $service): int
     {
@@ -22,7 +22,7 @@ class RunAssetDepreciation extends Command
         $totalPosted = 0;
 
         foreach ($companies as $company) {
-            $totalPosted += $service->postForCompany($company);
+            $totalPosted += $service->postCatchUpForCompany($company);
         }
 
         $this->info("Posted depreciation for {$totalPosted} asset(s) across {$companies->count()} companies.");

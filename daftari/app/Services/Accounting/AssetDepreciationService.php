@@ -2,6 +2,7 @@
 
 namespace App\Services\Accounting;
 
+use App\Exceptions\PeriodLockedException;
 use App\Models\AccountMapping;
 use App\Models\Company;
 use App\Models\FixedAsset;
@@ -16,6 +17,50 @@ use Carbon\Carbon;
 class AssetDepreciationService
 {
     public function __construct(private LedgerPostingService $ledger) {}
+
+    /**
+     * "i have added more asset before and never run depreciation like
+     * those asset registered in previous month" — postForCompany() alone
+     * only ever posts ONE month (today's, by default), so an asset
+     * registered months ago with nobody clicking "Run depreciation" in
+     * between stayed at zero accumulated depreciation forever; the next
+     * run would only ever add the current month on top of that gap, not
+     * close it. This walks every month from the earliest active asset's
+     * acquisition month through the current one and posts each in turn —
+     * already-posted months are a no-op (see sourceIdFor()), so this is
+     * exactly as safe to call every time as postForCompany() itself was.
+     *
+     * Never attempts a month the books are locked through — that month
+     * is skipped, not treated as a reason to give up on every later,
+     * genuinely open month this same run would otherwise have caught
+     * up too; whatever depreciation predates the lock is something a
+     * correcting journal entry handles, not this.
+     */
+    public function postCatchUpForCompany(Company $company): int
+    {
+        $earliestAcquisition = FixedAsset::where('company_id', $company->id)->where('status', 'active')->min('acquisition_date');
+
+        if (! $earliestAcquisition) {
+            return 0;
+        }
+
+        $period = Carbon::parse($earliestAcquisition)->startOfMonth();
+        $end = now()->startOfMonth();
+        $totalPosted = 0;
+
+        while ($period->lte($end)) {
+            try {
+                $totalPosted += $this->postForCompany($company, $period->copy());
+            } catch (PeriodLockedException) {
+                // This month is closed — move on to the next one rather
+                // than aborting the whole catch-up here.
+            }
+
+            $period->addMonthNoOverflow();
+        }
+
+        return $totalPosted;
+    }
 
     public function postForCompany(Company $company, ?Carbon $period = null): int
     {
@@ -33,6 +78,14 @@ class AssetDepreciationService
 
         foreach ($assets as $asset) {
             if ($asset->isFullyDepreciated()) {
+                continue;
+            }
+
+            // A catch-up run walks months starting from the EARLIEST
+            // active asset's acquisition date — an asset bought later
+            // than that must never be charged depreciation for a month
+            // before it existed.
+            if (Carbon::parse($asset->acquisition_date)->startOfMonth()->gt($period->copy()->startOfMonth())) {
                 continue;
             }
 

@@ -9,7 +9,7 @@
         <p class="text-sm text-slate-500 mt-1">{{ __('Register and track fixed assets, their book value, and monthly depreciation.') }}</p>
     </div>
     <div class="flex gap-2">
-        <form method="POST" action="{{ route('app.fixed-assets.run-depreciation') }}" onsubmit="return confirm('{{ __('Post this month\'s depreciation for all active assets?') }}')">
+        <form method="POST" action="{{ route('app.fixed-assets.run-depreciation') }}" onsubmit="return confirm('{{ __('Bring every active asset\'s depreciation up to date through this month? Any month since an asset was registered that was never run gets caught up too.') }}')">
             @csrf
             <button type="submit" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Run depreciation') }}</button>
         </form>

@@ -179,11 +179,11 @@ class FixedAssetController extends Controller
 
     public function runDepreciation(AssetDepreciationService $service)
     {
-        $count = $service->postForCompany(Auth::user()->company);
+        $count = $service->postCatchUpForCompany(Auth::user()->company);
 
         return back()->with('status', $count > 0
             ? __(':count depreciation entries posted.', ['count' => $count])
-            : __('No depreciation was due — every active asset is already up to date for this month.'));
+            : __('No depreciation was due — every active asset is already fully caught up.'));
     }
 
     public function dispose(Request $request, FixedAsset $fixedAsset, FixedAssetLifecycleService $lifecycle)
