@@ -9,8 +9,11 @@ use App\Models\BankReconciliation;
 use App\Models\BankStatementLine;
 use App\Models\BankTransfer;
 use App\Models\Expense;
+use App\Models\Income;
 use App\Models\InvoicePayment;
+use App\Models\JournalEntryLine;
 use App\Models\PaymentVoucher;
+use App\Models\PayrollRun;
 use App\Models\ReceiptVoucher;
 use App\Support\BankStatementPdfParser;
 use Illuminate\Http\Request;
@@ -187,13 +190,13 @@ class BankReconciliationController extends Controller
     }
 
     /**
-     * Every receipt voucher, payment voucher, bank transfer, and directly-
-     * paid expense that moved through this bank account and isn't already
-     * matched to a statement line in ANY reconciliation (each one
-     * represents one real bank movement — it can only ever be reconciled
-     * once). Amount sign is normalized to how it would read on a
-     * statement: receipts and incoming transfers positive, payments,
-     * outgoing transfers, and expenses negative.
+     * Every receipt voucher, payment voucher, bank transfer, directly-paid
+     * expense, income, and payroll disbursement that moved through this
+     * bank account and isn't already matched to a statement line in ANY
+     * reconciliation (each one represents one real bank movement — it can
+     * only ever be reconciled once). Amount sign is normalized to how it
+     * would read on a statement: receipts and incoming transfers positive,
+     * payments, outgoing transfers, and expenses negative.
      *
      * Expenses paid straight from this account (bank_account_id set, no
      * Payment Voucher involved — e.g. an online purchase or a direct debit)
@@ -201,6 +204,22 @@ class BankReconciliationController extends Controller
      * bank movement just like a payment voucher is; an owner-paid expense
      * (paid_by_owner) never touches a bank account at all, so it's
      * correctly excluded by the same bank_account_id filter.
+     *
+     * "my account balance in bank and in pp exactly matches ... i don't
+     * know how this is working" — this used to only ever enumerate six
+     * specific document types, the exact same incomplete-list bug already
+     * fixed once for this account's own statement
+     * (BankAccountLedgerService::build()'s own docblock calls it out by
+     * name). A real second bank account commonly carries movements none
+     * of those six cover at all: a bank-initiated internal transfer or
+     * SADAD payment entered as a manual journal entry, a bank fee/VAT
+     * charge, a cheque clearance, a payroll settlement — each one a real
+     * movement that balances the account overall but had no reconcilable
+     * counterpart on this screen, which is exactly why the two totals
+     * agreed while almost every line still showed unmatched. The trailing
+     * $otherLedgerMovements below closes that gap generically: every
+     * remaining JournalEntryLine actually posted to this account's own GL
+     * line, for any source_type not already covered by name above.
      */
     private function unmatchedBookTransactions(BankReconciliation $reconciliation)
     {
@@ -254,6 +273,58 @@ class BankReconciliationController extends Controller
             ->get()
             ->map(fn (InvoicePayment $p) => ['type' => 'invoice_payment', 'id' => $p->id, 'date' => $p->paid_at, 'amount' => (float) $p->amount, 'label' => __('Invoice payment :number — :client', ['number' => $p->invoice->invoice_number, 'client' => $p->invoice->client?->name ?: __('Client')])]);
 
-        return $receipts->concat($payments)->concat($transfersOut)->concat($transfersIn)->concat($expenses)->concat($invoicePayments)->values();
+        // General income not tied to an invoice (IncomeController) — a
+        // voucher-free way real cash arrives, just like a directly-paid
+        // Expense is a voucher-free way it leaves. Uses gross_amount, same
+        // reasoning as $expenses: the account actually received the full
+        // amount including VAT collected.
+        $incomes = Income::where('bank_account_id', $accountId)
+            ->whereNotIn('id', $alreadyMatched('income'))
+            ->get()
+            ->map(fn (Income $i) => ['type' => 'income', 'id' => $i->id, 'date' => $i->income_date, 'amount' => (float) ($i->gross_amount ?? $i->amount), 'label' => __('Income — :party', ['party' => $i->payer_name ?: ($i->description ?: __('Income'))])]);
+
+        // A payroll run's net salaries, once actually paid out of this
+        // account (PayrollRunController::markPaid() /
+        // LedgerPostingService::postPayrollRunSettlement()) — a real,
+        // one-time bank outflow distinct from the Salaries Payable accrual
+        // posted when the run was first approved.
+        $payrollDisbursements = PayrollRun::where('bank_account_id', $accountId)
+            ->where('status', 'paid')
+            ->whereNotIn('id', $alreadyMatched('payroll_run'))
+            ->get()
+            ->map(fn (PayrollRun $p) => ['type' => 'payroll_run', 'id' => $p->id, 'date' => $p->paid_at, 'amount' => -(float) $p->total_net, 'label' => __('Payroll :number — salaries paid', ['number' => $p->run_number])]);
+
+        $knownSourceTypes = [
+            'receipt_voucher', 'payment_voucher', 'bank_transfer', 'expense', 'invoice_payment', 'income',
+            'payroll_run_settlement', 'opening_balance',
+        ];
+
+        // Everything else that actually posted to this account's own GL
+        // line — a manual journal entry, a VAT SADAD payment, a bank fee,
+        // a cheque clearance, customs duty, an end-of-service settlement,
+        // and anything else no document-specific candidate above already
+        // covers. Reads account_id directly rather than glAccount()
+        // (which creates the ledger line on first use) — viewing this
+        // screen must never have the side effect of writing a new Account
+        // row, same reasoning as BankAccount::currentBalance().
+        $glAccountId = $reconciliation->bankAccount->account_id;
+
+        $otherLedgerMovements = $glAccountId
+            ? JournalEntryLine::with('journalEntry')
+                ->where('account_id', $glAccountId)
+                ->whereHas('journalEntry', fn ($q) => $q->whereNotIn('source_type', $knownSourceTypes))
+                ->whereNotIn('id', $alreadyMatched('journal_entry_line'))
+                ->get()
+                ->map(fn (JournalEntryLine $line) => [
+                    'type' => 'journal_entry_line',
+                    'id' => $line->id,
+                    'date' => $line->journalEntry->entry_date,
+                    'amount' => (float) $line->debit - (float) $line->credit,
+                    'label' => __('Journal entry :number — :description', ['number' => $line->journalEntry->entry_number, 'description' => $line->memo ?: $line->journalEntry->description]),
+                ])
+            : collect();
+
+        return $receipts->concat($payments)->concat($transfersOut)->concat($transfersIn)->concat($expenses)
+            ->concat($invoicePayments)->concat($incomes)->concat($payrollDisbursements)->concat($otherLedgerMovements)->values();
     }
 }

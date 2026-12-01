@@ -16,6 +16,16 @@ class BankStatementLine extends Model
         'bank_transfer' => BankTransfer::class,
         'expense' => Expense::class,
         'invoice_payment' => InvoicePayment::class,
+        'income' => Income::class,
+        'payroll_run' => PayrollRun::class,
+        // "i don't know how this is working" — a real bank movement that
+        // isn't any of the document types above (a manual journal entry,
+        // a VAT SADAD payment, a bank fee/charge, a cheque clearance,
+        // customs duty, ...) still posts to this account's own GL line
+        // (see LedgerPostingService), so it's just as real a candidate as
+        // a Payment Voucher — matched_id here is a JournalEntryLine id,
+        // not any one document's own id.
+        'journal_entry_line' => JournalEntryLine::class,
     ];
 
     protected $fillable = [
