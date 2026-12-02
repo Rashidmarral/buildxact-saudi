@@ -120,7 +120,7 @@ function addRow(line = {}) {
     tr.className = 'border-b border-slate-50';
     tr.innerHTML = `
         <td class="py-2 pe-3">
-            <select name="lines[${idx}][account_id]" required class="w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
+            <select name="lines[${idx}][account_id]" required class="w-full">
                 <option value="">${@json(__('Select an account'))}</option>
                 ${accountOptions(line.account_id)}
             </select>
@@ -131,6 +131,12 @@ function addRow(line = {}) {
         <td class="py-2 text-end"><button type="button" class="remove-row text-slate-400 hover:text-red-600">✕</button></td>
     `;
     tbody.appendChild(tr);
+
+    // "31 blade files app-wide use a bare <select> for account_id with
+    // no type-ahead library" — this session's own earlier work (per-
+    // client/supplier/bank GL sub-accounts) has grown this list well
+    // past what a plain dropdown stays usable for.
+    window.initSearchableSelect(tr.querySelector('select'));
 
     const debitInput = tr.querySelector('[data-role="debit"]');
     const creditInput = tr.querySelector('[data-role="credit"]');
@@ -152,12 +158,21 @@ function recalc() {
 
 document.getElementById('add-row').addEventListener('click', () => { addRow(); recalc(); });
 
-if (existingLines.length) {
-    existingLines.forEach(line => addRow(line));
-} else {
-    addRow();
-    addRow();
-}
-recalc();
+// app.js loads as a type="module" script, which (like a classic `defer`
+// script) only ever runs after the document has finished parsing — this
+// inline, non-module script runs immediately as the parser reaches it,
+// well before that. Calling addRow() (and therefore
+// window.initSearchableSelect, defined in app.js) has to wait for
+// DOMContentLoaded, same convention already used for every Chart.js
+// chart elsewhere in the app (see resources/views/user/dashboard.blade.php).
+document.addEventListener('DOMContentLoaded', () => {
+    if (existingLines.length) {
+        existingLines.forEach(line => addRow(line));
+    } else {
+        addRow();
+        addRow();
+    }
+    recalc();
+});
 </script>
 @endsection

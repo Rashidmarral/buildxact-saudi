@@ -2,6 +2,8 @@ import './bootstrap';
 import './barcode-scanner';
 import Alpine from 'alpinejs';
 import { Chart, registerables } from 'chart.js';
+import TomSelect from 'tom-select';
+import 'tom-select/dist/css/tom-select.css';
 
 // Registered globally on window rather than imported per-view — every
 // chart on the dashboard pages is instantiated from a plain inline
@@ -14,6 +16,32 @@ Chart.defaults.plugins.legend.labels.usePointStyle = true;
 Chart.defaults.plugins.legend.labels.boxWidth = 8;
 Chart.defaults.plugins.legend.labels.boxHeight = 8;
 window.Chart = Chart;
+
+// "31 blade files app-wide use a bare <select> for account_id with no
+// type-ahead library anywhere in the app" — this session's own earlier
+// work (per-client/supplier/bank GL sub-accounts) has substantially
+// grown the real-world size of every one of these lists. Registered
+// globally on window, same reasoning as Chart above: a plain inline
+// <script> on whichever Blade view has an account (or similar long)
+// list calls window.initSearchableSelect(el) once per <select> it wants
+// upgraded, rather than every view importing its own copy.
+window.TomSelect = TomSelect;
+
+window.initSearchableSelect = function (select, options = {}) {
+    if (!select || select.tomselect) {
+        return select?.tomselect;
+    }
+
+    return new TomSelect(select, {
+        // The native <select>'s own first disabled/blank "Choose…"
+        // option already reads correctly as TomSelect's placeholder —
+        // no separate copy of that string to keep in sync.
+        placeholder: select.querySelector('option[value=""]')?.textContent?.trim() || undefined,
+        allowEmptyOption: true,
+        maxOptions: null,
+        ...options,
+    });
+};
 
 document.addEventListener('alpine:init', () => {
     Alpine.directive('reveal', (el) => {

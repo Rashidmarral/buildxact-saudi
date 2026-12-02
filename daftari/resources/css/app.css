@@ -597,3 +597,70 @@
 .dark .hover\:file\:bg-slate-200:hover::-webkit-file-upload-button {
     background-color: #475569; /* slate-600 */
 }
+
+/* Tom Select skin — "31 blade files app-wide use a bare <select> for
+   account_id with no type-ahead library anywhere in the app". Built on
+   TomSelect's unstyled base (tom-select.css, imported in app.js) rather
+   than one of its bundled Bootstrap themes, matching how every other
+   input/select/checkbox in this app is already hand-styled with no
+   @tailwindcss/forms plugin — a bundled theme would look visibly
+   inconsistent with the rest of the app's own rounded-lg/slate/brand
+   conventions. */
+.ts-wrapper.single .ts-control {
+    @apply flex items-center rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-soft transition-all duration-200 ease-smooth;
+}
+.ts-wrapper.single .ts-control:hover {
+    @apply border-slate-300;
+}
+.ts-wrapper.single.focus .ts-control {
+    @apply shadow-glow outline-none border-brand-400;
+}
+.ts-wrapper.disabled .ts-control {
+    @apply cursor-not-allowed bg-slate-50 text-slate-400 shadow-none;
+}
+.ts-wrapper.single .ts-control > input {
+    @apply min-w-0 flex-1 p-0 text-sm shadow-none;
+}
+/* The currently-selected option's label, shown as plain text (not an
+   editable/removable chip — this is a single select, not multi) —
+   hidden the instant the search input takes over, so a freshly typed
+   search ("cash") never reads as a continuation of the old selection
+   ("2000 - Accounts Payable cash"). */
+.ts-wrapper.single .ts-control > .item {
+    @apply truncate;
+}
+.ts-wrapper.single.input-active .ts-control > .item {
+    @apply hidden;
+}
+.ts-dropdown {
+    @apply rounded-lg border border-slate-200 bg-white text-sm shadow-lg;
+}
+.ts-dropdown .option {
+    @apply px-3.5 py-2 text-slate-700;
+}
+.ts-dropdown .option.active {
+    @apply bg-brand-50 text-brand-700;
+}
+.ts-dropdown .no-results {
+    @apply px-3.5 py-2 text-slate-400;
+}
+.ts-wrapper .ts-control input::placeholder {
+    @apply text-slate-400;
+}
+
+.dark .ts-wrapper.single .ts-control {
+    background-color: #1e293b; /* slate-800 */
+    border-color: #334155; /* slate-700 */
+    color: #e2e8f0; /* slate-200 */
+}
+.dark .ts-dropdown {
+    background-color: #1e293b;
+    border-color: #334155;
+}
+.dark .ts-dropdown .option {
+    color: #cbd5e1; /* slate-300 */
+}
+.dark .ts-dropdown .option.active {
+    background-color: rgb(51 78 130 / 0.3);
+    color: #9bb0d8; /* brand-300 */
+}

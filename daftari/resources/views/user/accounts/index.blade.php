@@ -134,7 +134,7 @@
                     @endif
                 </div>
                 <div class="flex items-center gap-2">
-                    <select name="account_id" class="rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
+                    <select name="account_id" class="account-mapping-select min-w-[14rem]">
                         {{-- Only accounts of the role's own type are listed —
                              the server independently rejects a mismatched
                              type/inactive account regardless (a crafted POST
@@ -279,6 +279,24 @@
 </dialog>
 
 <script>
+// "31 blade files app-wide use a bare <select> for account_id with no
+// type-ahead library" — the Account Mapping list is the highest-
+// consequence one: repointing a mapping silently redirects where every
+// future posting of that kind lands company-wide (AccountController::
+// updateMapping()'s own logging). These selects are visible on page
+// load (not inside a closed <dialog>), so they can be upgraded
+// immediately rather than lazily on open.
+//
+// app.js loads as a type="module" script, which (like a classic `defer`
+// script) only ever runs after the document has finished parsing — this
+// inline, non-module script runs immediately as the parser reaches it,
+// well before that, so window.initSearchableSelect (defined in app.js)
+// isn't there yet; DOMContentLoaded fires after it is, same convention
+// already used for every Chart.js chart elsewhere in the app.
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.account-mapping-select').forEach((select) => window.initSearchableSelect(select));
+});
+
 // Picking "Contra-Asset" as the category is the one combination that
 // genuinely needs a non-obvious normal_balance (Credit, even though the
 // account is still type Asset) to actually work as a contra account —
