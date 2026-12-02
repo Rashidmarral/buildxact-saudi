@@ -1,0 +1,130 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Concerns\BelongsToCompany;
+use App\Models\Concerns\HasBilingualName;
+use App\Models\Concerns\HasCustomFields;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Supplier extends Model
+{
+    use BelongsToCompany, HasBilingualName, HasCustomFields;
+
+    public const CUSTOM_FIELD_ENTITY_TYPE = 'supplier';
+
+    protected $fillable = [
+        'company_id', 'supplier_code', 'type', 'name', 'name_ar', 'contact_name', 'vat_number',
+        'cr_number', 'initial_balance', 'email', 'phone', 'mobile', 'address_line_1',
+        'address_line_2', 'district', 'city', 'postal_code', 'additional_number', 'short_address', 'state', 'country', 'notes',
+        'is_resident', 'lead_source', 'next_follow_up_date', 'last_contacted_at', 'lock_date',
+        // Not set from form input — only ever written by glAccount()
+        // itself, below (mirrors BankAccount::account_id).
+        'account_id',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'initial_balance' => 'decimal:2',
+            'is_resident' => 'boolean',
+            'next_follow_up_date' => 'date',
+            'last_contacted_at' => 'datetime',
+            'lock_date' => 'date',
+        ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (Supplier $supplier) {
+            if (empty($supplier->supplier_code) && $supplier->company_id) {
+                $supplier->supplier_code = static::generateCode($supplier->company_id);
+            }
+        });
+    }
+
+    public static function generateCode(int $companyId): string
+    {
+        do {
+            $code = 'SUP-'.random_int(100000, 999999);
+        } while (static::withoutGlobalScopes()->where('company_id', $companyId)->where('supplier_code', $code)->exists());
+
+        return $code;
+    }
+
+    public function bills(): HasMany
+    {
+        return $this->hasMany(Bill::class);
+    }
+
+    public function account(): BelongsTo
+    {
+        return $this->belongsTo(Account::class);
+    }
+
+    /**
+     * The supplier-side mirror of Client::glAccount() — see its
+     * docblock. Every bill used to post to the one shared Accounts
+     * Payable account regardless of supplier; this gives each supplier
+     * its own dedicated ledger line instead, created lazily on first
+     * use.
+     */
+    public function glAccount(): Account
+    {
+        if ($this->account_id) {
+            return $this->account;
+        }
+
+        $parent = AccountMapping::resolve($this->company_id, 'ACCOUNTS_PAYABLE');
+
+        if (! $parent) {
+            throw new \RuntimeException('Cannot create a supplier ledger account: Accounts Payable is not mapped — contact support.');
+        }
+
+        $account = Account::create([
+            'company_id' => $this->company_id,
+            'code' => Account::nextSubAccountCode($this->company_id, $parent->code),
+            'name' => $this->name,
+            'type' => $parent->type,
+            'category' => $parent->category,
+            'parent_account_id' => $parent->id,
+            'normal_balance' => $parent->normal_balance,
+            'is_system' => false,
+        ]);
+
+        $this->update(['account_id' => $account->id]);
+        $this->setRelation('account', $account);
+
+        return $account;
+    }
+
+    public function purchaseOrders(): HasMany
+    {
+        return $this->hasMany(PurchaseOrder::class);
+    }
+
+    public function customsDeclarations(): HasMany
+    {
+        return $this->hasMany(CustomsDeclaration::class);
+    }
+
+    public function subcontracts(): HasMany
+    {
+        return $this->hasMany(Subcontract::class);
+    }
+
+    public function fullAddress(): string
+    {
+        return collect([
+            $this->address_line_1,
+            $this->address_line_2,
+            $this->district,
+            $this->city,
+            $this->state,
+            $this->postal_code,
+            $this->country,
+        ])->filter()->implode(', ');
+    }
+}
