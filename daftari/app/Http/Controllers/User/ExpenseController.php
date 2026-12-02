@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\User;
 
+use App\Exceptions\PeriodLockedException;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\User\Concerns\EnforcesStorageQuota;
 use App\Http\Controllers\User\Concerns\ResolvesPerPage;
@@ -37,8 +38,9 @@ class ExpenseController extends Controller
     {
         $expenses = Expense::with('category', 'bankAccount', 'employee', 'account')->orderByDesc('expense_date')->paginate($this->resolvePerPage($request))->withQueryString();
         $categories = ExpenseCategory::orderBy('name')->get();
+        $glAccounts = Account::where('is_active', true)->orderBy('code')->get();
 
-        return view('user.expenses.index', compact('expenses', 'categories'));
+        return view('user.expenses.index', compact('expenses', 'categories', 'glAccounts'));
     }
 
     /**
@@ -249,6 +251,84 @@ class ExpenseController extends Controller
         );
 
         return redirect()->route('app.expenses.index')->with('status', __('Expense updated.'));
+    }
+
+    /**
+     * "add features that enhance or helps user to record entries in a
+     * better way" (Accounting Module Audit, bulk recoding) — change the
+     * expense account and/or category on several expenses at once
+     * instead of opening and resaving each one. Reuses update()'s own
+     * delete-posting-then-repost pattern for an already-approved
+     * (posted) expense, looped per row inside its own transaction; a
+     * still-pending expense is simply updated since nothing was ever
+     * posted for it. Rejected and backfilled expenses (see update()'s
+     * own comment on $wasPosted) are excluded up front — recoding either
+     * would do nothing useful or risk a duplicate GL entry. A row whose
+     * date falls inside a locked period is skipped rather than aborting
+     * the whole batch, same as bulkVoid() on Bills.
+     */
+    public function bulkRecode(Request $request, LedgerPostingService $ledger)
+    {
+        $companyId = Auth::user()->company_id;
+
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer'],
+            'account_id' => ['nullable', Rule::exists('accounts', 'id')->where('company_id', $companyId)->where('is_active', true)],
+            'expense_category_id' => ['nullable', Rule::exists('expense_categories', 'id')->where('company_id', $companyId)],
+        ]);
+
+        $fields = array_filter([
+            'account_id' => $data['account_id'] ?? null,
+            'expense_category_id' => $data['expense_category_id'] ?? null,
+        ], fn ($value) => $value !== null);
+
+        if (empty($fields)) {
+            return back()->withErrors(['recode' => __('Choose a new expense account or category first.')]);
+        }
+
+        $expenses = Expense::whereIn('id', $data['ids'])
+            ->whereIn('status', ['pending_approval', 'approved'])
+            ->whereNull('linked_journal_entry_id')
+            ->get();
+
+        $recoded = 0;
+        $locked = 0;
+
+        foreach ($expenses as $expense) {
+            $wasPosted = $expense->status === 'approved';
+            $old = ['account_id' => $expense->account_id, 'expense_category_id' => $expense->expense_category_id];
+
+            try {
+                DB::transaction(function () use ($expense, $fields, $ledger, $wasPosted) {
+                    $expense->update($fields);
+
+                    if ($wasPosted) {
+                        $ledger->deletePosting($expense->company, 'expense', $expense->id);
+                        $ledger->postExpense($expense->fresh());
+                    }
+                });
+            } catch (PeriodLockedException) {
+                $locked++;
+
+                continue;
+            }
+
+            AuditLog::record('expense.bulk_recode', $expense, __('Recoded via bulk action'), old: $old, new: $fields);
+            $recoded++;
+        }
+
+        $notEligible = count($data['ids']) - $expenses->count();
+
+        $message = __(':count expense(s) recoded.', ['count' => $recoded]);
+        if ($locked > 0) {
+            $message .= ' '.__(':count skipped — inside a locked period.', ['count' => $locked]);
+        }
+        if ($notEligible > 0) {
+            $message .= ' '.__(':count skipped — rejected or not eligible for recoding.', ['count' => $notEligible]);
+        }
+
+        return back()->with('status', $message);
     }
 
     public function destroy(Expense $expense, LedgerPostingService $ledger)

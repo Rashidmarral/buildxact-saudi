@@ -429,6 +429,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
 
     Route::middleware('permission:expenses')->group(function () {
         Route::post('expenses/scan-receipt', [ExpenseController::class, 'scanReceipt'])->name('expenses.scan-receipt');
+        Route::post('expenses/bulk-recode', [ExpenseController::class, 'bulkRecode'])->name('expenses.bulk-recode');
         Route::resource('expenses', ExpenseController::class)->except(['show']);
         Route::post('expenses/{expense}/attachments', [ExpenseController::class, 'storeAttachment'])->name('expenses.attachments.store');
         Route::delete('expenses/{expense}/attachments/{attachment}', [ExpenseController::class, 'destroyAttachment'])->name('expenses.attachments.destroy');

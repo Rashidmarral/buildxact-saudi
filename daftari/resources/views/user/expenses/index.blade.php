@@ -16,6 +16,32 @@
     <a href="{{ route('app.expense-categories.index') }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-brand-300">{{ __('Manage expense categories') }}</a>
 </div>
 
+<div x-data="bulkSelect()">
+<form id="bulk-expenses-recode" method="POST" action="{{ route('app.expenses.bulk-recode') }}">
+    @csrf
+    <template x-for="id in selected" :key="id">
+        <input type="hidden" name="ids[]" :value="id">
+    </template>
+
+    <div x-show="selected.length > 0" x-cloak class="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-brand-200 bg-brand-50 px-4 py-2 text-sm">
+        <span class="font-medium text-brand-800" x-text="selected.length + ' {{ __('selected') }}'"></span>
+        <span class="text-brand-400">{{ __('Recode to:') }}</span>
+        <select name="account_id" class="rounded-lg border-slate-200 text-xs">
+            <option value="">{{ __('Keep financial account') }}</option>
+            @foreach ($glAccounts as $account)
+                <option value="{{ $account->id }}">{{ $account->label() }}</option>
+            @endforeach
+        </select>
+        <select name="expense_category_id" class="rounded-lg border-slate-200 text-xs">
+            <option value="">{{ __('Keep category') }}</option>
+            @foreach ($categories as $category)
+                <option value="{{ $category->id }}">{{ $category->name }}</option>
+            @endforeach
+        </select>
+        <button type="submit" class="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700">{{ __('Apply') }}</button>
+    </div>
+</form>
+
 <x-list-toolbar>
 <div class="bg-white rounded-xl border border-slate-100">
     @if ($expenses->isEmpty())
@@ -24,6 +50,7 @@
         <table class="w-full text-sm">
             <thead>
                 <tr class="text-left text-slate-500 border-b border-slate-100">
+                    <th class="w-10 px-6 py-3"><input type="checkbox" :checked="allChecked" @change="toggleAll($event.target.checked)"></th>
                     <th class="px-6 py-3 font-medium">{{ __('No.') }}</th>
                     <th class="px-6 py-3 font-medium">{{ __('Date') }}</th>
                     <th class="px-6 py-3 font-medium">{{ __('Expense account') }}</th>
@@ -34,9 +61,10 @@
                     <th class="px-6 py-3"></th>
                 </tr>
             </thead>
-            <tbody>
+            <tbody x-ref="rows">
                 @foreach ($expenses as $expense)
-                    <tr class="border-b border-slate-50 last:border-0 hover:bg-slate-50">
+                    <tr class="border-b border-slate-50 last:border-0 hover:bg-slate-50" data-row-id="{{ $expense->id }}">
+                        <td class="px-6 py-3"><input type="checkbox" :checked="selected.includes('{{ $expense->id }}')" @change="toggleOne('{{ $expense->id }}', $event.target.checked)"></td>
                         <td class="px-6 py-3 font-medium text-slate-700">{{ $expense->expense_number ?? '—' }}</td>
                         <td class="px-6 py-3">{{ $expense->expense_date->format('Y-m-d') }}</td>
                         <td class="px-6 py-3">{{ $expense->account?->label() ?? $expense->category?->name ?? '—' }}</td>
@@ -87,6 +115,7 @@
     @endif
 </div>
 </x-list-toolbar>
+</div>
 
 <div class="mt-4">@include('partials.pagination', ['paginator' => $expenses])</div>
 @endsection
