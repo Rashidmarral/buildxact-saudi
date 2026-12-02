@@ -11,6 +11,20 @@ class FixedAsset extends Model
 {
     use BelongsToCompany;
 
+    /**
+     * "Automated fixed-asset depreciation with multiple methods" —
+     * depreciation_method has been a real column since this register's
+     * very first migration ("Straight-line only for v1 ... reducing-
+     * balance ... would need a real per-method schedule engine, not a
+     * one-line rate"), but nothing ever read it; every asset depreciated
+     * straight-line regardless of its value. DECLINING_BALANCE is the
+     * standard 200% (double) declining-balance rate — the same default
+     * Daftra/Qoyod/Odoo all ship — applied monthly against the asset's
+     * CURRENT net book value rather than a flat fraction of its original
+     * cost, which is what actually makes it "declining."
+     */
+    public const DEPRECIATION_METHODS = ['straight_line', 'declining_balance'];
+
     /** Routes by the document's own number, not the internal id — see Invoice::getRouteKeyName(). */
     public function getRouteKeyName(): string
     {
@@ -108,14 +122,38 @@ class FixedAsset extends Model
     }
 
     /**
-     * Even split across the asset's useful life in months — the only
-     * method this register supports (see the migration's note on why).
+     * Straight-line: an even split across the asset's useful life in
+     * months. Declining-balance: see decliningBalanceMonthlyDepreciation()
+     * below — its amount depends on accumulated_depreciation so far, so
+     * unlike straight-line it is never a flat, precomputable figure.
      */
     public function monthlyDepreciation(): float
     {
+        if ($this->depreciation_method === 'declining_balance') {
+            return $this->decliningBalanceMonthlyDepreciation();
+        }
+
         $months = max(1, $this->useful_life_years * 12);
 
         return round($this->depreciableBase() / $months, 2);
+    }
+
+    /**
+     * Standard 200% (double) declining-balance: an annual rate of
+     * 2 / useful_life_years applied monthly against the CURRENT net book
+     * value (acquisition_cost - accumulated_depreciation so far), not a
+     * fixed fraction of the original cost — that's what makes each
+     * month's charge smaller than the last. Clamped to whatever remains
+     * above the salvage-value floor, so the asset is never depreciated
+     * below it even as the declining charge asymptotically approaches
+     * (but never quite reaches) zero on its own.
+     */
+    private function decliningBalanceMonthlyDepreciation(): float
+    {
+        $monthlyRate = (2 / max(1, $this->useful_life_years)) / 12;
+        $amount = round($this->netBookValue() * $monthlyRate, 2);
+
+        return min($amount, $this->remainingDepreciable());
     }
 
     public function netBookValue(): float
@@ -131,5 +169,44 @@ class FixedAsset extends Model
     public function isFullyDepreciated(): bool
     {
         return $this->remainingDepreciable() <= 0.005;
+    }
+
+    /**
+     * What SHOULD have accumulated after $monthsElapsed of depreciation
+     * run every month without a gap, from a clean acquisition-cost
+     * baseline — used only to detect an asset that fell behind
+     * (CompanyAuditService::depreciationPostedCheck()), never to post
+     * anything itself. Straight-line's monthly charge never changes, so
+     * this is just that flat figure times the month count, same as
+     * before declining-balance existed; a declining-balance charge
+     * shrinks every month as the simulated net book value shrinks, so it
+     * has to be walked month by month — multiplying monthlyDepreciation()
+     * (which reflects the CURRENT, already-posted net book value, not a
+     * day-one baseline) by an elapsed-month count would give a
+     * nonsensical figure for it.
+     */
+    public function expectedAccumulatedDepreciation(int $monthsElapsed): float
+    {
+        $cappedMonths = min($monthsElapsed, max(1, $this->useful_life_years * 12));
+
+        if ($this->depreciation_method !== 'declining_balance') {
+            return min($this->depreciableBase(), round($this->monthlyDepreciation() * $cappedMonths, 2));
+        }
+
+        $monthlyRate = (2 / max(1, $this->useful_life_years)) / 12;
+        $baseCost = (float) $this->acquisition_cost;
+        $accumulated = 0.0;
+
+        for ($i = 0; $i < $cappedMonths; $i++) {
+            $remaining = max(0, $baseCost - $accumulated - (float) $this->salvage_value);
+
+            if ($remaining <= 0.005) {
+                break;
+            }
+
+            $accumulated += min(round(($baseCost - $accumulated) * $monthlyRate, 2), $remaining);
+        }
+
+        return round($accumulated, 2);
     }
 }

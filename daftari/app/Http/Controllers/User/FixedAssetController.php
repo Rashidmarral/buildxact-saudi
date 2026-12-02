@@ -253,6 +253,7 @@ class FixedAssetController extends Controller
             'acquisition_cost' => ['required', 'numeric', 'min:0.01'],
             'salvage_value' => ['nullable', 'numeric', 'min:0'],
             'useful_life_years' => ['required', 'integer', 'min:1', 'max:100'],
+            'depreciation_method' => ['nullable', Rule::in(FixedAsset::DEPRECIATION_METHODS)],
             'notes' => ['nullable', 'string', 'max:1000'],
             // Never trusted at face value — only ever a hidden field this
             // controller itself wrote onto the create() form; re-verified
@@ -269,6 +270,11 @@ class FixedAssetController extends Controller
         // only applies when the column is omitted from the insert, not
         // when it's present with a NULL value.
         $data['salvage_value'] = $data['salvage_value'] ?? 0;
+        // depreciation_method is nullable, so $request->validate() omits
+        // the key entirely when the request didn't send it at all (as
+        // opposed to sending it blank) — direct array access on a
+        // missing key throws, same lesson as AccountController::update().
+        $data['depreciation_method'] = ($data['depreciation_method'] ?? '') ?: 'straight_line';
 
         return $data;
     }

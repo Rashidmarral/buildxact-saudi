@@ -576,7 +576,7 @@ class CompanyAuditService
             ->get()
             ->filter(function (FixedAsset $asset) use ($to) {
                 $monthsElapsed = min($asset->acquisition_date->diffInMonths($to) + 1, $asset->useful_life_years * 12);
-                $expected = min($asset->depreciableBase(), round($asset->monthlyDepreciation() * $monthsElapsed, 2));
+                $expected = $asset->expectedAccumulatedDepreciation($monthsElapsed);
 
                 return (float) $asset->accumulated_depreciation < $expected - 0.01;
             });

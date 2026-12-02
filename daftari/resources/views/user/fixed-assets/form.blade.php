@@ -96,6 +96,14 @@
                     @error('useful_life_years')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
             </div>
+            <div>
+                <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Depreciation method') }}</label>
+                <select name="depreciation_method" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+                    <option value="straight_line" @selected(old('depreciation_method', $asset->depreciation_method ?? 'straight_line') === 'straight_line')>{{ __('Straight-line') }}</option>
+                    <option value="declining_balance" @selected(old('depreciation_method', $asset->depreciation_method ?? 'straight_line') === 'declining_balance')>{{ __('Declining balance (200%)') }}</option>
+                </select>
+                <p class="text-xs text-slate-400 mt-1">{{ __('Straight-line charges an even amount every month. Declining balance charges a fixed 200%-of-straight-line rate against the remaining (not original) value each month — larger charges early, tapering off over the asset\'s life.') }}</p>
+            </div>
         </div>
 
         <div class="bg-white rounded-xl border border-slate-100 p-6 space-y-4">
