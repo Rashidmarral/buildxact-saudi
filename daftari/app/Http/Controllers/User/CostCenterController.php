@@ -7,6 +7,8 @@ use App\Models\Bill;
 use App\Models\CostCenter;
 use App\Models\CostCenterLink;
 use App\Models\Invoice;
+use App\Models\JournalEntry;
+use App\Services\Accounting\LedgerPostingService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
@@ -184,6 +186,24 @@ class CostCenterController extends Controller
 
         if ($rows !== []) {
             CostCenterLink::insert($rows);
+        }
+
+        // "most expenses today, since nothing yet threads a cost centre
+        // onto a bill or expense posting" — retagging only ever touched
+        // CostCenterLink itself; an already-posted document's own
+        // journal lines kept whatever cost_center_id (or lack of one)
+        // they were stamped with at posting time. Re-stamp each one now,
+        // the same way LedgerPostingService does at posting time, so
+        // Trial Balance Detailed/General Ledger/Journal Export (which all
+        // read cost_center_id directly, unlike profitLossByCostCentre()'s
+        // own invoice-only live fallback) actually reflect the correction.
+        $ledger = app(LedgerPostingService::class);
+        foreach ($documentIds as $id) {
+            $entry = JournalEntry::where('company_id', $companyId)->where('source_type', $data['entity_type'])->where('source_id', $id)->first();
+
+            if ($entry) {
+                $ledger->applyCostCenterLinks($entry, $data['entity_type'], $id);
+            }
         }
 
         return back()->with('status', __(':count :type retagged to the chosen cost center.', ['count' => count($rows), 'type' => $data['entity_type'] === 'invoice' ? __('invoice(s)') : __('bill(s)')]));

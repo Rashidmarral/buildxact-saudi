@@ -12,6 +12,7 @@ use App\Models\BillPayment;
 use App\Models\CardSettlement;
 use App\Models\Client;
 use App\Models\Company;
+use App\Models\CostCenterLink;
 use App\Models\CreditNote;
 use App\Models\CustomsDeclaration;
 use App\Models\DebitNote;
@@ -21,6 +22,7 @@ use App\Models\Income;
 use App\Models\Invoice;
 use App\Models\InvoicePayment;
 use App\Models\JournalEntry;
+use App\Models\JournalEntryLine;
 use App\Models\PaymentMode;
 use App\Models\PaymentVoucher;
 use App\Models\PayrollRun;
@@ -493,7 +495,13 @@ class LedgerPostingService
             }
         }
 
-        return $this->post($company, 'invoice', $invoice->id, __('Invoice :number issued', ['number' => $invoice->invoice_number]), $invoice->issue_date, $lines);
+        $entry = $this->post($company, 'invoice', $invoice->id, __('Invoice :number issued', ['number' => $invoice->invoice_number]), $invoice->issue_date, $lines);
+
+        if ($entry) {
+            $this->applyCostCenterLinks($entry, 'invoice', $invoice->id);
+        }
+
+        return $entry;
     }
 
     public function postCreditNote(CreditNote $creditNote): ?JournalEntry
@@ -738,7 +746,99 @@ class LedgerPostingService
         $lines[] = ['account_id' => $vatInput->id, 'debit' => $vatTotal];
         $lines[] = ['account_id' => $ap->id, 'credit' => $total];
 
-        return $this->post($company, 'bill', $bill->id, __('Bill :number posted', ['number' => $bill->bill_number]), $bill->bill_date, $lines);
+        $entry = $this->post($company, 'bill', $bill->id, __('Bill :number posted', ['number' => $bill->bill_number]), $bill->bill_date, $lines);
+
+        if ($entry) {
+            $this->applyCostCenterLinks($entry, 'bill', $bill->id);
+        }
+
+        return $entry;
+    }
+
+    /**
+     * "most expenses today, since nothing yet threads a cost centre onto
+     * a bill or expense posting" (FinancialReportService::
+     * profitLossByCostCentre()'s own docblock) — CostCenterController
+     * already lets a company tag an Invoice or Bill with one or more cost
+     * centres (CostCenterLink, split by allocation_percent), and can even
+     * require it before sending/posting (cost_center_required_on_sales/
+     * _expenses), but nothing ever carried that tag onto the
+     * JournalEntryLine rows every OTHER cost-centre report
+     * (trialBalanceGrouped(), generalLedger(), journalExport()) actually
+     * reads — only profitLossByCostCentre() had its own special-cased,
+     * invoice-only fallback to CostCenterLink, which this leaves
+     * untouched (it still matters for data posted before this existed).
+     *
+     * Only revenue/expense-type lines are tagged — AR/AP/VAT/inventory
+     * lines are balance-sheet control accounts, not part of any
+     * segment's own P&L. A single link (the overwhelmingly common case)
+     * just stamps cost_center_id directly; two or more only split a
+     * taggable line across them when their allocation_percent values
+     * actually sum to 100% — anything else is left exactly as it was
+     * (unassigned) rather than risk silently wrong proportions. The last
+     * link in a split absorbs whatever rounding remainder is left, so
+     * the split always sums to exactly the original line's amount.
+     *
+     * Also called directly (not just from the two posting paths above)
+     * by CostCenterController::retagPeriod() after it replaces a
+     * document's CostCenterLink rows — an ALREADY-posted invoice/bill's
+     * journal lines otherwise kept their stale (or entirely absent)
+     * cost_center_id forever, since retagging only ever touched
+     * CostCenterLink itself.
+     */
+    public function applyCostCenterLinks(JournalEntry $entry, string $entityType, int $entityId): void
+    {
+        $links = CostCenterLink::where('company_id', $entry->company_id)
+            ->where('entity_type', $entityType)
+            ->where('entity_id', $entityId)
+            ->get();
+
+        if ($links->isEmpty()) {
+            return;
+        }
+
+        $taggableLines = $entry->lines()->with('account')->get()
+            ->filter(fn (JournalEntryLine $line) => in_array($line->account->type, ['revenue', 'expense'], true));
+
+        if ($taggableLines->isEmpty()) {
+            return;
+        }
+
+        if ($links->count() === 1) {
+            $taggableLines->each(fn (JournalEntryLine $line) => $line->update(['cost_center_id' => $links->first()->cost_center_id]));
+
+            return;
+        }
+
+        if (abs(round((float) $links->sum('allocation_percent'), 2) - 100.0) > 0.05) {
+            return;
+        }
+
+        foreach ($taggableLines as $line) {
+            $isDebit = (float) $line->debit > 0;
+            $amount = $isDebit ? (float) $line->debit : (float) $line->credit;
+            $remaining = $amount;
+
+            foreach ($links->values() as $index => $link) {
+                $share = $index === $links->count() - 1 ? $remaining : round($amount * ((float) $link->allocation_percent / 100), 2);
+                $remaining = round($remaining - $share, 2);
+
+                if ($share <= 0.004) {
+                    continue;
+                }
+
+                JournalEntryLine::create([
+                    'journal_entry_id' => $entry->id,
+                    'account_id' => $line->account_id,
+                    'debit' => $isDebit ? $share : 0,
+                    'credit' => $isDebit ? 0 : $share,
+                    'memo' => $line->memo,
+                    'cost_center_id' => $link->cost_center_id,
+                ]);
+            }
+
+            $line->delete();
+        }
     }
 
     /**
