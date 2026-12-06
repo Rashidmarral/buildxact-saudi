@@ -173,12 +173,45 @@ class ItemController extends Controller
         $kitComponents = $data['kit_components'] ?? [];
         unset($data['alt_units'], $data['custom_fields'], $data['kit_components']);
         $data = $this->withImage($request, $data, $item);
+
+        $before = ['name' => $item->name, 'name_ar' => $item->name_ar, 'description' => $item->description];
+
         $item->update($data);
         $this->syncAltUnits($item, $altUnits);
         $item->syncCustomFieldValues($customFields);
         $this->syncKitComponents($item, $kitComponents);
+        $this->resyncDraftDocumentLines($item, $before);
 
         return redirect()->route('app.items.index')->with('status', __('Item updated.'));
+    }
+
+    /**
+     * "if i update name or description of an item it should be
+     * implemented or updated in quotation or invoice" — but only on a
+     * document still being drafted. A quotation already sent to the
+     * client, or an invoice already issued/submitted to ZATCA, keeps its
+     * line text exactly as it was at the time (see the
+     * 2026_09_07_002320 migration's own comment): the snapshot columns
+     * exist specifically so a later rename never retroactively rewrites
+     * a document someone has already seen, the same way a posted ledger
+     * entry is never silently edited after the fact.
+     */
+    private function resyncDraftDocumentLines(Item $item, array $before): void
+    {
+        if ($before['name'] === $item->name && $before['name_ar'] === $item->name_ar && $before['description'] === $item->description) {
+            return;
+        }
+
+        $fresh = ['description' => $item->name, 'name_ar' => $item->name_ar, 'item_description' => $item->description];
+
+        InvoiceItem::where('item_id', $item->id)
+            ->whereHas('invoice', fn ($q) => $q->where('status', 'draft')
+                ->whereDoesntHave('zatcaInvoiceLogs', fn ($q2) => $q2->whereIn('status', ['cleared', 'reported'])))
+            ->update($fresh);
+
+        QuotationItem::where('item_id', $item->id)
+            ->whereHas('quotation', fn ($q) => $q->where('status', 'draft'))
+            ->update($fresh);
     }
 
     private function syncAltUnits(Item $item, array $altUnits): void
