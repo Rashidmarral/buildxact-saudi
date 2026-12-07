@@ -94,6 +94,7 @@ use App\Http\Controllers\User\FxRevaluationController;
 use App\Http\Controllers\User\GlobalSearchController;
 use App\Http\Controllers\User\IncomeCategoryController;
 use App\Http\Controllers\User\IncomeController;
+use App\Http\Controllers\User\IncomeTaxController;
 use App\Http\Controllers\User\InventoryController;
 use App\Http\Controllers\User\InvoiceController;
 use App\Http\Controllers\User\InvoiceTemplateController;
@@ -567,6 +568,15 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
             Route::get('{zakat}', [ZakatController::class, 'show'])->name('show');
             Route::delete('{zakat}', [ZakatController::class, 'destroy'])->name('destroy');
             Route::get('{zakat}/pdf', [ZakatController::class, 'downloadPdf'])->name('pdf');
+        });
+
+        Route::prefix('income-tax')->name('income-tax.')->group(function () {
+            Route::get('/', [IncomeTaxController::class, 'index'])->name('index');
+            Route::get('create', [IncomeTaxController::class, 'create'])->name('create');
+            Route::post('/', [IncomeTaxController::class, 'store'])->name('store');
+            Route::get('{incomeTax}', [IncomeTaxController::class, 'show'])->name('show');
+            Route::delete('{incomeTax}', [IncomeTaxController::class, 'destroy'])->name('destroy');
+            Route::get('{incomeTax}/pdf', [IncomeTaxController::class, 'downloadPdf'])->name('pdf');
         });
 
         Route::resource('fixed-asset-categories', FixedAssetCategoryController::class)->except(['show']);

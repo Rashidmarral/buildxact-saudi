@@ -1053,6 +1053,11 @@ class Company extends Model
         return $this->hasMany(ZakatCalculation::class);
     }
 
+    public function incomeTaxCalculations(): HasMany
+    {
+        return $this->hasMany(IncomeTaxCalculation::class);
+    }
+
     public function vatReturnPeriods(): HasMany
     {
         return $this->hasMany(VatReturnPeriod::class);
