@@ -5,6 +5,7 @@ namespace App\Services\Accounting;
 use App\Exceptions\PeriodLockedException;
 use App\Models\Account;
 use App\Models\AccountMapping;
+use App\Models\AuditLog;
 use App\Models\BankAccount;
 use App\Models\BankTransfer;
 use App\Models\Bill;
@@ -218,9 +219,48 @@ class LedgerPostingService
             ->where('source_id', $sourceId)
             ->get()
             ->each(function (JournalEntry $entry) {
+                $this->auditDeletedEntry($entry);
                 $entry->lines()->delete();
                 $entry->delete();
             });
+    }
+
+    /**
+     * External accounts review finding (EX-16/EX-17): every posting this
+     * method deletes — which is every edit-then-repost, void, and
+     * reversal, since they all route through here — simply vanished from
+     * journal_entries with no trace, leaving an unexplained gap in the
+     * entry-number sequence the next GL export could never account for.
+     * This is the one choke point every deletion passes through, so
+     * logging it here (to the same Activity Log every other delete
+     * already reports to) covers every caller at once, going forward.
+     */
+    private function auditDeletedEntry(JournalEntry $entry): void
+    {
+        $lines = $entry->lines()->with('account')->get()->map(fn ($line) => [
+            'account' => $line->account ? "{$line->account->code} {$line->account->name}" : null,
+            'debit' => (float) $line->debit,
+            'credit' => (float) $line->credit,
+        ])->all();
+
+        AuditLog::record(
+            'journal_entry.delete',
+            $entry,
+            __(':number dated :date (:source): :description', [
+                'number' => $entry->entry_number,
+                'date' => $entry->entry_date->toDateString(),
+                'source' => $entry->source_type,
+                'description' => $entry->description,
+            ]),
+            old: [
+                'entry_number' => $entry->entry_number,
+                'entry_date' => $entry->entry_date->toDateString(),
+                'source_type' => $entry->source_type,
+                'source_id' => $entry->source_id,
+                'description' => $entry->description,
+                'lines' => $lines,
+            ],
+        );
     }
 
     /**

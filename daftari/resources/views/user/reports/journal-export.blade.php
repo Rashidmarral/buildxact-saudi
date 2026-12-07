@@ -6,7 +6,7 @@
 <div class="flex items-start justify-between mb-6">
     <div>
         <h2 class="text-lg font-semibold text-slate-900">{{ __('Journal Export (All Postings)') }}</h2>
-        <p class="text-sm text-slate-500 mt-1">{{ __('Every posting line of the period in one flat list — date, reference, source, account, debit, credit, cost centre, contact, location and user — for auditors and external accountants.') }}</p>
+        <p class="text-sm text-slate-500 mt-1">{{ __('Every posting line of the period in one flat list — date, reference, source, account, debit, credit, cost centre, contact, location, user and when it was actually created — for auditors and external accountants.') }}</p>
     </div>
     <div class="flex items-center gap-2 shrink-0">
         <a href="{{ route('app.reports.journal-export', array_merge(request()->query(), ['export' => 'csv'])) }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Download CSV') }}</a>
@@ -57,6 +57,7 @@
                 <th class="px-4 py-3 font-medium">{{ __('Contact') }}</th>
                 <th class="px-4 py-3 font-medium">{{ __('Location') }}</th>
                 <th class="px-4 py-3 font-medium">{{ __('User') }}</th>
+                <th class="px-4 py-3 font-medium">{{ __('Created at') }}</th>
             </tr>
         </thead>
         <tbody>
@@ -74,9 +75,10 @@
                     <td class="px-4 py-2 text-slate-500">{{ $row['contact'] ?? '—' }}</td>
                     <td class="px-4 py-2 text-slate-500">{{ $row['location'] ?? '—' }}</td>
                     <td class="px-4 py-2 text-slate-500">{{ $row['user'] ?? '—' }}</td>
+                    <td class="px-4 py-2 text-slate-500 whitespace-nowrap">{{ $row['createdAt']->format('Y-m-d H:i') }}</td>
                 </tr>
             @empty
-                <tr><td colspan="12" class="px-5 py-10 text-center text-slate-400">{{ __('No postings in this period.') }}</td></tr>
+                <tr><td colspan="13" class="px-5 py-10 text-center text-slate-400">{{ __('No postings in this period.') }}</td></tr>
             @endforelse
         </tbody>
         @if ($rows->isNotEmpty())
@@ -85,7 +87,7 @@
                     <td class="px-4 py-3" colspan="6">{{ __('Total') }}</td>
                     <td class="px-4 py-3 text-end">{{ number_format($totalDebit, 2) }}</td>
                     <td class="px-4 py-3 text-end">{{ number_format($totalCredit, 2) }}</td>
-                    <td class="px-4 py-3" colspan="4"></td>
+                    <td class="px-4 py-3" colspan="5"></td>
                 </tr>
             </tfoot>
         @endif

@@ -1249,6 +1249,14 @@ class FinancialReportService
                 'contact' => $contact,
                 'location' => $location,
                 'user' => $entry->creator?->name,
+                // External accounts review finding (EX-16/EX-17): a
+                // posting dated weeks or months before it was actually
+                // entered — a back-dated correction — is invisible once
+                // the export only shows the posting date. Surfacing when
+                // the entry was really created lets an auditor spot that
+                // gap themselves instead of discovering it by sequence
+                // number later.
+                'createdAt' => $entry->created_at,
             ];
         })->sortBy('date')->values();
     }

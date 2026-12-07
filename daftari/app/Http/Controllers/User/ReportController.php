@@ -1667,11 +1667,11 @@ class ReportController extends Controller
 
         if ($request->query('export') === 'csv') {
             return $this->csvResponse('journal-export.csv',
-                [__('Date'), __('Reference No'), __('Source'), __('Code'), __('Account'), __('Description'), __('Debit'), __('Credit'), __('Cost centre'), __('Contact'), __('Location'), __('User')],
+                [__('Date'), __('Reference No'), __('Source'), __('Code'), __('Account'), __('Description'), __('Debit'), __('Credit'), __('Cost centre'), __('Contact'), __('Location'), __('User'), __('Created at')],
                 $rows->map(fn (array $r) => [
                     $r['date']->format('Y-m-d'), $r['reference'], $r['source'], $r['code'], $r['account'], $r['description'],
                     $r['debit'] > 0 ? number_format($r['debit'], 2, '.', '') : '', $r['credit'] > 0 ? number_format($r['credit'], 2, '.', '') : '',
-                    $r['costCentre'], $r['contact'], $r['location'], $r['user'],
+                    $r['costCentre'], $r['contact'], $r['location'], $r['user'], $r['createdAt']->format('Y-m-d H:i'),
                 ]));
         }
 

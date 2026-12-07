@@ -31,12 +31,12 @@ class JournalExportExcelExporter
         $sheet->setTitle(__('Journal Export'));
 
         $subtitle = __('Period: :from to :to', ['from' => $period['from']->format('d M Y'), 'to' => $period['to']->format('d M Y')]);
-        $columns = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L'];
+        $columns = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M'];
         $row = $this->writeDocumentHeader($sheet, $company, __('Journal Export (All Postings)'), $subtitle, $columns);
         $headerRow = $row;
 
-        $sheet->fromArray([__('Date'), __('Reference'), __('Source'), __('Code'), __('Account'), __('Description'), __('Debit'), __('Credit'), __('Cost centre'), __('Contact'), __('Location'), __('User')], null, 'A'.$row);
-        $this->styleColumnHeaderRow($sheet, $row, 'A', 'L');
+        $sheet->fromArray([__('Date'), __('Reference'), __('Source'), __('Code'), __('Account'), __('Description'), __('Debit'), __('Credit'), __('Cost centre'), __('Contact'), __('Location'), __('User'), __('Created at')], null, 'A'.$row);
+        $this->styleColumnHeaderRow($sheet, $row, 'A', 'M');
         $row++;
 
         $startRow = $row;
@@ -54,13 +54,14 @@ class JournalExportExcelExporter
             $sheet->setCellValue('J'.$row, $r['contact'] ?? '—');
             $sheet->setCellValue('K'.$row, $r['location'] ?? '—');
             $sheet->setCellValue('L'.$row, $r['user'] ?? '—');
+            $sheet->setCellValue('M'.$row, $r['createdAt']->format('Y-m-d H:i'));
 
             $sheet->getStyle('A'.$row)->getNumberFormat()->setFormatCode('yyyy-mm-dd');
             foreach (['G', 'H'] as $col) {
                 $sheet->getStyle($col.$row)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
                 $sheet->getStyle($col.$row)->getNumberFormat()->setFormatCode(self::NUMBER_FORMAT);
             }
-            $sheet->getStyle('A'.$row.':L'.$row)->getBorders()->getBottom()->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_HAIR)->getColor()->setRGB('E2E8F0');
+            $sheet->getStyle('A'.$row.':M'.$row)->getBorders()->getBottom()->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_HAIR)->getColor()->setRGB('E2E8F0');
             $row++;
         }
 
@@ -70,9 +71,9 @@ class JournalExportExcelExporter
         $sheet->mergeCells('A'.$row.':F'.$row);
         $sheet->setCellValue('G'.$row, $endRow >= $startRow ? "=SUM(G{$startRow}:G{$endRow})" : 0);
         $sheet->setCellValue('H'.$row, $endRow >= $startRow ? "=SUM(H{$startRow}:H{$endRow})" : 0);
-        $this->styleGrandTotalRow($sheet, $row, 'A', 'L');
+        $this->styleGrandTotalRow($sheet, $row, 'A', 'M');
 
-        $this->finishSheet($sheet, $headerRow, ['A' => 11, 'B' => 14, 'C' => 14, 'D' => 10, 'E' => 24, 'F' => 26, 'G' => 13, 'H' => 13, 'I' => 14, 'J' => 16, 'K' => 14, 'L' => 14]);
+        $this->finishSheet($sheet, $headerRow, ['A' => 11, 'B' => 14, 'C' => 14, 'D' => 10, 'E' => 24, 'F' => 26, 'G' => 13, 'H' => 13, 'I' => 14, 'J' => 16, 'K' => 14, 'L' => 14, 'M' => 16]);
 
         return $this->output($spreadsheet);
     }

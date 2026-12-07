@@ -48,12 +48,18 @@ class JournalExportExcelExportTest extends TestCase
         unlink($path);
 
         $totalRow = null;
+        $headerRow = null;
         foreach (range(1, $sheet->getHighestRow()) as $r) {
             if ($sheet->getCell('A'.$r)->getValue() === __('Total')) {
                 $totalRow = $r;
             }
+            if ($sheet->getCell('M'.$r)->getValue() === __('Created at')) {
+                $headerRow = $r;
+            }
         }
         $this->assertNotNull($totalRow);
+        $this->assertNotNull($headerRow, 'The "Created at" column header should be present.');
+        $this->assertSame(now()->format('Y-m-d'), substr((string) $sheet->getCell('M'.($headerRow + 1))->getValue(), 0, 10));
 
         $debitCell = $sheet->getCell('G'.$totalRow);
         $creditCell = $sheet->getCell('H'.$totalRow);

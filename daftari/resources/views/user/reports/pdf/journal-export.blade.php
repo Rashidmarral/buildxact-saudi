@@ -36,6 +36,7 @@
             <th>{{ __('Contact') }}</th>
             <th>{{ __('Location') }}</th>
             <th>{{ __('User') }}</th>
+            <th>{{ __('Created at') }}</th>
         </tr>
     </thead>
     <tbody>
@@ -53,13 +54,14 @@
                 <td>{{ $row['contact'] }}</td>
                 <td>{{ $row['location'] }}</td>
                 <td>{{ $row['user'] }}</td>
+                <td>{{ $row['createdAt']->format('Y-m-d H:i') }}</td>
             </tr>
         @endforeach
         <tr class="total-row">
             <td colspan="6">{{ __('TOTAL') }}</td>
             <td class="num">{{ number_format($totalDebit, 2) }}</td>
             <td class="num">{{ number_format($totalCredit, 2) }}</td>
-            <td colspan="4"></td>
+            <td colspan="5"></td>
         </tr>
     </tbody>
 </table>

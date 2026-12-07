@@ -38,13 +38,15 @@ class JournalExportReportTest extends TestCase
         app(LedgerPostingService::class)->postBillPosted($bill->fresh());
 
         $page = $this->actingAs($owner)->get(route('app.reports.journal-export'));
-        $page->assertOk()->assertSee('SAED EST')->assertSee('bill');
+        $page->assertOk()->assertSee('SAED EST')->assertSee('bill')->assertSee(__('Created at'));
 
         $csv = $this->actingAs($owner)->get(route('app.reports.journal-export', ['export' => 'csv']));
         $csv->assertOk();
         $csvBody = str_replace("\xEF\xBB\xBF", '', $csv->streamedContent());
         $this->assertStringContainsString('SAED EST', $csvBody);
         $this->assertStringContainsString('5000.00', $csvBody);
+        $this->assertStringContainsString('Created at', $csvBody);
+        $this->assertStringContainsString(now()->format('Y-m-d'), $csvBody);
 
         $pdf = $this->actingAs($owner)->get(route('app.reports.journal-export', ['export' => 'pdf']));
         $pdf->assertOk()->assertHeader('Content-Type', 'application/pdf');
