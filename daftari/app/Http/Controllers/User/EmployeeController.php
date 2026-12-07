@@ -12,6 +12,7 @@ use App\Models\Employee;
 use App\Models\EndOfServiceSettlement;
 use App\Services\Accounting\LedgerPostingService;
 use App\Services\Payroll\EndOfServiceCalculator;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +21,48 @@ use Illuminate\Validation\Rule;
 class EmployeeController extends Controller
 {
     use ResolvesPerPage;
+
+    /**
+     * "no end-of-service provision" (external accounts review, EX-14/
+     * CJE-08) — the app only ever computed end-of-service gratuity
+     * (EndOfServiceCalculator, Labor Law Art. 84-87) the moment an
+     * employee was actually terminated, so there was no way to get a
+     * year-end accrual figure for a still-employed staff member without
+     * ending their employment just to see a number. This read-only
+     * preview reuses that exact same calculation, assuming full
+     * entitlement (the standard accrual basis — a provision books what
+     * would be owed if employment ended today, not a resignation-
+     * discounted figure, since no one knows in advance how it will end)
+     * as of a chosen date instead of an actual termination date. Nothing
+     * is posted or changed by viewing this.
+     */
+    public function endOfServiceEstimate(Request $request)
+    {
+        $asOf = $request->filled('as_of') ? Carbon::parse($request->query('as_of'))->endOfDay() : now()->endOfDay();
+        $calculator = new EndOfServiceCalculator;
+
+        $employees = Employee::where('status', 'active')->orderBy('full_name')->get()->map(function (Employee $employee) use ($calculator, $asOf) {
+            $result = $calculator->calculate(
+                (float) $employee->basic_salary,
+                $employee->hire_date,
+                $asOf,
+                EndOfServiceCalculator::REASON_TERMINATION,
+            );
+
+            return (object) [
+                'employee' => $employee,
+                'years_of_service' => $result['years_of_service'],
+                'gratuity_days' => $result['gratuity_days'],
+                'gratuity_amount' => $result['gratuity_amount'],
+            ];
+        });
+
+        return view('user.employees.end-of-service-estimate', [
+            'asOf' => $asOf,
+            'rows' => $employees,
+            'total' => $employees->sum('gratuity_amount'),
+        ]);
+    }
 
     public function index(Request $request)
     {

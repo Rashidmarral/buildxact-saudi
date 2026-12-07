@@ -728,6 +728,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
     });
 
     Route::middleware(['permission:payroll', 'module:payroll'])->group(function () {
+        Route::get('employees/end-of-service-estimate', [EmployeeController::class, 'endOfServiceEstimate'])->name('employees.end-of-service-estimate');
         Route::resource('employees', EmployeeController::class)->except(['show']);
         Route::post('employees/{employee}/terminate', [EmployeeController::class, 'terminate'])->name('employees.terminate');
 
