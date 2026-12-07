@@ -50,6 +50,9 @@
                     <th class="py-2 pe-3 font-medium text-end w-32">{{ __('Debit') }}</th>
                     <th class="py-2 pe-3 font-medium text-end w-32">{{ __('Credit') }}</th>
                     <th class="py-2 pe-3 font-medium">{{ __('Memo') }}</th>
+                    @if ($costCenters->isNotEmpty())
+                        <th class="py-2 pe-3 font-medium">{{ __('Cost centre') }}</th>
+                    @endif
                     <th class="py-2 w-8"></th>
                 </tr>
             </thead>
@@ -59,7 +62,7 @@
                     <td class="py-2 pe-3">{{ __('Total') }}</td>
                     <td class="py-2 pe-3 text-end" id="total-debit">0.00</td>
                     <td class="py-2 pe-3 text-end" id="total-credit">0.00</td>
-                    <td colspan="2"></td>
+                    <td colspan="{{ $costCenters->isNotEmpty() ? 3 : 2 }}"></td>
                 </tr>
             </tfoot>
         </table>
@@ -69,6 +72,7 @@
 
 <script>
 const accounts = @json($accounts->map(fn ($a) => ['id' => $a->id, 'label' => $a->code.' — '.$a->name]));
+const costCenters = @json($costCenters->map(fn ($cc) => ['id' => $cc->id, 'label' => $cc->label()]));
 
 const tbody = document.getElementById('lines-body');
 let rowIndex = 0;
@@ -85,6 +89,10 @@ function accountOptions() {
     return accounts.map(a => `<option value="${a.id}">${escapeHtml(a.label)}</option>`).join('');
 }
 
+function costCenterOptions() {
+    return costCenters.map(c => `<option value="${c.id}">${escapeHtml(c.label)}</option>`).join('');
+}
+
 function addRow(prefill) {
     const idx = rowIndex++;
     const tr = document.createElement('tr');
@@ -99,13 +107,22 @@ function addRow(prefill) {
         <td class="py-2 pe-3"><input type="number" step="0.01" min="0" name="lines[${idx}][debit]" data-role="debit" value="${prefill?.debit ?? ''}" class="w-full rounded-lg border border-slate-200 text-end text-sm focus:border-brand-500 focus:ring-brand-500"></td>
         <td class="py-2 pe-3"><input type="number" step="0.01" min="0" name="lines[${idx}][credit]" data-role="credit" value="${prefill?.credit ?? ''}" class="w-full rounded-lg border border-slate-200 text-end text-sm focus:border-brand-500 focus:ring-brand-500"></td>
         <td class="py-2 pe-3"><input type="text" name="lines[${idx}][memo]" value="${escapeHtml(prefill?.memo ?? '')}" class="w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500"></td>
+        ${costCenters.length > 0 ? `<td class="py-2 pe-3">
+            <select name="lines[${idx}][cost_center_id]" class="w-full">
+                <option value="">${@json(__('None'))}</option>
+                ${costCenterOptions()}
+            </select>
+        </td>` : ''}
         <td class="py-2 text-end"><button type="button" class="remove-row text-slate-400 hover:text-red-600">✕</button></td>
     `;
     tbody.appendChild(tr);
 
-    const accountSelect = tr.querySelector('select');
+    const [accountSelect, costCenterSelect] = tr.querySelectorAll('select');
     if (prefill?.account_id) {
         accountSelect.value = String(prefill.account_id);
+    }
+    if (prefill?.cost_center_id && costCenterSelect) {
+        costCenterSelect.value = String(prefill.cost_center_id);
     }
     // "31 blade files app-wide use a bare <select> for account_id with
     // no type-ahead library" — this session's own earlier work (per-

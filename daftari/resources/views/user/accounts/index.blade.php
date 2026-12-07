@@ -41,7 +41,10 @@
         <h2 class="text-lg font-semibold text-slate-900">{{ __('Chart of Accounts') }}</h2>
         <p class="text-sm text-slate-500 mt-1">{{ __('Manage ledger accounts and required accounting mappings.') }}</p>
     </div>
-    <button type="button" onclick="document.getElementById('add-account-modal').showModal()" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">+ {{ __('Add Account') }}</button>
+    <div class="flex items-center gap-2">
+        <a href="{{ route('app.accounts.export', request()->query()) }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Export CSV') }}</a>
+        <button type="button" onclick="document.getElementById('add-account-modal').showModal()" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">+ {{ __('Add Account') }}</button>
+    </div>
 </div>
 
 <form method="GET" class="bg-white rounded-xl border border-slate-100 p-4 mb-6 flex flex-wrap items-center gap-3">

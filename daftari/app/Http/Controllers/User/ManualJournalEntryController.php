@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\User\Concerns\EnforcesApprovalSeparation;
 use App\Models\Account;
 use App\Models\AuditLog;
+use App\Models\CostCenter;
 use App\Models\JournalEntry;
 use App\Models\PendingManualJournalEntry;
 use App\Services\Accounting\LedgerPostingService;
@@ -38,6 +39,7 @@ class ManualJournalEntryController extends Controller
     public function create(Request $request)
     {
         $accounts = Auth::user()->company->accounts()->where('is_active', true)->orderBy('code')->get();
+        $costCenters = CostCenter::where('is_active', true)->orderBy('name')->get();
 
         $prefillLines = [];
         $prefillDescription = null;
@@ -55,12 +57,14 @@ class ManualJournalEntryController extends Controller
                     'debit' => (float) $line->debit ?: null,
                     'credit' => (float) $line->credit ?: null,
                     'memo' => $line->memo,
+                    'cost_center_id' => $line->cost_center_id,
                 ])->all();
             }
         }
 
         return view('user.journals.manual-create', [
             'accounts' => $accounts,
+            'costCenters' => $costCenters,
             'prefillLines' => $prefillLines,
             'prefillDescription' => $prefillDescription,
         ]);
@@ -79,6 +83,7 @@ class ManualJournalEntryController extends Controller
             'lines.*.debit' => ['nullable', 'numeric', 'min:0'],
             'lines.*.credit' => ['nullable', 'numeric', 'min:0'],
             'lines.*.memo' => ['nullable', 'string', 'max:255'],
+            'lines.*.cost_center_id' => ['nullable', Rule::exists('cost_centers', 'id')->where('company_id', $companyId)->where('is_active', true)],
         ]);
 
         // Defense in depth: the JS form only ever exposes one active field

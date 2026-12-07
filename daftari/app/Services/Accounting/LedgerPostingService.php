@@ -173,6 +173,7 @@ class LedgerPostingService
                     'debit' => $line['debit'] ?? 0,
                     'credit' => $line['credit'] ?? 0,
                     'memo' => $line['memo'] ?? null,
+                    'cost_center_id' => $line['cost_center_id'] ?? null,
                 ]);
             }
 

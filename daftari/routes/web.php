@@ -514,6 +514,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
 
         Route::prefix('accounts')->name('accounts.')->group(function () {
             Route::get('/', [AccountController::class, 'index'])->name('index');
+            Route::get('export', [AccountController::class, 'exportCsv'])->name('export');
             Route::post('/', [AccountController::class, 'store'])->name('store');
             Route::put('{account}', [AccountController::class, 'update'])->name('update');
             Route::delete('{account}', [AccountController::class, 'destroy'])->name('destroy');

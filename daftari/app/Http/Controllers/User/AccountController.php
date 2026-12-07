@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\User;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\User\Concerns\ExportsCsv;
 use App\Models\Account;
 use App\Models\AccountMapping;
 use App\Models\AccountMappingBranchOverride;
@@ -16,6 +17,8 @@ use Illuminate\Validation\Rule;
 
 class AccountController extends Controller
 {
+    use ExportsCsv;
+
     private const TYPES = ['asset', 'liability', 'equity', 'revenue', 'expense'];
 
     /**
@@ -55,6 +58,50 @@ class AccountController extends Controller
         'Current Liabilities', 'Non-current Liabilities',
         'Cost of Goods Sold', 'Operating Expenses', 'Other Income',
     ];
+
+    /**
+     * "Re-export the general ledger... plus the chart of accounts"
+     * (external accounts review, EX-16/Close action #2) — the Chart of
+     * Accounts page had no export at all, only the on-screen list,
+     * which an external reviewer can't easily work with. Respects
+     * whatever search/type/show_inactive filter is currently applied,
+     * same as every other list export in this app.
+     */
+    public function exportCsv(Request $request)
+    {
+        $company = Auth::user()->company;
+
+        $accounts = $company->accounts()
+            ->when($request->filled('search'), fn ($q) => $q->where(fn ($q2) => $q2
+                ->where('name', 'like', '%'.$request->query('search').'%')
+                ->orWhere('name_ar', 'like', '%'.$request->query('search').'%')
+                ->orWhere('code', 'like', '%'.$request->query('search').'%')))
+            ->when($request->filled('type'), fn ($q) => $q->where('type', $request->query('type')))
+            ->when(! $request->boolean('show_inactive'), fn ($q) => $q->where('is_active', true))
+            ->orderBy('code')
+            ->get();
+
+        $balancesByAccountId = JournalEntryLine::whereIn('account_id', $accounts->pluck('id'))
+            ->selectRaw('account_id, SUM(debit) as total_debit, SUM(credit) as total_credit')
+            ->groupBy('account_id')
+            ->get()
+            ->keyBy('account_id');
+
+        return $this->csvResponse('chart-of-accounts.csv',
+            [__('Code'), __('Name'), __('Name (Arabic)'), __('Type'), __('Category'), __('Normal balance'), __('Status'), __('Balance')],
+            $accounts->map(function (Account $account) use ($balancesByAccountId) {
+                $totals = $balancesByAccountId->get($account->id);
+                $debit = (float) ($totals->total_debit ?? 0);
+                $credit = (float) ($totals->total_credit ?? 0);
+                $balance = $account->normal_balance === 'debit' ? $debit - $credit : $credit - $debit;
+
+                return [
+                    $account->code, $account->name, $account->name_ar, $account->type, $account->category,
+                    $account->normal_balance, $account->is_active ? __('Active') : __('Inactive'),
+                    number_format($balance, 2, '.', ''),
+                ];
+            }));
+    }
 
     public function index(Request $request)
     {
