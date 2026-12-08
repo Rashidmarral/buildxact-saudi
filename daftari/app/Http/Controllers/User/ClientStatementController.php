@@ -49,6 +49,9 @@ class ClientStatementController extends Controller
         $client->load('collectionNotes.creator');
         $period = $this->resolvePeriod($request);
         $project = $request->filled('project_id') ? Project::find($request->integer('project_id')) : null;
+        $company = Auth::user()->company;
+        $currencies = $this->availableCurrencies($client, $company);
+        $currency = $this->resolveCurrency($request, $currencies, $company);
 
         return view('user.client-statements.show', [
             'client' => $client,
@@ -57,7 +60,9 @@ class ClientStatementController extends Controller
             'project' => $project,
             'poReference' => $request->query('po_reference'),
             'requisitionReference' => $request->query('requisition_reference'),
-        ] + $this->buildStatement($client, $period, $project));
+            'currencies' => $currencies,
+            'currency' => $currency,
+        ] + $this->buildStatement($client, $period, $project, $currency, $company));
     }
 
     public function pdf(Client $client, Request $request, MpdfRenderer $renderer)
@@ -65,8 +70,9 @@ class ClientStatementController extends Controller
         $period = $this->resolvePeriod($request);
         $project = $request->filled('project_id') ? Project::find($request->integer('project_id')) : null;
         $company = Auth::user()->company;
+        $currency = $this->resolveCurrency($request, $this->availableCurrencies($client, $company), $company);
 
-        $data = $this->buildStatement($client, $period, $project);
+        $data = $this->buildStatement($client, $period, $project, $currency, $company);
 
         $pdf = $renderer->render('documents.print.client-statement-pdf', [
             'company' => $company,
@@ -75,6 +81,7 @@ class ClientStatementController extends Controller
             'project' => $project,
             'poReference' => $request->query('po_reference'),
             'requisitionReference' => $request->query('requisition_reference'),
+            'currency' => $currency,
             'template' => $company->defaultTemplateFor('client_statement'),
         ] + $data);
 
@@ -101,7 +108,8 @@ class ClientStatementController extends Controller
         $period = $this->resolvePeriod($request);
         $project = $request->filled('project_id') ? Project::find($request->integer('project_id')) : null;
         $company = Auth::user()->company;
-        $data = $this->buildStatement($client, $period, $project);
+        $currency = $this->resolveCurrency($request, $this->availableCurrencies($client, $company), $company);
+        $data = $this->buildStatement($client, $period, $project, $currency, $company);
 
         $pdf = $renderer->render('documents.print.client-statement-pdf', [
             'company' => $company,
@@ -110,22 +118,35 @@ class ClientStatementController extends Controller
             'project' => $project,
             'poReference' => $request->query('po_reference'),
             'requisitionReference' => $request->query('requisition_reference'),
+            'currency' => $currency,
             'template' => $company->defaultTemplateFor('client_statement'),
         ] + $data);
 
         $mailService->applyFor($company);
-        Mail::to($recipient)->send(new StatementMail($client, $company, $data['closingBalance'], $pdf));
+        Mail::to($recipient)->send(new StatementMail($client, $company, $data['closingBalance'], $pdf, $currency));
 
         return back()->with('status', __('Statement emailed to :email.', ['email' => $recipient]));
     }
 
     /**
+     * Every invoice/payment/credit-debit-note total below is folded
+     * straight into one running balance with no currency conversion — a
+     * client billed in more than one currency previously got a statement
+     * that silently summed, say, SAR totals and USD totals together into
+     * one meaningless number (and displayed every row with the base
+     * currency's symbol regardless, via Money::format()'s own default).
+     * This now builds the statement for exactly one currency at a time —
+     * the only presentation that's ever meaningful for a document a
+     * company hands a client to justify a balance, matching how a bank
+     * statement never blends currencies into one total either.
+     *
      * @return array{openingBalance: float, closingBalance: float, totalInvoiced: float, totalReceived: float, totalCredited: float, totalDebited: float, invoiceRows: \Illuminate\Support\Collection, paymentRows: \Illuminate\Support\Collection, ledgerRows: \Illuminate\Support\Collection}
      */
-    private function buildStatement(Client $client, array $period, ?Project $project): array
+    private function buildStatement(Client $client, array $period, ?Project $project, string $currency, \App\Models\Company $company): array
     {
         $invoices = $client->invoices()
             ->whereNotIn('status', ['draft', 'cancelled'])
+            ->where('currency', $currency)
             ->when($project, fn ($q) => $q->where('project_id', $project->id))
             ->with(['items', 'invoicePayments', 'creditNotes' => fn ($q) => $q->where('status', 'issued'), 'debitNotes' => fn ($q) => $q->where('status', 'issued')])
             ->orderBy('issue_date')
@@ -135,8 +156,10 @@ class ClientStatementController extends Controller
         // migrating an existing business relationship into the system) —
         // real money owed regardless of which period is being viewed, so
         // it always seeds the opening balance rather than only applying
-        // when the period happens to start "at the beginning".
-        $openingBalance = (float) $client->initial_balance;
+        // when the period happens to start "at the beginning". It carries
+        // no currency of its own, so it only ever applies to the
+        // company's own base-currency view of the statement.
+        $openingBalance = $currency === $company->currency ? (float) $client->initial_balance : 0.0;
         $invoiceRows = collect();
         $paymentRows = collect();
         $ledgerRows = collect();
@@ -258,5 +281,30 @@ class ClientStatementController extends Controller
             'partially_paid' => __('Partially paid'),
             default => __('Unpaid'),
         };
+    }
+
+    /**
+     * Every currency this client has actually been invoiced in, plus the
+     * company's own base currency even if this client has no invoices
+     * yet at all — that's always a valid, selectable option.
+     */
+    private function availableCurrencies(Client $client, \App\Models\Company $company): array
+    {
+        $used = $client->invoices()
+            ->whereNotIn('status', ['draft', 'cancelled'])
+            ->distinct()
+            ->pluck('currency')
+            ->filter()
+            ->values()
+            ->all();
+
+        return collect([$company->currency, ...$used])->unique()->sort()->values()->all();
+    }
+
+    private function resolveCurrency(Request $request, array $availableCurrencies, \App\Models\Company $company): string
+    {
+        $requested = $request->query('currency');
+
+        return $requested && in_array($requested, $availableCurrencies, true) ? $requested : $company->currency;
     }
 }

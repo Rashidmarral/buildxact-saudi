@@ -35,6 +35,7 @@ class StatementMail extends Mailable implements ShouldQueue
         public readonly Company $company,
         public readonly float $closingBalance,
         string $pdfBinary,
+        public readonly ?string $currency = null,
     ) {
         $this->pdfBase64 = base64_encode($pdfBinary);
     }
@@ -57,6 +58,7 @@ class StatementMail extends Mailable implements ShouldQueue
                 'client' => $this->client,
                 'company' => $this->company,
                 'closingBalance' => $this->closingBalance,
+                'currency' => $this->currency ?? $this->company->currency,
             ],
         );
     }

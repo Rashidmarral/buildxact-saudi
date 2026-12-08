@@ -128,11 +128,11 @@
 
 <table class="summary-table">
     <tr>
-        <td><div class="k">{{ __('Total invoiced') }}</div><div class="v v-invoiced">{{ \App\Support\Money::format($totalInvoiced) }}</div></td>
-        <td><div class="k">{{ __('Total received') }}</div><div class="v v-received">{{ \App\Support\Money::format($totalReceived) }}</div></td>
+        <td><div class="k">{{ __('Total invoiced') }}</div><div class="v v-invoiced">{{ \App\Support\Money::format($totalInvoiced, $currency) }}</div></td>
+        <td><div class="k">{{ __('Total received') }}</div><div class="v v-received">{{ \App\Support\Money::format($totalReceived, $currency) }}</div></td>
         <td>
             <div class="k">{{ __('Balance due') }}</div>
-            <div class="v v-due">{{ \App\Support\Money::format($closingBalance) }}</div>
+            <div class="v v-due">{{ \App\Support\Money::format($closingBalance, $currency) }}</div>
             <div class="muted ar" style="margin-top: 2px;">الرصيد المتبقي المستحق</div>
         </td>
     </tr>
@@ -168,14 +168,14 @@
                 <td>{{ $row['date']->format('d M Y') }}</td>
                 <td>{{ $row['description'] ?: '—' }}</td>
                 <td class="{{ $row['status_label'] === __('Paid') ? 'status-paid' : ($row['status_label'] === __('Overdue') ? 'status-overdue' : 'status-unpaid') }}">{{ strtoupper($row['status_label']) }}</td>
-                <td class="num">{{ \App\Support\Money::format($row['total']) }}</td>
+                <td class="num">{{ \App\Support\Money::format($row['total'], $currency) }}</td>
             </tr>
         @empty
             <tr><td colspan="5" class="muted" style="text-align: center; padding: 14px;">{{ __('No invoices in this period.') }}</td></tr>
         @endforelse
         <tr class="total-row">
             <td colspan="4">{{ __('TOTAL INVOICED') }}</td>
-            <td class="num">{{ \App\Support\Money::format($totalInvoiced) }}</td>
+            <td class="num">{{ \App\Support\Money::format($totalInvoiced, $currency) }}</td>
         </tr>
     </tbody>
 </table>
@@ -203,14 +203,14 @@
                 <td>{{ $row['date']->format('d M Y') }}</td>
                 <td>{{ $row['invoice_number'] }}</td>
                 <td>{{ $row['method'] ? ucfirst(str_replace('_', ' ', $row['method'])) : '—' }}</td>
-                <td class="num">{{ \App\Support\Money::format($row['amount']) }}</td>
+                <td class="num">{{ \App\Support\Money::format($row['amount'], $currency) }}</td>
             </tr>
         @empty
             <tr><td colspan="5" class="muted" style="text-align: center; padding: 14px;">{{ __('No payments received in this period.') }}</td></tr>
         @endforelse
         <tr class="total-row">
             <td colspan="4">{{ __('TOTAL RECEIVED') }}</td>
-            <td class="num">{{ \App\Support\Money::format($totalReceived) }}</td>
+            <td class="num">{{ \App\Support\Money::format($totalReceived, $currency) }}</td>
         </tr>
     </tbody>
 </table>
@@ -235,16 +235,16 @@
     <tbody>
         <tr>
             <td colspan="5" class="muted" style="font-style: italic;">{{ __('Opening balance') }}</td>
-            <td class="num" style="font-weight: bold;">{{ \App\Support\Money::format($openingBalance) }}</td>
+            <td class="num" style="font-weight: bold;">{{ \App\Support\Money::format($openingBalance, $currency) }}</td>
         </tr>
         @foreach ($ledgerRows as $row)
             <tr>
                 <td>{{ $row['date']->format('d M Y') }}</td>
                 <td>{{ $row['reference'] }}</td>
                 <td>{{ $row['description'] }}</td>
-                <td class="num">{{ $row['invoiced'] > 0 ? \App\Support\Money::format($row['invoiced']) : '' }}</td>
-                <td class="num" style="color: #0f766e;">{{ $row['paid'] > 0 ? \App\Support\Money::format($row['paid']) : '' }}</td>
-                <td class="num" style="font-weight: bold;">{{ \App\Support\Money::format($row['balance']) }}</td>
+                <td class="num">{{ $row['invoiced'] > 0 ? \App\Support\Money::format($row['invoiced'], $currency) : '' }}</td>
+                <td class="num" style="color: #0f766e;">{{ $row['paid'] > 0 ? \App\Support\Money::format($row['paid'], $currency) : '' }}</td>
+                <td class="num" style="font-weight: bold;">{{ \App\Support\Money::format($row['balance'], $currency) }}</td>
             </tr>
         @endforeach
     </tbody>
@@ -257,7 +257,7 @@
             <div class="sub">{{ __('Invoiced :invoiced - Received :received', ['invoiced' => number_format($totalInvoiced, 2), 'received' => number_format($totalReceived, 2)]) }}</div>
         </td>
         <td style="width: 40%; text-align: right;">
-            <div class="v">{{ \App\Support\Money::format($closingBalance) }}</div>
+            <div class="v">{{ \App\Support\Money::format($closingBalance, $currency) }}</div>
         </td>
     </tr>
 </table>

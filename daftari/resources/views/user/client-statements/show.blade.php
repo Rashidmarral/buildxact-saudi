@@ -10,11 +10,11 @@
         <p class="text-sm text-slate-500 mt-1">{{ __('Statement of Account') }} — {{ $client->client_code }}</p>
     </div>
     <div class="flex items-center gap-2 shrink-0">
-        <form method="POST" action="{{ route('app.client-statements.email', array_merge(['client' => $client], request()->only('period', 'from', 'to', 'project_id', 'po_reference', 'requisition_reference'))) }}">
+        <form method="POST" action="{{ route('app.client-statements.email', array_merge(['client' => $client], request()->only('period', 'from', 'to', 'project_id', 'po_reference', 'requisition_reference', 'currency'))) }}">
             @csrf
             <button type="submit" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Email to client') }}</button>
         </form>
-        <a href="{{ route('app.client-statements.pdf', array_merge(['client' => $client], request()->only('period', 'from', 'to', 'project_id', 'po_reference', 'requisition_reference'))) }}" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Download PDF') }}</a>
+        <a href="{{ route('app.client-statements.pdf', array_merge(['client' => $client], request()->only('period', 'from', 'to', 'project_id', 'po_reference', 'requisition_reference', 'currency'))) }}" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Download PDF') }}</a>
     </div>
 </div>
 
@@ -61,6 +61,17 @@
             </select>
         </div>
     @endif
+    @if (count($currencies) > 1)
+        <div>
+            <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Currency') }}</label>
+            <select name="currency" onchange="this.form.submit()" class="mt-1 rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
+                @foreach ($currencies as $c)
+                    <option value="{{ $c }}" @selected($currency === $c)>{{ $c }}</option>
+                @endforeach
+            </select>
+            <p class="text-xs text-slate-400 mt-1">{{ __('This client has invoices in more than one currency — amounts can only be totaled one currency at a time.') }}</p>
+        </div>
+    @endif
     <div>
         <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Purchase order (optional)') }}</label>
         <input type="text" name="po_reference" value="{{ $poReference }}" placeholder="{{ __('e.g. PO 25-6121') }}" class="mt-1 rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
@@ -75,15 +86,15 @@
 <div class="grid sm:grid-cols-3 gap-4 mb-6">
     <div class="bg-white rounded-xl border border-slate-100 p-5">
         <p class="text-xs text-slate-400">{{ __('Total invoiced') }}</p>
-        <p class="text-xl font-bold text-slate-900 mt-1">{{ \App\Support\Money::format($totalInvoiced) }}</p>
+        <p class="text-xl font-bold text-slate-900 mt-1">{{ \App\Support\Money::format($totalInvoiced, $currency) }}</p>
     </div>
     <div class="bg-white rounded-xl border border-slate-100 p-5">
         <p class="text-xs text-slate-400">{{ __('Total received') }}</p>
-        <p class="text-xl font-bold text-emerald-600 mt-1">{{ \App\Support\Money::format($totalReceived) }}</p>
+        <p class="text-xl font-bold text-emerald-600 mt-1">{{ \App\Support\Money::format($totalReceived, $currency) }}</p>
     </div>
     <div class="bg-white rounded-xl border border-slate-100 p-5">
         <p class="text-xs text-slate-400">{{ __('Balance due') }}</p>
-        <p class="text-xl font-bold {{ $closingBalance > 0 ? 'text-amber-600' : 'text-slate-900' }} mt-1">{{ \App\Support\Money::format($closingBalance) }}</p>
+        <p class="text-xl font-bold {{ $closingBalance > 0 ? 'text-amber-600' : 'text-slate-900' }} mt-1">{{ \App\Support\Money::format($closingBalance, $currency) }}</p>
     </div>
 </div>
 
@@ -114,12 +125,12 @@
                             @endphp
                             <span class="inline-block rounded-full px-2.5 py-1 text-xs font-medium {{ $statusColors[$row['status_label']] ?? 'bg-slate-100 text-slate-600' }}">{{ $row['status_label'] }}</span>
                         </td>
-                        <td class="px-6 py-3 text-end font-medium">{{ \App\Support\Money::format($row['total']) }}</td>
+                        <td class="px-6 py-3 text-end font-medium">{{ \App\Support\Money::format($row['total'], $currency) }}</td>
                     </tr>
                 @endforeach
                 <tr class="font-semibold bg-slate-50">
                     <td class="px-6 py-3" colspan="4">{{ __('Total invoiced') }}</td>
-                    <td class="px-6 py-3 text-end">{{ \App\Support\Money::format($totalInvoiced) }}</td>
+                    <td class="px-6 py-3 text-end">{{ \App\Support\Money::format($totalInvoiced, $currency) }}</td>
                 </tr>
             </tbody>
         </table>
@@ -148,12 +159,12 @@
                         <td class="px-6 py-3">{{ $row['date']->format('Y-m-d') }}</td>
                         <td class="px-6 py-3 font-medium text-slate-700">{{ $row['invoice_number'] }}</td>
                         <td class="px-6 py-3 text-slate-500">{{ $row['method'] ?: '—' }}</td>
-                        <td class="px-6 py-3 text-end font-medium">{{ \App\Support\Money::format($row['amount']) }}</td>
+                        <td class="px-6 py-3 text-end font-medium">{{ \App\Support\Money::format($row['amount'], $currency) }}</td>
                     </tr>
                 @endforeach
                 <tr class="font-semibold bg-slate-50">
                     <td class="px-6 py-3" colspan="4">{{ __('Total received') }}</td>
-                    <td class="px-6 py-3 text-end">{{ \App\Support\Money::format($totalReceived) }}</td>
+                    <td class="px-6 py-3 text-end">{{ \App\Support\Money::format($totalReceived, $currency) }}</td>
                 </tr>
             </tbody>
         </table>
@@ -176,23 +187,23 @@
         <tbody>
             <tr class="border-b border-slate-50 text-slate-400 italic">
                 <td class="px-6 py-3" colspan="5">{{ __('Opening balance') }}</td>
-                <td class="px-6 py-3 text-end">{{ \App\Support\Money::format($openingBalance) }}</td>
+                <td class="px-6 py-3 text-end">{{ \App\Support\Money::format($openingBalance, $currency) }}</td>
             </tr>
             @foreach ($ledgerRows as $row)
                 <tr class="border-b border-slate-50 last:border-0">
                     <td class="px-6 py-3">{{ $row['date']->format('Y-m-d') }}</td>
                     <td class="px-6 py-3 font-medium text-slate-700">{{ $row['reference'] }}</td>
                     <td class="px-6 py-3 text-slate-500">{{ $row['description'] }}</td>
-                    <td class="px-6 py-3 text-end">{{ $row['invoiced'] > 0 ? \App\Support\Money::format($row['invoiced']) : '—' }}</td>
-                    <td class="px-6 py-3 text-end text-emerald-600">{{ $row['paid'] > 0 ? \App\Support\Money::format($row['paid']) : '—' }}</td>
-                    <td class="px-6 py-3 text-end font-semibold">{{ \App\Support\Money::format($row['balance']) }}</td>
+                    <td class="px-6 py-3 text-end">{{ $row['invoiced'] > 0 ? \App\Support\Money::format($row['invoiced'], $currency) : '—' }}</td>
+                    <td class="px-6 py-3 text-end text-emerald-600">{{ $row['paid'] > 0 ? \App\Support\Money::format($row['paid'], $currency) : '—' }}</td>
+                    <td class="px-6 py-3 text-end font-semibold">{{ \App\Support\Money::format($row['balance'], $currency) }}</td>
                 </tr>
             @endforeach
         </tbody>
     </table>
     <div class="flex items-center justify-between px-6 py-4 bg-amber-50 rounded-b-xl">
         <p class="text-sm font-semibold text-amber-900">{{ __('Closing balance due as of :date', ['date' => now()->format('d M Y')]) }}</p>
-        <p class="text-xl font-bold text-amber-900">{{ \App\Support\Money::format($closingBalance) }}</p>
+        <p class="text-xl font-bold text-amber-900">{{ \App\Support\Money::format($closingBalance, $currency) }}</p>
     </div>
 </div>
 @endsection

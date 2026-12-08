@@ -8,7 +8,7 @@
 @component('mail::table')
 | | |
 |:---|---:|
-| **{{ $closingBalance < 0 ? __('Credit balance') : __('Balance due') }}** | **{{ \App\Support\Money::format(abs($closingBalance)) }}** |
+| **{{ $closingBalance < 0 ? __('Credit balance') : __('Balance due') }}** | **{{ \App\Support\Money::format(abs($closingBalance), $currency) }}** |
 @endcomponent
 
 {{ __('Please contact us if you have any questions about this statement.') }}
