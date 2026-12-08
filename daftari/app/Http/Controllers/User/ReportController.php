@@ -1056,9 +1056,17 @@ class ReportController extends Controller
         $company = Auth::user()->company;
         $period = $this->resolvePeriod($request);
 
+        // Scoped to the company's own base currency — same reasoning as
+        // the Customer/Supplier Balance Summary and Aging reports: this
+        // report sums line totals, discounts, and VAT across every
+        // invoice into one company-wide total, so a foreign-currency
+        // invoice would otherwise blend its raw numbers in. A company's
+        // foreign-currency sales are reviewed on that client's own
+        // Account Statement instead.
         $items = collect();
         Invoice::with('items', 'client', 'salesperson')
             ->whereBetween('issue_date', [$period['from'], $period['to']])
+            ->where('currency', $company->currency)
             ->when($request->filled('client_id'), fn ($q) => $q->where('client_id', $request->query('client_id')))
             ->when($request->filled('salesperson_id'), fn ($q) => $q->where('salesperson_id', $request->query('salesperson_id')))
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->query('status')))
@@ -1148,12 +1156,20 @@ class ReportController extends Controller
         $company = Auth::user()->company;
         $period = $this->resolvePeriod($request);
 
+        // Scoped to the company's own base currency — same reasoning as
+        // sales() above: this report sums sales/purchase totals across
+        // every invoice and bill into one company-wide figure per month,
+        // so a foreign-currency document would otherwise blend its raw
+        // numbers in regardless of which side of the business it came
+        // from.
         $sales = Invoice::whereBetween('issue_date', [$period['from'], $period['to']])
             ->whereNotIn('status', ['draft', 'cancelled'])
+            ->where('currency', $company->currency)
             ->get(['issue_date', 'total']);
 
         $purchases = Bill::whereBetween('bill_date', [$period['from'], $period['to']])
             ->where('status', 'posted')
+            ->where('currency', $company->currency)
             ->get(['bill_date', 'total']);
 
         $months = collect();
