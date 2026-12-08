@@ -15,7 +15,7 @@
                 @csrf
                 <button type="submit" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Post bill') }}</button>
             </form>
-        @elseif ($bill->status === 'pending_approval')
+        @elseif ($bill->status === 'pending_approval' && auth()->user()->hasPermission('approvals'))
             <form method="POST" action="{{ route('app.bills.approve', $bill) }}">
                 @csrf
                 <button type="submit" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Approve & post') }}</button>

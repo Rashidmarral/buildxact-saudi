@@ -68,15 +68,19 @@
                 </table>
 
                 <div class="flex items-center gap-3">
-                    <form method="POST" action="{{ route('app.journals.pending.approve', $entry) }}">
-                        @csrf
-                        <button type="submit" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Approve & post') }}</button>
-                    </form>
-                    <form method="POST" action="{{ route('app.journals.pending.reject', $entry) }}" class="flex items-center gap-2" onsubmit="return confirm('{{ __('Reject this journal entry?') }}')">
-                        @csrf
-                        <input type="text" name="rejection_reason" placeholder="{{ __('Reason (optional)') }}" class="rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
-                        <button type="submit" class="rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 hover:border-red-300">{{ __('Reject') }}</button>
-                    </form>
+                    @if (auth()->user()->hasPermission('approvals'))
+                        <form method="POST" action="{{ route('app.journals.pending.approve', $entry) }}">
+                            @csrf
+                            <button type="submit" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Approve & post') }}</button>
+                        </form>
+                        <form method="POST" action="{{ route('app.journals.pending.reject', $entry) }}" class="flex items-center gap-2" onsubmit="return confirm('{{ __('Reject this journal entry?') }}')">
+                            @csrf
+                            <input type="text" name="rejection_reason" placeholder="{{ __('Reason (optional)') }}" class="rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
+                            <button type="submit" class="rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 hover:border-red-300">{{ __('Reject') }}</button>
+                        </form>
+                    @else
+                        <p class="text-xs text-slate-400">{{ __('Awaiting approval from a user with approval permission.') }}</p>
+                    @endif
                 </div>
             </div>
         @endforeach

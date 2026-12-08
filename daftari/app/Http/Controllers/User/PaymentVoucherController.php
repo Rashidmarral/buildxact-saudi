@@ -304,6 +304,16 @@ class PaymentVoucherController extends Controller
 
     public function approvePending(PaymentVoucher $paymentVoucher, LedgerPostingService $ledger)
     {
+        // This voucher only reached pending_approval because it crossed
+        // the company's own approval threshold — approving it is the same
+        // kind of senior sign-off as ExpenseController::approve() /
+        // PurchaseOrderController::approve() already require, both gated
+        // on this same 'approvals' permission. Without this, any user
+        // with ordinary cash_banks module access could approve-and-post a
+        // colleague's over-threshold voucher, defeating the threshold
+        // entirely for this document type.
+        abort_unless(Auth::user()->hasPermission('approvals'), 403);
+
         abort_unless($paymentVoucher->status === 'pending_approval', 404);
 
         // Audit finding SEC-06: the preparer of this voucher must not also
@@ -324,6 +334,8 @@ class PaymentVoucherController extends Controller
 
     public function rejectPending(Request $request, PaymentVoucher $paymentVoucher)
     {
+        abort_unless(Auth::user()->hasPermission('approvals'), 403);
+
         abort_unless($paymentVoucher->status === 'pending_approval', 404);
 
         $data = $request->validate(['rejection_reason' => ['nullable', 'string', 'max:1000']]);

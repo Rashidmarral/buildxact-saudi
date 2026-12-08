@@ -175,6 +175,11 @@ class ManualJournalEntryController extends Controller
     {
         abort_if($pendingManualJournalEntry->company_id !== Auth::user()->company_id, 404);
 
+        // Same threshold-approval permission gate as
+        // PaymentVoucherController::approvePending() — see that method's
+        // comment for why.
+        abort_unless(Auth::user()->hasPermission('approvals'), 403);
+
         // Audit finding SEC-06: the preparer of this entry must not also
         // be its approver — see EnforcesApprovalSeparation.
         if ($this->approvalBlockedBySelfApproval($pendingManualJournalEntry->created_by, $pendingManualJournalEntry->company_id)) {
@@ -215,6 +220,7 @@ class ManualJournalEntryController extends Controller
     public function rejectPending(Request $request, PendingManualJournalEntry $pendingManualJournalEntry): RedirectResponse
     {
         abort_if($pendingManualJournalEntry->company_id !== Auth::user()->company_id, 404);
+        abort_unless(Auth::user()->hasPermission('approvals'), 403);
 
         $data = $request->validate(['rejection_reason' => ['nullable', 'string', 'max:1000']]);
 

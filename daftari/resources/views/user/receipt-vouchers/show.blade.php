@@ -42,7 +42,7 @@
                 @csrf
                 <button type="submit" class="rounded-lg border border-red-200 text-red-600 px-4 py-2 text-sm font-semibold hover:bg-red-50">{{ __('Void') }}</button>
             </form>
-        @elseif ($voucher->status === 'pending_approval')
+        @elseif ($voucher->status === 'pending_approval' && auth()->user()->hasPermission('approvals'))
             <form method="POST" action="{{ route('app.receipt-vouchers.approve', $voucher) }}">
                 @csrf
                 <button type="submit" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Approve & post') }}</button>

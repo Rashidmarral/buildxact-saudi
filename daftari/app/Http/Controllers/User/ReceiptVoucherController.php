@@ -305,6 +305,11 @@ class ReceiptVoucherController extends Controller
 
     public function approvePending(ReceiptVoucher $receiptVoucher, LedgerPostingService $ledger)
     {
+        // Same threshold-approval permission gate as
+        // PaymentVoucherController::approvePending() — see that method's
+        // comment for why.
+        abort_unless(Auth::user()->hasPermission('approvals'), 403);
+
         abort_unless($receiptVoucher->status === 'pending_approval', 404);
 
         // Audit finding SEC-06: the preparer of this voucher must not also
@@ -325,6 +330,8 @@ class ReceiptVoucherController extends Controller
 
     public function rejectPending(Request $request, ReceiptVoucher $receiptVoucher)
     {
+        abort_unless(Auth::user()->hasPermission('approvals'), 403);
+
         abort_unless($receiptVoucher->status === 'pending_approval', 404);
 
         $data = $request->validate(['rejection_reason' => ['nullable', 'string', 'max:1000']]);
