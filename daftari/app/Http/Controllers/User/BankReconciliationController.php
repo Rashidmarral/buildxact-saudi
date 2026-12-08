@@ -174,8 +174,23 @@ class BankReconciliationController extends Controller
             'matched_type' => ['required', Rule::in(array_keys(BankStatementLine::MATCHABLE_TYPES))],
             'matched_id' => ['required', 'integer'],
         ]);
+        $matchedId = (int) $data['matched_id'];
 
-        $bankStatementLine->update($data);
+        // The request only carried a bare type+id pair with nothing tying
+        // it to this reconciliation's own bank account or company — two of
+        // the seven MATCHABLE_TYPES (InvoicePayment, JournalEntryLine) have
+        // no company_id/BelongsToCompany scoping of their own at all, so a
+        // crafted id here could silently match this line to another
+        // company's record. Requiring the pair to actually be one of this
+        // reconciliation's own candidates (same source the match dropdown
+        // is built from) closes that, and also stops a user from manually
+        // matching two different statement lines to the same real voucher.
+        $isValidCandidate = $this->unmatchedBookTransactions($bankStatementLine->reconciliation)
+            ->contains(fn ($c) => $c['type'] === $data['matched_type'] && $c['id'] === $matchedId);
+
+        abort_unless($isValidCandidate, 422, __('That transaction is not a valid, unmatched candidate for this bank account.'));
+
+        $bankStatementLine->update(['matched_type' => $data['matched_type'], 'matched_id' => $matchedId]);
 
         return back()->with('status', __('Line matched.'));
     }
