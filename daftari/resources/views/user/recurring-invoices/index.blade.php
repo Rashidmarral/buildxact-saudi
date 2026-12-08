@@ -53,6 +53,7 @@
                                     </form>
                                 @endif
                                 <x-icon-button menu href="{{ route('app.recurring-invoices.edit', $recurringInvoice) }}" icon="pencil" title="{{ __('Edit') }}" />
+                                <x-icon-button menu href="{{ route('app.recurring-invoices.create', ['duplicate_of' => $recurringInvoice->id]) }}" icon="document" title="{{ __('Duplicate') }}" />
                                 <form method="POST" action="{{ route('app.recurring-invoices.destroy', $recurringInvoice) }}" onsubmit="return confirm('{{ __('Delete this recurring invoice? This does not affect invoices already generated.') }}')">
                                     @csrf @method('DELETE')
                                     <x-icon-button menu type="submit" icon="trash" color="red" title="{{ __('Delete') }}" />

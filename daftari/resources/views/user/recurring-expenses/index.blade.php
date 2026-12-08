@@ -55,6 +55,7 @@
                                     </form>
                                 @endif
                                 <x-icon-button menu href="{{ route('app.recurring-expenses.edit', $recurringExpense) }}" icon="pencil" title="{{ __('Edit') }}" />
+                                <x-icon-button menu href="{{ route('app.recurring-expenses.create', ['duplicate_of' => $recurringExpense->id]) }}" icon="document" title="{{ __('Duplicate') }}" />
                                 <form method="POST" action="{{ route('app.recurring-expenses.destroy', $recurringExpense) }}" onsubmit="return confirm('{{ __('Delete this recurring expense? This does not affect expenses already generated.') }}')">
                                     @csrf @method('DELETE')
                                     <x-icon-button menu type="submit" icon="trash" color="red" title="{{ __('Delete') }}" />

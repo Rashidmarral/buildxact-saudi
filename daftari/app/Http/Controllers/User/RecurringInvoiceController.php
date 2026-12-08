@@ -33,10 +33,45 @@ class RecurringInvoiceController extends Controller
         return view('user.recurring-invoices.index', compact('recurringInvoices'));
     }
 
-    public function create()
+    /**
+     * "Add Duplicate/Copy for Invoices, Quotations, Manual Journal
+     * Entries" (and later Recurring Journal Entries, Recurring
+     * Expenses) never covered Recurring Invoices — "same recurring
+     * invoice, different client" is the most obvious use case of all.
+     * Mirrors the same ?duplicate_of= handling: prefills onto a
+     * brand-new, still-unsaved form, never auto-saved.
+     */
+    public function create(Request $request)
     {
+        $recurringInvoice = new RecurringInvoice(['start_date' => now()->toDateString(), 'due_days' => 30]);
+        $existingItems = collect();
+
+        if ($request->filled('duplicate_of')) {
+            $source = RecurringInvoice::where('company_id', Auth::user()->company_id)
+                ->where('id', $request->integer('duplicate_of'))
+                ->with('items')
+                ->first();
+
+            if ($source) {
+                $recurringInvoice->title = $source->title;
+                $recurringInvoice->client_id = $source->client_id;
+                $recurringInvoice->salesperson_id = $source->salesperson_id;
+                $recurringInvoice->project_id = $source->project_id;
+                $recurringInvoice->bank_account_id = $source->bank_account_id;
+                $recurringInvoice->type = $source->type;
+                $recurringInvoice->frequency = $source->frequency;
+                $recurringInvoice->due_days = $source->due_days;
+                $recurringInvoice->discount_type = $source->discount_type;
+                $recurringInvoice->discount_value = $source->discount_value;
+                $recurringInvoice->retention_rate = $source->retention_rate;
+                $recurringInvoice->notes = $source->notes;
+                $existingItems = $source->items;
+            }
+        }
+
         return view('user.recurring-invoices.form', [
-            'recurringInvoice' => new RecurringInvoice(['start_date' => now()->toDateString(), 'due_days' => 30]),
+            'recurringInvoice' => $recurringInvoice,
+            'existingItems' => $existingItems,
             'clients' => Client::orderBy('name')->get(),
             'items' => Item::where('is_active', true)->with('baseUnit', 'itemUnits.unit')->orderBy('name')->get(),
             'units' => Unit::orderBy('name')->get(),
@@ -87,6 +122,7 @@ class RecurringInvoiceController extends Controller
     {
         return view('user.recurring-invoices.form', [
             'recurringInvoice' => $recurringInvoice,
+            'existingItems' => $recurringInvoice->items()->orderBy('sort_order')->get(),
             'clients' => Client::orderBy('name')->get(),
             'items' => Item::where('is_active', true)->with('baseUnit', 'itemUnits.unit')->orderBy('name')->get(),
             'units' => Unit::orderBy('name')->get(),

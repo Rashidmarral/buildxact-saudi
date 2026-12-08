@@ -3,10 +3,6 @@
 @section('title', $recurringInvoice->exists ? __('Edit Recurring Invoice') : __('New Recurring Invoice'))
 
 @section('content')
-@php
-$existingItems = $recurringInvoice->exists ? $recurringInvoice->items()->orderBy('sort_order')->get() : collect();
-@endphp
-
 <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
     <div>
         <h1 class="text-2xl font-bold text-slate-900">{{ $recurringInvoice->exists ? __('Edit recurring invoice') : __('New recurring invoice') }}</h1>

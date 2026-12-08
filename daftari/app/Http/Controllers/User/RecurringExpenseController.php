@@ -29,10 +29,41 @@ class RecurringExpenseController extends Controller
         return view('user.recurring-expenses.index', compact('recurringExpenses'));
     }
 
-    public function create()
+    /**
+     * "Add Duplicate/Copy for Invoices, Quotations, Manual Journal
+     * Entries" (and later Recurring Journal Entries) never covered
+     * Recurring Expenses — same near-identical-copy need ("same rent
+     * schedule, different property"). Mirrors the same ?duplicate_of=
+     * handling: prefills onto a brand-new, still-unsaved form, never
+     * auto-saved.
+     */
+    public function create(Request $request)
     {
+        $recurringExpense = new RecurringExpense(['start_date' => now()->toDateString(), 'tax_category' => 'standard_15']);
+
+        if ($request->filled('duplicate_of')) {
+            $source = RecurringExpense::where('company_id', Auth::user()->company_id)
+                ->where('id', $request->integer('duplicate_of'))
+                ->first();
+
+            if ($source) {
+                $recurringExpense->title = $source->title;
+                $recurringExpense->expense_category_id = $source->expense_category_id;
+                $recurringExpense->project_id = $source->project_id;
+                $recurringExpense->bank_account_id = $source->bank_account_id;
+                $recurringExpense->account_id = $source->account_id;
+                $recurringExpense->vendor_name = $source->vendor_name;
+                $recurringExpense->description = $source->description;
+                $recurringExpense->gross_amount = $source->gross_amount;
+                $recurringExpense->tax_category = $source->tax_category;
+                $recurringExpense->reference = $source->reference;
+                $recurringExpense->frequency = $source->frequency;
+                $recurringExpense->notes = $source->notes;
+            }
+        }
+
         return view('user.recurring-expenses.form', [
-            'recurringExpense' => new RecurringExpense(['start_date' => now()->toDateString(), 'tax_category' => 'standard_15']),
+            'recurringExpense' => $recurringExpense,
             'categories' => ExpenseCategory::orderBy('name')->get(),
             'projects' => Project::orderBy('name')->get(),
             'bankAccounts' => BankAccount::where('is_active', true)->orderBy('name')->get(),
