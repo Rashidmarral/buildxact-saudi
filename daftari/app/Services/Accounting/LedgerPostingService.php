@@ -984,9 +984,10 @@ class LedgerPostingService
     public function postPurchaseReturn(PurchaseReturn $purchaseReturn): ?JournalEntry
     {
         $company = $purchaseReturn->company;
-        $ap = $this->payableAccount($company, $purchaseReturn->supplier);
-        $expenseAccount = $this->account($company, 'DEFAULT_OPERATING_EXPENSES');
-        $vatInput = $this->account($company, 'VAT_INPUT');
+        $branchId = $purchaseReturn->branch_id;
+        $ap = $this->payableAccount($company, $purchaseReturn->supplier, $branchId);
+        $expenseAccount = $this->account($company, 'DEFAULT_OPERATING_EXPENSES', $branchId);
+        $vatInput = $this->account($company, 'VAT_INPUT', $branchId);
 
         $this->requireAccounts(['ACCOUNTS_PAYABLE' => $ap, 'DEFAULT_OPERATING_EXPENSES' => $expenseAccount, 'VAT_INPUT' => $vatInput], 'purchase return');
 
@@ -1018,8 +1019,9 @@ class LedgerPostingService
     public function postSubcontractorDeduction(SubcontractorDeduction $deduction): ?JournalEntry
     {
         $company = $deduction->company;
-        $ap = $this->payableAccount($company, $deduction->supplier);
-        $expenseAccount = $this->account($company, 'DEFAULT_OPERATING_EXPENSES');
+        $branchId = $deduction->branch_id;
+        $ap = $this->payableAccount($company, $deduction->supplier, $branchId);
+        $expenseAccount = $this->account($company, 'DEFAULT_OPERATING_EXPENSES', $branchId);
 
         $this->requireAccounts(['ACCOUNTS_PAYABLE' => $ap, 'DEFAULT_OPERATING_EXPENSES' => $expenseAccount], 'subcontractor deduction');
 
