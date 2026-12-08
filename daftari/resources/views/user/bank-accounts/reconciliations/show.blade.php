@@ -31,7 +31,13 @@
 @endif
 
 @if ($isDone)
-    <div class="mb-6 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{{ __('This reconciliation is completed.') }}</div>
+    <div class="mb-6 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 flex items-center justify-between flex-wrap gap-3">
+        <span>{{ __('This reconciliation is completed.') }}</span>
+        <form method="POST" action="{{ route('app.bank-reconciliations.reopen', $reconciliation) }}" onsubmit="return confirm('{{ __('Reopen this reconciliation for further matching?') }}')">
+            @csrf
+            <button type="submit" class="rounded-lg border border-emerald-300 px-4 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-100">{{ __('Reopen') }}</button>
+        </form>
+    </div>
 @elseif ($unmatchedCount === 0 && $candidates->isEmpty())
     <div class="mb-6 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 flex items-center justify-between">
         <span>{{ __('Everything is matched — ready to complete.') }}</span>

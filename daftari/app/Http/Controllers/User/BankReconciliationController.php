@@ -4,6 +4,7 @@ namespace App\Http\Controllers\User;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\User\Concerns\ImportsCsv;
+use App\Models\AuditLog;
 use App\Models\BankAccount;
 use App\Models\BankReconciliation;
 use App\Models\BankStatementLine;
@@ -52,6 +53,8 @@ class BankReconciliationController extends Controller
             'created_by' => Auth::id(),
             'status' => 'in_progress',
         ]);
+
+        AuditLog::record('bank_reconciliation.create', $reconciliation, __('Started reconciliation for :account, statement date :date', ['account' => $bankAccount->name, 'date' => $reconciliation->statement_date->format('Y-m-d')]));
 
         return redirect()->route('app.bank-reconciliations.show', $reconciliation)->with('status', __('Reconciliation started.'));
     }
@@ -179,6 +182,14 @@ class BankReconciliationController extends Controller
 
     public function unmatch(BankStatementLine $bankStatementLine)
     {
+        // Every sibling mutation on a line (match(), destroyLine(),
+        // destroyLines(), import()) already refuses once the parent
+        // reconciliation is completed — this one didn't, so a line on an
+        // already-completed reconciliation could be unmatched with no way
+        // to re-match it (match() blocks on completed) or reopen the
+        // reconciliation to redo it properly, leaving it stuck unmatched.
+        abort_if($bankStatementLine->reconciliation->status !== 'in_progress', 422, __('This reconciliation is already completed.'));
+
         $bankStatementLine->update(['matched_type' => null, 'matched_id' => null]);
 
         return back()->with('status', __('Match removed.'));
@@ -188,7 +199,28 @@ class BankReconciliationController extends Controller
     {
         $bankReconciliation->update(['status' => 'completed', 'completed_at' => now()]);
 
+        AuditLog::record('bank_reconciliation.complete', $bankReconciliation, __('Completed reconciliation for :account, statement date :date', ['account' => $bankReconciliation->bankAccount->name, 'date' => $bankReconciliation->statement_date->format('Y-m-d')]));
+
         return redirect()->route('app.bank-reconciliations.index', $bankReconciliation->bank_account_id)->with('status', __('Reconciliation completed.'));
+    }
+
+    /**
+     * Completing a reconciliation used to be permanent — a reconciliation
+     * completed by mistake, or one where a wrong match is discovered
+     * afterward, had no way back short of leaving it wrong forever (there
+     * is no retroactive rewrite here to begin with: statement lines and
+     * their matches stay exactly as they were, this only reopens the
+     * reconciliation itself for further matching/unmatching).
+     */
+    public function reopen(BankReconciliation $bankReconciliation)
+    {
+        abort_if($bankReconciliation->status !== 'completed', 422, __('Only a completed reconciliation can be reopened.'));
+
+        $bankReconciliation->update(['status' => 'in_progress', 'completed_at' => null]);
+
+        AuditLog::record('bank_reconciliation.reopen', $bankReconciliation, __('Reopened reconciliation for :account, statement date :date', ['account' => $bankReconciliation->bankAccount->name, 'date' => $bankReconciliation->statement_date->format('Y-m-d')]));
+
+        return redirect()->route('app.bank-reconciliations.show', $bankReconciliation)->with('status', __('Reconciliation reopened.'));
     }
 
     public function destroy(BankReconciliation $bankReconciliation)
@@ -196,7 +228,11 @@ class BankReconciliationController extends Controller
         abort_if($bankReconciliation->status !== 'in_progress', 422, __('Only an in-progress reconciliation can be discarded.'));
 
         $bankAccountId = $bankReconciliation->bank_account_id;
+        $statementDate = $bankReconciliation->statement_date->format('Y-m-d');
+        $accountName = $bankReconciliation->bankAccount->name;
         $bankReconciliation->delete();
+
+        AuditLog::record('bank_reconciliation.delete', null, __('Discarded reconciliation for :account, statement date :date', ['account' => $accountName, 'date' => $statementDate]));
 
         return redirect()->route('app.bank-reconciliations.index', $bankAccountId)->with('status', __('Reconciliation discarded.'));
     }
