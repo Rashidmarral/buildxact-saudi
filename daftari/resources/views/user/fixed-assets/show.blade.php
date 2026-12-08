@@ -16,6 +16,10 @@
     <div class="flex items-center gap-2">
         @if ($asset->status === 'disposed')
             <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">{{ __('Disposed') }} {{ $asset->disposed_at?->format('Y-m-d') }}</span>
+            <form method="POST" action="{{ route('app.fixed-assets.undispose', $asset) }}" onsubmit="return confirm('{{ __('Undo this disposal? The asset goes back to active and this reversal is itself logged.') }}')">
+                @csrf
+                <button type="submit" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">{{ __('Undo disposal') }}</button>
+            </form>
         @elseif ($asset->isFullyDepreciated())
             <span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-medium text-amber-700">{{ __('Fully depreciated') }}</span>
         @else
@@ -138,7 +142,7 @@
         @if ($asset->status === 'active')
             <div class="bg-white rounded-xl border border-slate-100 p-6">
                 <h2 class="text-sm font-semibold text-slate-900 mb-3">{{ __('Dispose asset') }}</h2>
-                <form method="POST" action="{{ route('app.fixed-assets.dispose', $asset) }}" onsubmit="return confirm('{{ __('Dispose this asset? This cannot be undone.') }}')" class="space-y-3">
+                <form method="POST" action="{{ route('app.fixed-assets.dispose', $asset) }}" onsubmit="return confirm('{{ __('Dispose this asset?') }}')" class="space-y-3">
                     @csrf
                     <div>
                         <label class="block text-xs font-medium text-slate-500 mb-1">{{ __('Disposal date') }}</label>

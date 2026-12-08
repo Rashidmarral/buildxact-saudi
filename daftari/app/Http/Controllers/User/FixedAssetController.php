@@ -206,6 +206,21 @@ class FixedAssetController extends Controller
         return redirect()->route('app.fixed-assets.show', $fixedAsset)->with('status', __('Asset marked as disposed.'));
     }
 
+    public function undispose(FixedAsset $fixedAsset, FixedAssetLifecycleService $lifecycle)
+    {
+        abort_unless($fixedAsset->status === 'disposed', 404);
+
+        $error = $lifecycle->undispose($fixedAsset);
+
+        if ($error) {
+            return back()->withErrors(['disposal' => $error]);
+        }
+
+        AuditLog::record('fixed_asset.undispose', $fixedAsset, __('Undid the disposal of fixed asset :code', ['code' => $fixedAsset->asset_code]));
+
+        return redirect()->route('app.fixed-assets.show', $fixedAsset)->with('status', __('Disposal undone — the asset is active again.'));
+    }
+
     public function storeAttachment(Request $request, FixedAsset $fixedAsset)
     {
         if ($rejected = $this->rejectIfStorageQuotaReached($fixedAsset->company)) {

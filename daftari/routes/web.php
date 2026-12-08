@@ -592,6 +592,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
             Route::get('{fixedAsset}', [FixedAssetController::class, 'show'])->name('show');
             Route::post('run-depreciation', [FixedAssetController::class, 'runDepreciation'])->name('run-depreciation');
             Route::post('{fixedAsset}/dispose', [FixedAssetController::class, 'dispose'])->name('dispose');
+            Route::post('{fixedAsset}/undispose', [FixedAssetController::class, 'undispose'])->name('undispose');
             Route::post('{fixedAsset}/attachments', [FixedAssetController::class, 'storeAttachment'])->name('attachments.store');
             Route::delete('{fixedAsset}/attachments/{attachment}', [FixedAssetController::class, 'destroyAttachment'])->name('attachments.destroy');
         });

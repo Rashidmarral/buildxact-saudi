@@ -173,4 +173,37 @@ class FixedAssetLifecycleService
 
         return null;
     }
+
+    /**
+     * External accounts review finding: a Fixed Asset marked disposed
+     * had no way back — amend() exists to correct the acquisition side
+     * of a mistake, but nothing covered the disposal side (e.g. the
+     * wrong asset disposed, or the wrong date/proceeds entered). The
+     * disposal posting carries its own clean source_type/source_id
+     * (see dispose() above), so the same deletePosting()-then-restore
+     * pattern amend() already uses applies directly here. Accumulated
+     * depreciation is left exactly as it stood at disposal — this only
+     * undoes the disposal itself, putting the asset back to where it
+     * was the moment before it was disposed.
+     */
+    public function undispose(FixedAsset $fixedAsset): ?string
+    {
+        if ($fixedAsset->status !== 'disposed') {
+            return __('This asset has not been disposed.');
+        }
+
+        $company = $fixedAsset->company;
+
+        DB::transaction(function () use ($fixedAsset, $company) {
+            $this->ledger->deletePosting($company, 'fixed_asset_disposal', $fixedAsset->id);
+
+            $fixedAsset->update([
+                'status' => 'active',
+                'disposed_at' => null,
+                'disposal_proceeds' => null,
+            ]);
+        });
+
+        return null;
+    }
 }
