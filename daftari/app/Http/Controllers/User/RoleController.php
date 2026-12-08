@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\User;
 
 use App\Http\Controllers\Controller;
+use App\Models\ApprovalChainStep;
+use App\Models\ApprovalProgress;
 use App\Models\AuditLog;
 use App\Models\Role;
 use App\Support\Permissions;
@@ -90,6 +92,22 @@ class RoleController extends Controller
     {
         if ($role->is_system) {
             abort(403);
+        }
+
+        // approval_chain_steps.role_id cascade-deletes with the role, which
+        // would silently remove that tier from the chain for every future
+        // document — and approval_progresses.role_id nulls on delete, which
+        // would permanently strand any document mid-approval on this role's
+        // step (canActOn()/userHoldsStepRole() require role_id !== null, so
+        // once it's null only the owner can ever act on it). Block the
+        // delete instead so an admin reassigns the step or waits for the
+        // pending approval to resolve first.
+        if (ApprovalChainStep::where('role_id', $role->id)->exists()) {
+            return back()->withErrors(['role' => __('This role is used as a step in a configured approval chain and cannot be deleted. Remove or reassign that step in Approval Settings first.')]);
+        }
+
+        if (ApprovalProgress::where('role_id', $role->id)->where('status', 'pending')->exists()) {
+            return back()->withErrors(['role' => __('A document is currently pending approval by this role and cannot be deleted until that approval is resolved.')]);
         }
 
         $old = $role->only(['name', 'permissions']);
