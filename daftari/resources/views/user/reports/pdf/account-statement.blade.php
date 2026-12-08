@@ -27,6 +27,7 @@
     $footerData = $embed($template->footer_path ?? null);
     $layout = $template->layout ?? null;
     $accent = $template->accent_color ?? '#0f766e';
+    $currency = $currency ?? null;
     $totalInvoiced = $totalInvoiced ?? 0.0;
     $totalReceived = $totalReceived ?? 0.0;
     $outstandingRows = $outstandingRows ?? collect();
@@ -154,20 +155,20 @@
 
 <table class="summary-table">
     <tr>
-        <td><div class="k">{{ $invoicedLabelEn }}</div><div class="v v-invoiced">{{ \App\Support\Money::format($totalInvoiced) }}</div></td>
-        <td><div class="k">{{ $receivedLabelEn }}</div><div class="v v-received">{{ \App\Support\Money::format($totalReceived) }}</div></td>
-        <td><div class="k">{{ $dueLabelEn }}</div><div class="v v-due">{{ \App\Support\Money::format($closingBalance) }}</div></td>
+        <td><div class="k">{{ $invoicedLabelEn }}</div><div class="v v-invoiced">{{ \App\Support\Money::format($totalInvoiced, $currency) }}</div></td>
+        <td><div class="k">{{ $receivedLabelEn }}</div><div class="v v-received">{{ \App\Support\Money::format($totalReceived, $currency) }}</div></td>
+        <td><div class="k">{{ $dueLabelEn }}</div><div class="v v-due">{{ \App\Support\Money::format($closingBalance, $currency) }}</div></td>
     </tr>
 </table>
 
 @if ($agingTotal > 0.004)
     <table class="aging-table">
         <tr>
-            <td class="current"><div class="k">{{ __('Current') }}</div><div class="v">{{ \App\Support\Money::format($agingBuckets['current']) }}</div></td>
-            <td><div class="k">{{ __('1-30 days') }}</div><div class="v">{{ \App\Support\Money::format($agingBuckets['days_1_30']) }}</div></td>
-            <td><div class="k">{{ __('31-60 days') }}</div><div class="v">{{ \App\Support\Money::format($agingBuckets['days_31_60']) }}</div></td>
-            <td><div class="k">{{ __('61-90 days') }}</div><div class="v">{{ \App\Support\Money::format($agingBuckets['days_61_90']) }}</div></td>
-            <td class="over90"><div class="k">{{ __('90+ days') }}</div><div class="v">{{ \App\Support\Money::format($agingBuckets['days_over_90']) }}</div></td>
+            <td class="current"><div class="k">{{ __('Current') }}</div><div class="v">{{ \App\Support\Money::format($agingBuckets['current'], $currency) }}</div></td>
+            <td><div class="k">{{ __('1-30 days') }}</div><div class="v">{{ \App\Support\Money::format($agingBuckets['days_1_30'], $currency) }}</div></td>
+            <td><div class="k">{{ __('31-60 days') }}</div><div class="v">{{ \App\Support\Money::format($agingBuckets['days_31_60'], $currency) }}</div></td>
+            <td><div class="k">{{ __('61-90 days') }}</div><div class="v">{{ \App\Support\Money::format($agingBuckets['days_61_90'], $currency) }}</div></td>
+            <td class="over90"><div class="k">{{ __('90+ days') }}</div><div class="v">{{ \App\Support\Money::format($agingBuckets['days_over_90'], $currency) }}</div></td>
         </tr>
     </table>
 @endif
@@ -200,13 +201,13 @@
                         {{ $row['due_date']?->format('d M Y') ?? '—' }}
                         @if ($overdue)<br><span class="overdue-tag">{{ __('OVERDUE') }}</span>@endif
                     </td>
-                    <td class="num">{{ \App\Support\Money::format($row['total']) }}</td>
-                    <td class="num" style="font-weight: bold;">{{ \App\Support\Money::format($row['balance']) }}</td>
+                    <td class="num">{{ \App\Support\Money::format($row['total'], $currency) }}</td>
+                    <td class="num" style="font-weight: bold;">{{ \App\Support\Money::format($row['balance'], $currency) }}</td>
                 </tr>
             @endforeach
             <tr class="total-row">
                 <td colspan="4">{{ __('TOTAL OUTSTANDING') }}</td>
-                <td class="num">{{ \App\Support\Money::format($outstandingRows->sum('balance')) }}</td>
+                <td class="num">{{ \App\Support\Money::format($outstandingRows->sum('balance'), $currency) }}</td>
             </tr>
         </tbody>
     </table>
@@ -226,15 +227,15 @@
     <tbody>
         <tr>
             <td colspan="4" class="muted" style="font-style: italic;">{{ __('Opening balance') }}</td>
-            <td class="num" style="font-weight: bold;">{{ \App\Support\Money::format($openingBalance) }}</td>
+            <td class="num" style="font-weight: bold;">{{ \App\Support\Money::format($openingBalance, $currency) }}</td>
         </tr>
         @foreach ($lines as $line)
             <tr>
                 <td>{{ $line->date->format('Y-m-d') }}</td>
                 <td>{{ $line->description }}</td>
-                <td class="num">{{ $line->debit > 0 ? \App\Support\Money::format($line->debit) : '' }}</td>
-                <td class="num">{{ $line->credit > 0 ? \App\Support\Money::format($line->credit) : '' }}</td>
-                <td class="num" style="font-weight: bold;">{{ \App\Support\Money::format($line->balance) }}</td>
+                <td class="num">{{ $line->debit > 0 ? \App\Support\Money::format($line->debit, $currency) : '' }}</td>
+                <td class="num">{{ $line->credit > 0 ? \App\Support\Money::format($line->credit, $currency) : '' }}</td>
+                <td class="num" style="font-weight: bold;">{{ \App\Support\Money::format($line->balance, $currency) }}</td>
             </tr>
         @endforeach
     </tbody>
@@ -247,7 +248,7 @@
             <div class="sub">{{ __(':invoiced_label :invoiced - :received_label :received', ['invoiced_label' => $invoicedLabelEn, 'invoiced' => number_format($totalInvoiced, 2), 'received_label' => $receivedLabelEn, 'received' => number_format($totalReceived, 2)]) }}</div>
         </td>
         <td style="width: 40%; text-align: right;">
-            <div class="v">{{ \App\Support\Money::format($closingBalance) }}</div>
+            <div class="v">{{ \App\Support\Money::format($closingBalance, $currency) }}</div>
         </td>
     </tr>
 </table>

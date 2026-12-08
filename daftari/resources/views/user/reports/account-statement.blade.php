@@ -9,9 +9,9 @@
         <p class="text-sm text-slate-500 mt-1">{{ __('Invoices and payments for a single customer, with a running balance.') }}</p>
     </div>
     <div class="flex items-center gap-2">
-        <a href="{{ route('app.reports.account-statement', array_filter(['type' => $type, 'client_id' => request('client_id'), 'supplier_id' => request('supplier_id'), 'period' => $period['preset'], 'from' => $period['from']->toDateString(), 'to' => $period['to']->toDateString(), 'export' => 'excel'])) }}"
+        <a href="{{ route('app.reports.account-statement', array_filter(['type' => $type, 'client_id' => request('client_id'), 'supplier_id' => request('supplier_id'), 'currency' => $currency, 'period' => $period['preset'], 'from' => $period['from']->toDateString(), 'to' => $period['to']->toDateString(), 'export' => 'excel'])) }}"
            class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold {{ $party ? 'text-slate-600 hover:border-slate-300' : 'text-slate-300 pointer-events-none' }}">{{ __('Download Excel') }}</a>
-        <a href="{{ route('app.reports.account-statement', array_filter(['type' => $type, 'client_id' => request('client_id'), 'supplier_id' => request('supplier_id'), 'period' => $period['preset'], 'from' => $period['from']->toDateString(), 'to' => $period['to']->toDateString(), 'export' => 'pdf'])) }}"
+        <a href="{{ route('app.reports.account-statement', array_filter(['type' => $type, 'client_id' => request('client_id'), 'supplier_id' => request('supplier_id'), 'currency' => $currency, 'period' => $period['preset'], 'from' => $period['from']->toDateString(), 'to' => $period['to']->toDateString(), 'export' => 'pdf'])) }}"
            class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold {{ $party ? 'text-slate-600 hover:border-slate-300' : 'text-slate-300 pointer-events-none' }}">{{ __('Download PDF') }}</a>
     </div>
 </div>
@@ -44,9 +44,19 @@
         <option value="last_year" @selected($period['preset'] === 'last_year')>{{ __('Last year') }}</option>
         <option value="custom" @selected($period['preset'] === 'custom')>{{ __('Custom') }}</option>
     </select>
+    @if ($party && count($currencies) > 1)
+        <div>
+            <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Currency') }}</label>
+            <select name="currency" class="rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
+                @foreach ($currencies as $c)
+                    <option value="{{ $c }}" @selected($currency === $c)>{{ $c }}</option>
+                @endforeach
+            </select>
+        </div>
+    @endif
     <button type="submit" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-slate-300">{{ __('Apply') }}</button>
     @if ($party)
-        <a href="{{ route('app.reports.account-statement', array_filter(['type' => $type, 'client_id' => request('client_id'), 'supplier_id' => request('supplier_id'), 'period' => $period['preset'], 'export' => 'csv'])) }}" class="ms-auto rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-slate-300">{{ __('Download CSV') }}</a>
+        <a href="{{ route('app.reports.account-statement', array_filter(['type' => $type, 'client_id' => request('client_id'), 'supplier_id' => request('supplier_id'), 'currency' => $currency, 'period' => $period['preset'], 'export' => 'csv'])) }}" class="ms-auto rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-slate-300">{{ __('Download CSV') }}</a>
     @endif
 </form>
 
@@ -59,15 +69,15 @@
     <div class="grid sm:grid-cols-3 gap-4 mb-6">
         <div class="bg-white rounded-xl border border-slate-100 p-5">
             <p class="text-xs font-semibold uppercase text-slate-500">{{ $isCustomer ? __('Total invoiced') : __('Total billed') }}</p>
-            <p class="text-xl font-semibold text-slate-900 mt-1">{{ \App\Support\Money::format($totalInvoiced) }}</p>
+            <p class="text-xl font-semibold text-slate-900 mt-1">{{ \App\Support\Money::format($totalInvoiced, $currency) }}</p>
         </div>
         <div class="bg-white rounded-xl border border-slate-100 p-5">
             <p class="text-xs font-semibold uppercase text-slate-500">{{ $isCustomer ? __('Total received') : __('Total paid') }}</p>
-            <p class="text-xl font-semibold text-teal-700 mt-1">{{ \App\Support\Money::format($totalReceived) }}</p>
+            <p class="text-xl font-semibold text-teal-700 mt-1">{{ \App\Support\Money::format($totalReceived, $currency) }}</p>
         </div>
         <div class="bg-white rounded-xl border border-slate-100 p-5">
             <p class="text-xs font-semibold uppercase text-slate-500">{{ $isCustomer ? __('Balance due') : __('Amount owed') }}</p>
-            <p class="text-xl font-semibold {{ $closingBalance > 0 ? 'text-amber-600' : 'text-slate-900' }} mt-1">{{ \App\Support\Money::format($closingBalance) }}</p>
+            <p class="text-xl font-semibold {{ $closingBalance > 0 ? 'text-amber-600' : 'text-slate-900' }} mt-1">{{ \App\Support\Money::format($closingBalance, $currency) }}</p>
         </div>
     </div>
 
@@ -126,11 +136,11 @@
         <div class="bg-white rounded-xl border border-slate-100 mb-6 p-5">
             <p class="text-xs font-semibold uppercase text-slate-500 mb-3">{{ __('Aging (as of today)') }}</p>
             <div class="grid grid-cols-5 gap-3 text-center">
-                <div><p class="text-[11px] text-slate-400 uppercase">{{ __('Current') }}</p><p class="text-sm font-semibold text-teal-700 mt-1">{{ \App\Support\Money::format($agingBuckets['current']) }}</p></div>
-                <div><p class="text-[11px] text-slate-400 uppercase">{{ __('1-30 days') }}</p><p class="text-sm font-semibold text-slate-900 mt-1">{{ \App\Support\Money::format($agingBuckets['days_1_30']) }}</p></div>
-                <div><p class="text-[11px] text-slate-400 uppercase">{{ __('31-60 days') }}</p><p class="text-sm font-semibold text-slate-900 mt-1">{{ \App\Support\Money::format($agingBuckets['days_31_60']) }}</p></div>
-                <div><p class="text-[11px] text-slate-400 uppercase">{{ __('61-90 days') }}</p><p class="text-sm font-semibold text-slate-900 mt-1">{{ \App\Support\Money::format($agingBuckets['days_61_90']) }}</p></div>
-                <div><p class="text-[11px] text-slate-400 uppercase">{{ __('90+ days') }}</p><p class="text-sm font-semibold text-red-600 mt-1">{{ \App\Support\Money::format($agingBuckets['days_over_90']) }}</p></div>
+                <div><p class="text-[11px] text-slate-400 uppercase">{{ __('Current') }}</p><p class="text-sm font-semibold text-teal-700 mt-1">{{ \App\Support\Money::format($agingBuckets['current'], $currency) }}</p></div>
+                <div><p class="text-[11px] text-slate-400 uppercase">{{ __('1-30 days') }}</p><p class="text-sm font-semibold text-slate-900 mt-1">{{ \App\Support\Money::format($agingBuckets['days_1_30'], $currency) }}</p></div>
+                <div><p class="text-[11px] text-slate-400 uppercase">{{ __('31-60 days') }}</p><p class="text-sm font-semibold text-slate-900 mt-1">{{ \App\Support\Money::format($agingBuckets['days_31_60'], $currency) }}</p></div>
+                <div><p class="text-[11px] text-slate-400 uppercase">{{ __('61-90 days') }}</p><p class="text-sm font-semibold text-slate-900 mt-1">{{ \App\Support\Money::format($agingBuckets['days_61_90'], $currency) }}</p></div>
+                <div><p class="text-[11px] text-slate-400 uppercase">{{ __('90+ days') }}</p><p class="text-sm font-semibold text-red-600 mt-1">{{ \App\Support\Money::format($agingBuckets['days_over_90'], $currency) }}</p></div>
             </div>
         </div>
     @endif

@@ -1428,14 +1428,21 @@ class ReportController extends Controller
         $party = null;
         $lines = collect();
         $openingBalance = 0.0;
+        $currencies = [$company->currency];
 
         if ($type === 'customer' && $request->filled('client_id')) {
             $party = Client::find($request->query('client_id'));
-            [$lines, $openingBalance] = $this->customerStatementLines($party, $period);
+            $currencies = $this->partyCurrencies($party, $type, $company);
+            $currency = $this->resolveStatementCurrency($request, $currencies, $company);
+            [$lines, $openingBalance] = $this->customerStatementLines($party, $period, $currency);
         } elseif ($type === 'supplier' && $request->filled('supplier_id')) {
             $party = Supplier::find($request->query('supplier_id'));
-            [$lines, $openingBalance] = $this->supplierStatementLines($party, $period);
+            $currencies = $this->partyCurrencies($party, $type, $company);
+            $currency = $this->resolveStatementCurrency($request, $currencies, $company);
+            [$lines, $openingBalance] = $this->supplierStatementLines($party, $period, $currency);
         }
+
+        $currency ??= $company->currency;
 
         if ($request->query('export') === 'csv' && $party) {
             $rows = collect([['', __('Opening balance'), '', '', number_format($openingBalance, 2, '.', '')]])
@@ -1464,7 +1471,7 @@ class ReportController extends Controller
         $totalInvoiced = (float) $lines->sum('debit');
         $totalReceived = (float) $lines->sum('credit');
         $closingBalance = $lines->last()->balance ?? $openingBalance;
-        [$outstandingRows, $agingBuckets] = $this->partyOutstandingSummary($party, $type);
+        [$outstandingRows, $agingBuckets] = $this->partyOutstandingSummary($party, $type, $currency);
 
         if (in_array($request->query('export'), ['pdf', 'pdf-ar', 'pdf-en']) && $party) {
             $pdf = app(MpdfRenderer::class)->render('user.reports.pdf.account-statement', [
@@ -1472,6 +1479,7 @@ class ReportController extends Controller
                 'lines' => $lines, 'openingBalance' => $openingBalance, 'closingBalance' => $closingBalance,
                 'totalInvoiced' => $totalInvoiced, 'totalReceived' => $totalReceived,
                 'outstandingRows' => $outstandingRows, 'agingBuckets' => $agingBuckets,
+                'currency' => $currency,
                 'template' => $company->defaultTemplateFor('account_statement'),
             ]);
 
@@ -1492,6 +1500,8 @@ class ReportController extends Controller
             'totalReceived' => $totalReceived,
             'outstandingRows' => $outstandingRows,
             'agingBuckets' => $agingBuckets,
+            'currencies' => $currencies,
+            'currency' => $currency,
         ]);
     }
 
@@ -1513,9 +1523,16 @@ class ReportController extends Controller
         $period = $this->resolvePeriod($request);
         $type = $request->query('type', 'receivables') === 'payables' ? 'payables' : 'receivables';
 
+        // Scoped to the company's own base currency — same reasoning as
+        // accountStatement()'s default view: this report sums balances
+        // across every party into one grand total, so blending in a
+        // different currency's raw numbers would be wrong regardless of
+        // which party it came from. A party with foreign-currency
+        // documents only shows its base-currency activity here; the
+        // single-party Account Statement is where the rest is reviewed.
         $rows = $type === 'receivables'
-            ? Client::where('company_id', $company->id)->orderBy('name')->get()->map(fn (Client $client) => $this->contactBalanceRow($client, $this->customerStatementLines($client, $period)))
-            : Supplier::where('company_id', $company->id)->orderBy('name')->get()->map(fn (Supplier $supplier) => $this->contactBalanceRow($supplier, $this->supplierStatementLines($supplier, $period)));
+            ? Client::where('company_id', $company->id)->orderBy('name')->get()->map(fn (Client $client) => $this->contactBalanceRow($client, $this->customerStatementLines($client, $period, $company->currency)))
+            : Supplier::where('company_id', $company->id)->orderBy('name')->get()->map(fn (Supplier $supplier) => $this->contactBalanceRow($supplier, $this->supplierStatementLines($supplier, $period, $company->currency)));
 
         $rows = $rows->filter(fn (array $r) => abs($r['opening']) > 0.005 || abs($r['debit']) > 0.005 || abs($r['credit']) > 0.005)->values();
 
@@ -2018,7 +2035,7 @@ class ReportController extends Controller
     /**
      * @return array{0: Collection, 1: array<string, float>}
      */
-    private function partyOutstandingSummary(Client|Supplier|null $party, string $type): array
+    private function partyOutstandingSummary(Client|Supplier|null $party, string $type, ?string $currency = null): array
     {
         $empty = ['current' => 0.0, 'days_1_30' => 0.0, 'days_31_60' => 0.0, 'days_61_90' => 0.0, 'days_over_90' => 0.0];
 
@@ -2027,11 +2044,11 @@ class ReportController extends Controller
         }
 
         if ($type === 'customer') {
-            $docs = $party->invoices()->whereNotIn('status', ['draft', 'cancelled'])->get()->filter(fn (Invoice $i) => $i->balanceDue() > 0.004);
+            $docs = $party->invoices()->whereNotIn('status', ['draft', 'cancelled'])->when($currency, fn ($q) => $q->where('currency', $currency))->get()->filter(fn (Invoice $i) => $i->balanceDue() > 0.004);
             $rows = $docs->map(fn (Invoice $i) => ['number' => $i->invoice_number, 'date' => $i->issue_date, 'due_date' => $i->due_date, 'total' => (float) $i->total, 'balance' => $i->balanceDue()])->values();
             $buckets = $this->bucketBalances($docs, fn (Invoice $i) => $i->due_date ?? $i->issue_date, fn (Invoice $i) => $i->balanceDue());
         } else {
-            $docs = $party->bills()->whereNotIn('status', ['draft', 'void'])->get()->filter(fn (Bill $b) => $b->balanceDue() > 0.004);
+            $docs = $party->bills()->whereNotIn('status', ['draft', 'void'])->when($currency, fn ($q) => $q->where('currency', $currency))->get()->filter(fn (Bill $b) => $b->balanceDue() > 0.004);
             $rows = $docs->map(fn (Bill $b) => ['number' => $b->bill_number, 'date' => $b->bill_date, 'due_date' => $b->due_date, 'total' => (float) $b->total, 'balance' => $b->balanceDue()])->values();
             $buckets = $this->bucketBalances($docs, fn (Bill $b) => $b->due_date ?? $b->bill_date, fn (Bill $b) => $b->balanceDue());
         }
@@ -2545,7 +2562,45 @@ class ReportController extends Controller
         return $buckets;
     }
 
-    private function customerStatementLines(?Client $client, array $period): array
+    /**
+     * Every currency this party has actually been invoiced/billed in,
+     * plus the company's own base currency even with no documents at
+     * all yet — that's always a valid, selectable option.
+     */
+    private function partyCurrencies(Client|Supplier|null $party, string $type, Company $company): array
+    {
+        if (! $party) {
+            return [$company->currency];
+        }
+
+        $used = $type === 'customer'
+            ? $party->invoices()->whereNotIn('status', ['draft', 'cancelled'])->distinct()->pluck('currency')
+            : $party->bills()->whereNotIn('status', ['draft', 'void'])->distinct()->pluck('currency');
+
+        return collect([$company->currency, ...$used->filter()->all()])->unique()->sort()->values()->all();
+    }
+
+    private function resolveStatementCurrency(Request $request, array $availableCurrencies, Company $company): string
+    {
+        $requested = $request->query('currency');
+
+        return $requested && in_array($requested, $availableCurrencies, true) ? $requested : $company->currency;
+    }
+
+    /**
+     * Every invoice/payment/credit-note/prepayment total below is folded
+     * into one running balance with no currency conversion — a client
+     * billed in more than one currency previously got a statement that
+     * silently blended two different currencies' raw numbers into one
+     * meaningless balance (the exact bug just fixed on the standalone
+     * Client Statement — see ClientStatementController's own docblock
+     * for why this never converts, only ever filters to one currency).
+     * Filtering $invoices by currency here automatically scopes every
+     * downstream query keyed off $invoiceIds (payments, allocations,
+     * advance credit and prepayment applications, none of which carry
+     * their own currency column — each is tied 1:1 to one invoice).
+     */
+    private function customerStatementLines(?Client $client, array $period, ?string $currency = null): array
     {
         if (! $client) {
             return [collect(), 0.0];
@@ -2554,7 +2609,7 @@ class ReportController extends Controller
         $lines = collect();
         $openingBalance = 0.0;
 
-        $invoices = $client->invoices()->whereNotIn('status', ['draft', 'cancelled'])->get();
+        $invoices = $client->invoices()->whereNotIn('status', ['draft', 'cancelled'])->when($currency, fn ($q) => $q->where('currency', $currency))->get();
         $invoiceIds = $invoices->pluck('id');
 
         // "there is one transfer reference how can i deal with it" — a
@@ -2608,7 +2663,7 @@ class ReportController extends Controller
         // one of them existing without a matching ledger line here would
         // leave this statement's own closing balance disagreeing with
         // the sum of every invoice's own (already correct) balance due.
-        foreach (CreditNote::where('client_id', $client->id)->where('status', 'issued')->with('invoice')->get() as $creditNote) {
+        foreach (CreditNote::where('client_id', $client->id)->where('status', 'issued')->when($currency, fn ($q) => $q->where('currency', $currency))->with('invoice')->get() as $creditNote) {
             if ($creditNote->issue_date->lt($period['from'])) {
                 $openingBalance -= $creditNote->total;
             } elseif ($creditNote->issue_date->lte($period['to'])) {
@@ -2650,7 +2705,11 @@ class ReportController extends Controller
         return [$this->runningBalance($lines, $openingBalance), $openingBalance];
     }
 
-    private function supplierStatementLines(?Supplier $supplier, array $period): array
+    /**
+     * Same currency-blending bug and the same fix as
+     * customerStatementLines() above — see its docblock.
+     */
+    private function supplierStatementLines(?Supplier $supplier, array $period, ?string $currency = null): array
     {
         if (! $supplier) {
             return [collect(), 0.0];
@@ -2659,7 +2718,7 @@ class ReportController extends Controller
         $lines = collect();
         $openingBalance = 0.0;
 
-        $bills = $supplier->bills()->whereNotIn('status', ['draft', 'void'])->get();
+        $bills = $supplier->bills()->whereNotIn('status', ['draft', 'void'])->when($currency, fn ($q) => $q->where('currency', $currency))->get();
         $payments = BillPayment::with('bill')->whereIn('bill_id', $bills->pluck('id'))->get();
 
         foreach ($bills as $bill) {
