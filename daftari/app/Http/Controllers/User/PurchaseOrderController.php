@@ -342,10 +342,18 @@ class PurchaseOrderController extends Controller
     {
         // Blocked once any bill has been raised against this order
         // (partially or fully billed) — voiding it at that point would
-        // leave real bills pointing at a cancelled order.
-        if (! in_array($purchaseOrder->status, ['converted', 'partially_billed'], true)) {
-            $purchaseOrder->update(['status' => 'void']);
+        // leave real bills pointing at a cancelled order. Previously
+        // this silently did nothing and still reported "voided" either
+        // way; it now actually says so, and — same as every other
+        // void/cancel action in this app (bill.void, invoice.cancel) —
+        // logs what happened once it actually does.
+        if (in_array($purchaseOrder->status, ['converted', 'partially_billed'], true)) {
+            return back()->withErrors(['purchase_order' => __('This purchase order cannot be voided — a bill has already been raised against it.')]);
         }
+
+        $purchaseOrder->update(['status' => 'void']);
+
+        AuditLog::record('purchase_order.void', $purchaseOrder, __('Voided purchase order :number', ['number' => $purchaseOrder->po_number]));
 
         return back()->with('status', __('Purchase order voided.'));
     }
