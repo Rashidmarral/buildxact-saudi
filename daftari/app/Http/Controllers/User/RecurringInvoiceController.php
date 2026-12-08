@@ -173,6 +173,14 @@ class RecurringInvoiceController extends Controller
 
     public function resume(RecurringInvoice $recurringInvoice)
     {
+        // Same guard as RecurringJournalEntryController::resume() — see its
+        // comment for why: resuming past end_date used to blindly bump
+        // next_run_date to today regardless, generating a real draft
+        // invoice dated after the user explicitly told the schedule to stop.
+        if ($recurringInvoice->end_date && $recurringInvoice->end_date->isPast()) {
+            return back()->withErrors(['recurring_invoice' => __('This recurrence\'s end date (:date) has already passed — edit it to a later date before resuming.', ['date' => $recurringInvoice->end_date->format('Y-m-d')])]);
+        }
+
         $recurringInvoice->update([
             'status' => 'active',
             'next_run_date' => $recurringInvoice->next_run_date->isPast() ? now()->toDateString() : $recurringInvoice->next_run_date,

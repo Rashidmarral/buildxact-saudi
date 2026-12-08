@@ -8,6 +8,10 @@
     <a href="{{ route('app.recurring-expenses.create') }}" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('+ New recurring expense') }}</a>
 </div>
 
+@if ($errors->any())
+    <div class="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ $errors->first() }}</div>
+@endif
+
 <x-list-toolbar>
 <div class="bg-white rounded-xl border border-slate-100">
     @if ($recurringExpenses->isEmpty())

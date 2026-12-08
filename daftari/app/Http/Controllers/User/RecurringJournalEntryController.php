@@ -133,6 +133,16 @@ class RecurringJournalEntryController extends Controller
 
     public function resume(RecurringJournalEntry $recurringJournalEntry): RedirectResponse
     {
+        // A paused recurrence could sit idle for months, well past its own
+        // end_date — resuming it used to blindly bump next_run_date to
+        // today regardless, which would generate a real entry dated after
+        // the user explicitly told the schedule to stop. The generator
+        // command only ever checks end_date going forward from a correct
+        // next_run_date, so nothing downstream would have caught this.
+        if ($recurringJournalEntry->end_date && $recurringJournalEntry->end_date->isPast()) {
+            return back()->withErrors(['recurring_journal_entry' => __('This recurrence\'s end date (:date) has already passed — edit it to a later date before resuming.', ['date' => $recurringJournalEntry->end_date->format('Y-m-d')])]);
+        }
+
         $recurringJournalEntry->update([
             'status' => 'active',
             'next_run_date' => $recurringJournalEntry->next_run_date->isPast() ? now()->toDateString() : $recurringJournalEntry->next_run_date,

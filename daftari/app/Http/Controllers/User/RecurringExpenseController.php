@@ -118,6 +118,14 @@ class RecurringExpenseController extends Controller
 
     public function resume(RecurringExpense $recurringExpense)
     {
+        // Same guard as RecurringJournalEntryController::resume() — see its
+        // comment for why: resuming past end_date used to blindly bump
+        // next_run_date to today regardless, generating a real expense
+        // dated after the user explicitly told the schedule to stop.
+        if ($recurringExpense->end_date && $recurringExpense->end_date->isPast()) {
+            return back()->withErrors(['recurring_expense' => __('This recurrence\'s end date (:date) has already passed — edit it to a later date before resuming.', ['date' => $recurringExpense->end_date->format('Y-m-d')])]);
+        }
+
         $recurringExpense->update([
             'status' => 'active',
             'next_run_date' => $recurringExpense->next_run_date->isPast() ? now()->toDateString() : $recurringExpense->next_run_date,
