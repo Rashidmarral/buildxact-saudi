@@ -2070,8 +2070,17 @@ class ReportController extends Controller
         $company = Auth::user()->company;
         $period = $this->resolvePeriod($request);
 
+        // Scoped to the company's own base currency — same reasoning as
+        // receivablesPayablesByContact(): this report sums invoiced/
+        // received/outstanding across every customer's own documents
+        // into one row each, and again across every row into one grand
+        // total, so a customer with foreign-currency invoices would
+        // otherwise get a blended, meaningless number. A customer's
+        // foreign-currency activity is reviewed on their own Account
+        // Statement instead, where it can be viewed one currency at a
+        // time.
         $rows = $this->partyRows(
-            Invoice::with('client')->whereNotIn('status', ['draft', 'cancelled'])->get(),
+            Invoice::with('client')->whereNotIn('status', ['draft', 'cancelled'])->where('currency', $company->currency)->get(),
             InvoicePayment::class, 'invoice_id', 'client',
             $period,
         );
@@ -2135,8 +2144,10 @@ class ReportController extends Controller
         $company = Auth::user()->company;
         $period = $this->resolvePeriod($request);
 
+        // Same base-currency scoping as customers() above — see its
+        // comment for why.
         $rows = $this->partyRows(
-            Bill::with('supplier')->whereNotIn('status', ['draft', 'void'])->get(),
+            Bill::with('supplier')->whereNotIn('status', ['draft', 'void'])->where('currency', $company->currency)->get(),
             BillPayment::class, 'bill_id', 'supplier',
             $period,
         );
@@ -2452,12 +2463,21 @@ class ReportController extends Controller
     }
 
     /**
+     * Scoped to the company's own base currency — grouping only by
+     * client_id previously blended, say, a client's SAR and USD
+     * invoices into one bucketed total and one grand total across the
+     * whole book. A client's foreign-currency activity is reviewed on
+     * their own Account Statement instead.
+     *
      * @return Collection<int, array{party: Client, buckets: array<string, float>, total: float}>
      */
     private function agedReceivablesRows()
     {
+        $company = Auth::user()->company;
+
         return Invoice::with('client')
             ->whereNotIn('status', ['draft', 'cancelled'])
+            ->where('currency', $company->currency)
             ->whereHas('client')
             ->get()
             ->filter(fn (Invoice $invoice) => $invoice->balanceDue() > 0.004)
@@ -2472,12 +2492,18 @@ class ReportController extends Controller
     }
 
     /**
+     * Same base-currency scoping as agedReceivablesRows() above — see
+     * its comment for why.
+     *
      * @return Collection<int, array{party: Supplier, buckets: array<string, float>, total: float}>
      */
     private function agedPayablesRows()
     {
+        $company = Auth::user()->company;
+
         return Bill::with('supplier')
             ->whereNotIn('status', ['draft', 'void'])
+            ->where('currency', $company->currency)
             ->whereHas('supplier')
             ->get()
             ->filter(fn (Bill $bill) => $bill->balanceDue() > 0.004)
@@ -2492,12 +2518,20 @@ class ReportController extends Controller
     }
 
     /**
+     * Scoped to the company's own base currency, same as
+     * agedReceivablesRows() — this report's own totalDue (see
+     * agingDetails()) sums every row's 'due' into one grand total,
+     * which would otherwise blend currencies the same way.
+     *
      * @return Collection<int, array{date: Carbon, transactionType: string, reference: string, party: string, dueDate: Carbon, due: float}>
      */
     private function agedReceivablesDetailRows()
     {
+        $company = Auth::user()->company;
+
         return Invoice::with('client')
             ->whereNotIn('status', ['draft', 'cancelled'])
+            ->where('currency', $company->currency)
             ->whereHas('client')
             ->get()
             ->filter(fn (Invoice $invoice) => $invoice->balanceDue() > 0.004)
@@ -2514,12 +2548,18 @@ class ReportController extends Controller
     }
 
     /**
+     * Same base-currency scoping as agedReceivablesDetailRows() above —
+     * see its comment for why.
+     *
      * @return Collection<int, array{date: Carbon, transactionType: string, reference: string, party: string, dueDate: Carbon, due: float}>
      */
     private function agedPayablesDetailRows()
     {
+        $company = Auth::user()->company;
+
         return Bill::with('supplier')
             ->whereNotIn('status', ['draft', 'void'])
+            ->where('currency', $company->currency)
             ->whereHas('supplier')
             ->get()
             ->filter(fn (Bill $bill) => $bill->balanceDue() > 0.004)
