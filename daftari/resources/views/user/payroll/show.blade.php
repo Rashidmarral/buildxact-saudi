@@ -9,23 +9,25 @@
         <p class="text-sm text-slate-500">{{ \Carbon\Carbon::create($payrollRun->period_year, $payrollRun->period_month, 1)->translatedFormat('F Y') }} · {{ __('Pay date') }}: {{ $payrollRun->pay_date->format('Y-m-d') }}</p>
     </div>
     <div class="flex gap-2">
-        @if ($payrollRun->status === 'draft')
+        @if ($payrollRun->status === 'draft' && auth()->user()->hasPermission('approvals'))
             <form method="POST" action="{{ route('app.payroll.approve', $payrollRun) }}" onsubmit="return confirm('{{ __('Approve and post this payroll run to the ledger? Salary components can no longer be edited afterward.') }}')">
                 @csrf
                 <button type="submit" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Approve & post') }}</button>
             </form>
         @endif
         @if ($payrollRun->status === 'approved')
-            <form method="POST" action="{{ route('app.payroll.mark-paid', $payrollRun) }}" class="flex items-center gap-2">
-                @csrf
-                <select name="bank_account_id" required class="rounded-lg border border-slate-200 text-sm py-2 px-2">
-                    <option value="">{{ __('Paid from...') }}</option>
-                    @foreach ($bankAccounts as $account)
-                        <option value="{{ $account->id }}">{{ $account->name }}</option>
-                    @endforeach
-                </select>
-                <button type="submit" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">{{ __('Mark as paid') }}</button>
-            </form>
+            @if (auth()->user()->hasPermission('approvals'))
+                <form method="POST" action="{{ route('app.payroll.mark-paid', $payrollRun) }}" class="flex items-center gap-2">
+                    @csrf
+                    <select name="bank_account_id" required class="rounded-lg border border-slate-200 text-sm py-2 px-2">
+                        <option value="">{{ __('Paid from...') }}</option>
+                        @foreach ($bankAccounts as $account)
+                            <option value="{{ $account->id }}">{{ $account->name }}</option>
+                        @endforeach
+                    </select>
+                    <button type="submit" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">{{ __('Mark as paid') }}</button>
+                </form>
+            @endif
             <a href="{{ route('app.payroll.wps', $payrollRun) }}" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Download WPS file') }}</a>
         @endif
         @if (in_array($payrollRun->status, ['draft', 'approved']))

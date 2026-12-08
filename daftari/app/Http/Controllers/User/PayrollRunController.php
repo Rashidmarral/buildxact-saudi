@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\User;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\User\Concerns\EnforcesApprovalSeparation;
 use App\Http\Controllers\User\Concerns\ResolvesPerPage;
 use App\Models\Account;
 use App\Models\AccountMapping;
@@ -22,7 +23,7 @@ use Illuminate\Validation\Rule;
 
 class PayrollRunController extends Controller
 {
-    use ResolvesPerPage;
+    use EnforcesApprovalSeparation, ResolvesPerPage;
 
     public function index(Request $request)
     {
@@ -160,8 +161,22 @@ class PayrollRunController extends Controller
 
     public function approve(PayrollRun $payrollRun, LedgerPostingService $ledger)
     {
+        // Same senior-approval gate as every other "approve and post"
+        // action in the app (BillController, PaymentVoucherController,
+        // ReceiptVoucherController, ManualJournalEntryController,
+        // ExpenseController, PurchaseOrderController) — approving a
+        // payroll run posts a real salaries-payable liability, and
+        // nothing stopped any user with ordinary payroll module access
+        // from both generating and approving the same run, with no
+        // second person required.
+        abort_unless(Auth::user()->hasPermission('approvals'), 403);
+
         if ($payrollRun->status !== 'draft') {
             return back()->withErrors(['payroll_run' => __('Only a draft run can be approved.')]);
+        }
+
+        if ($this->approvalBlockedBySelfApproval($payrollRun->created_by, $payrollRun->company_id)) {
+            return back()->withErrors(['payroll_run' => __('You generated this payroll run — it must be approved by a different user.')]);
         }
 
         DB::transaction(function () use ($payrollRun, $ledger) {
@@ -190,6 +205,11 @@ class PayrollRunController extends Controller
      */
     public function markPaid(Request $request, PayrollRun $payrollRun, LedgerPostingService $ledger)
     {
+        // Same gate as approve() above — this is the step that actually
+        // releases real cash out of the bank account, so it gets the
+        // same senior sign-off requirement.
+        abort_unless(Auth::user()->hasPermission('approvals'), 403);
+
         if ($payrollRun->status !== 'approved') {
             return back()->withErrors(['payroll_run' => __('Only an approved run can be marked as paid.')]);
         }
