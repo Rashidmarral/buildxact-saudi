@@ -456,6 +456,8 @@ class QuotationController extends Controller
     {
         if (in_array($quotation->status, ['issued', 'draft'])) {
             $quotation->update(['status' => 'accepted', 'accepted_at' => now(), 'accepted_by_name' => Auth::user()->name]);
+
+            AuditLog::record('quotation.mark_accepted', $quotation, __('Marked quotation :number as accepted', ['number' => $quotation->quotation_number]));
         }
 
         return back()->with('status', __('Quotation marked as accepted.'));
@@ -465,6 +467,8 @@ class QuotationController extends Controller
     {
         if (! in_array($quotation->status, ['converted'])) {
             $quotation->update(['status' => 'rejected']);
+
+            AuditLog::record('quotation.mark_rejected', $quotation, __('Marked quotation :number as rejected', ['number' => $quotation->quotation_number]));
         }
 
         return back()->with('status', __('Quotation marked as rejected.'));

@@ -259,6 +259,8 @@ class PurchaseReturnController extends Controller
             $purchaseReturn->update(['status' => 'void']);
         });
 
+        AuditLog::record('purchase_return.void', $purchaseReturn, __('Voided purchase return :number', ['number' => $purchaseReturn->return_number]));
+
         return back()->with('status', __('Purchase return voided.'));
     }
 

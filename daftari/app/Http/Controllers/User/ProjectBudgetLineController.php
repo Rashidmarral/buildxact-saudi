@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\User;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\Project;
 use App\Models\ProjectBudgetLine;
 use Illuminate\Http\Request;
@@ -19,11 +20,13 @@ class ProjectBudgetLineController extends Controller
             'budgeted_amount' => ['required', 'numeric', 'min:0'],
         ]);
 
-        $project->budgetLines()->create($data + [
+        $budgetLine = $project->budgetLines()->create($data + [
             'status' => 'draft',
             'created_by' => Auth::id(),
             'sort_order' => $project->budgetLines()->count(),
         ]);
+
+        AuditLog::record('project_budget_line.create', $budgetLine, __('Added budget line ":description" to project :project', ['description' => $budgetLine->description ?? $budgetLine->cost_head, 'project' => $project->name]));
 
         return back()->with('status', __('Budget line added.'));
     }
@@ -34,6 +37,8 @@ class ProjectBudgetLineController extends Controller
 
         $budgetLine->update(['status' => 'approved']);
 
+        AuditLog::record('project_budget_line.approve', $budgetLine, __('Approved budget line ":description" on project :project', ['description' => $budgetLine->description ?? $budgetLine->cost_head, 'project' => $project->name]));
+
         return back()->with('status', __('Budget line approved.'));
     }
 
@@ -41,7 +46,10 @@ class ProjectBudgetLineController extends Controller
     {
         abort_unless($budgetLine->project_id === $project->id, 404);
 
+        $description = $budgetLine->description ?? $budgetLine->cost_head;
         $budgetLine->delete();
+
+        AuditLog::record('project_budget_line.delete', null, __('Deleted budget line ":description" from project :project', ['description' => $description, 'project' => $project->name]));
 
         return back()->with('status', __('Budget line removed.'));
     }
