@@ -235,6 +235,8 @@ class DebitNoteController extends Controller
             $debitNote->update(['status' => 'void']);
         });
 
+        AuditLog::record('debit_note.void', $debitNote, __('Voided debit note :number', ['number' => $debitNote->debit_note_number]));
+
         return back()->with('status', __('Debit note voided.'));
     }
 }

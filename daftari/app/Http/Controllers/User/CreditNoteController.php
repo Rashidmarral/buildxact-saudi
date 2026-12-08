@@ -340,6 +340,8 @@ class CreditNoteController extends Controller
             $creditNote->update(['status' => 'void']);
         });
 
+        AuditLog::record('credit_note.void', $creditNote, __('Voided credit note :number', ['number' => $creditNote->credit_note_number]));
+
         return back()->with('status', __('Credit note voided.'));
     }
 }
