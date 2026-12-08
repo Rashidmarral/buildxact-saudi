@@ -9,6 +9,7 @@ use App\Models\AuditLog;
 use App\Models\DebitNote;
 use App\Models\DebitNoteItem;
 use App\Models\Invoice;
+use App\Services\ApprovalChainService;
 use App\Services\Accounting\LedgerPostingService;
 use App\Services\MpdfRenderer;
 use Illuminate\Http\Request;
@@ -228,6 +229,18 @@ class DebitNoteController extends Controller
 
         if ($debitNote->isZatcaSynced()) {
             return back()->withErrors(['debit_note' => __('This debit note has been cleared/reported to ZATCA and is now part of an immutable tax record — it can no longer be voided.')]);
+        }
+
+        // Mirrors CreditNoteController::void()'s own guard — same reasoning:
+        // reuses the 'invoice' chain type rather than a separate one, since
+        // both document types are regulated under the same sales-side ZATCA
+        // approval configuration, only active once a company has actually
+        // configured one (Settings → Approvals); unchanged otherwise.
+        $chain = app(ApprovalChainService::class);
+        $seniorStep = $chain->highestConfiguredStep('invoice');
+
+        if ($seniorStep && ! $chain->userHoldsStepRole($seniorStep, Auth::user())) {
+            return back()->withErrors(['debit_note' => __('Voiding a debit note requires :role sign-off.', ['role' => $seniorStep->role?->name])]);
         }
 
         DB::transaction(function () use ($debitNote, $ledger) {
