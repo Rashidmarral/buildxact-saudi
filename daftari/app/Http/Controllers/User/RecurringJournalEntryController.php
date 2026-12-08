@@ -26,15 +26,42 @@ class RecurringJournalEntryController extends Controller
         return view('user.recurring-journal-entries.index', compact('recurringEntries'));
     }
 
-    public function create()
+    /**
+     * "Add Duplicate/Copy for Invoices, Quotations, Manual Journal
+     * Entries" never covered Recurring Journal Entries, even though
+     * it's the sibling feature most likely to want a near-identical
+     * copy (same depreciation schedule, different asset/account).
+     * Mirrors ManualJournalEntryController::create()'s own ?duplicate_of=
+     * handling: prefills title/frequency/lines onto a brand-new,
+     * still-unsaved form — never auto-saved, reviewed and posted by
+     * the user like any other new recurrence.
+     */
+    public function create(Request $request)
     {
         $accounts = Auth::user()->company->accounts()->where('is_active', true)->orderBy('code')->get();
         $costCenters = CostCenter::where('is_active', true)->orderBy('name')->get();
 
+        $recurringJournalEntry = new RecurringJournalEntry(['start_date' => now()->toDateString(), 'frequency' => 'monthly']);
+        $existingLines = collect();
+
+        if ($request->filled('duplicate_of')) {
+            $source = RecurringJournalEntry::where('company_id', Auth::user()->company_id)
+                ->where('id', $request->integer('duplicate_of'))
+                ->with('lines')
+                ->first();
+
+            if ($source) {
+                $recurringJournalEntry->title = $source->title;
+                $recurringJournalEntry->frequency = $source->frequency;
+                $existingLines = $source->lines;
+            }
+        }
+
         return view('user.recurring-journal-entries.form', [
-            'recurringJournalEntry' => new RecurringJournalEntry(['start_date' => now()->toDateString(), 'frequency' => 'monthly']),
+            'recurringJournalEntry' => $recurringJournalEntry,
             'accounts' => $accounts,
             'costCenters' => $costCenters,
+            'existingLines' => $existingLines,
         ]);
     }
 
@@ -71,6 +98,7 @@ class RecurringJournalEntryController extends Controller
             'recurringJournalEntry' => $recurringJournalEntry->load('lines'),
             'accounts' => $accounts,
             'costCenters' => $costCenters,
+            'existingLines' => $recurringJournalEntry->lines,
         ]);
     }
 

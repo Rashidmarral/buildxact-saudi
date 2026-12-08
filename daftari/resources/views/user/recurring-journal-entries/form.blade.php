@@ -3,10 +3,6 @@
 @section('title', $recurringJournalEntry->exists ? __('Edit Recurring Journal Entry') : __('New Recurring Journal Entry'))
 
 @section('content')
-@php
-    $existingLines = $recurringJournalEntry->exists ? $recurringJournalEntry->lines : collect();
-@endphp
-
 <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
     <div>
         <h1 class="text-2xl font-bold text-slate-900">{{ $recurringJournalEntry->exists ? __('Edit recurring journal entry') : __('New recurring journal entry') }}</h1>
