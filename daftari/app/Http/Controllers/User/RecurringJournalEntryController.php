@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\User\Concerns\ResolvesPerPage;
 use App\Models\Account;
 use App\Models\AuditLog;
+use App\Models\CostCenter;
 use App\Models\RecurringJournalEntry;
 use App\Models\RecurringJournalEntryLine;
 use Illuminate\Http\RedirectResponse;
@@ -28,10 +29,12 @@ class RecurringJournalEntryController extends Controller
     public function create()
     {
         $accounts = Auth::user()->company->accounts()->where('is_active', true)->orderBy('code')->get();
+        $costCenters = CostCenter::where('is_active', true)->orderBy('name')->get();
 
         return view('user.recurring-journal-entries.form', [
             'recurringJournalEntry' => new RecurringJournalEntry(['start_date' => now()->toDateString(), 'frequency' => 'monthly']),
             'accounts' => $accounts,
+            'costCenters' => $costCenters,
         ]);
     }
 
@@ -62,10 +65,12 @@ class RecurringJournalEntryController extends Controller
     public function edit(RecurringJournalEntry $recurringJournalEntry)
     {
         $accounts = Auth::user()->company->accounts()->where('is_active', true)->orderBy('code')->get();
+        $costCenters = CostCenter::where('is_active', true)->orderBy('name')->get();
 
         return view('user.recurring-journal-entries.form', [
             'recurringJournalEntry' => $recurringJournalEntry->load('lines'),
             'accounts' => $accounts,
+            'costCenters' => $costCenters,
         ]);
     }
 
@@ -126,6 +131,7 @@ class RecurringJournalEntryController extends Controller
             RecurringJournalEntryLine::create([
                 'recurring_journal_entry_id' => $recurringEntry->id,
                 'account_id' => $line['account_id'],
+                'cost_center_id' => $line['cost_center_id'] ?? null,
                 'debit' => $line['debit'] ?? 0,
                 'credit' => $line['credit'] ?? 0,
                 'memo' => $line['memo'] ?? null,
@@ -147,6 +153,7 @@ class RecurringJournalEntryController extends Controller
             'lines.*.debit' => ['nullable', 'numeric', 'min:0'],
             'lines.*.credit' => ['nullable', 'numeric', 'min:0'],
             'lines.*.memo' => ['nullable', 'string', 'max:255'],
+            'lines.*.cost_center_id' => ['nullable', Rule::exists('cost_centers', 'id')->where('company_id', $companyId)->where('is_active', true)],
         ]);
 
         // Defense in depth, mirrors ManualJournalEntryController::store():

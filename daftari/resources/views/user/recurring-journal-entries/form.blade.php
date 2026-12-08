@@ -68,6 +68,9 @@
                     <th class="py-2 pe-3 font-medium text-end w-32">{{ __('Debit') }}</th>
                     <th class="py-2 pe-3 font-medium text-end w-32">{{ __('Credit') }}</th>
                     <th class="py-2 pe-3 font-medium">{{ __('Memo') }}</th>
+                    @if ($costCenters->isNotEmpty())
+                        <th class="py-2 pe-3 font-medium">{{ __('Cost centre') }}</th>
+                    @endif
                     <th class="py-2 w-8"></th>
                 </tr>
             </thead>
@@ -77,7 +80,7 @@
                     <td class="py-2 pe-3">{{ __('Total') }}</td>
                     <td class="py-2 pe-3 text-end" id="total-debit">0.00</td>
                     <td class="py-2 pe-3 text-end" id="total-credit">0.00</td>
-                    <td colspan="2"></td>
+                    <td colspan="{{ $costCenters->isNotEmpty() ? 3 : 2 }}"></td>
                 </tr>
             </tfoot>
         </table>
@@ -88,12 +91,14 @@
 @php
     $accountsForJs = $accounts->map(fn ($a) => ['id' => $a->id, 'label' => $a->code.' — '.$a->name]);
     $existingLinesForJs = $existingLines->map(function ($l) {
-        return ['account_id' => $l->account_id, 'debit' => (float) $l->debit, 'credit' => (float) $l->credit, 'memo' => $l->memo];
+        return ['account_id' => $l->account_id, 'cost_center_id' => $l->cost_center_id, 'debit' => (float) $l->debit, 'credit' => (float) $l->credit, 'memo' => $l->memo];
     });
+    $costCentersForJs = $costCenters->map(fn ($cc) => ['id' => $cc->id, 'label' => $cc->label()]);
 @endphp
 <script>
 const accounts = @json($accountsForJs);
 const existingLines = @json($existingLinesForJs);
+const costCenters = @json($costCentersForJs);
 
 const tbody = document.getElementById('lines-body');
 let rowIndex = 0;
@@ -114,6 +119,10 @@ function accountOptions(selectedId) {
     return accounts.map(a => `<option value="${a.id}" ${String(a.id) === String(selectedId) ? 'selected' : ''}>${escapeHtml(a.label)}</option>`).join('');
 }
 
+function costCenterOptions(selectedId) {
+    return costCenters.map(c => `<option value="${c.id}" ${String(c.id) === String(selectedId) ? 'selected' : ''}>${escapeHtml(c.label)}</option>`).join('');
+}
+
 function addRow(line = {}) {
     const idx = rowIndex++;
     const tr = document.createElement('tr');
@@ -128,6 +137,12 @@ function addRow(line = {}) {
         <td class="py-2 pe-3"><input type="number" step="0.01" min="0" name="lines[${idx}][debit]" data-role="debit" value="${line.debit || ''}" class="w-full rounded-lg border border-slate-200 text-end text-sm focus:border-brand-500 focus:ring-brand-500"></td>
         <td class="py-2 pe-3"><input type="number" step="0.01" min="0" name="lines[${idx}][credit]" data-role="credit" value="${line.credit || ''}" class="w-full rounded-lg border border-slate-200 text-end text-sm focus:border-brand-500 focus:ring-brand-500"></td>
         <td class="py-2 pe-3"><input type="text" name="lines[${idx}][memo]" value="${escapeHtml(line.memo || '')}" class="w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500"></td>
+        ${costCenters.length > 0 ? `<td class="py-2 pe-3">
+            <select name="lines[${idx}][cost_center_id]" class="w-full">
+                <option value="">${@json(__('None'))}</option>
+                ${costCenterOptions(line.cost_center_id)}
+            </select>
+        </td>` : ''}
         <td class="py-2 text-end"><button type="button" class="remove-row text-slate-400 hover:text-red-600">✕</button></td>
     `;
     tbody.appendChild(tr);

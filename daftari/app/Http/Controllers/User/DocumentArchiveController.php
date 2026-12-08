@@ -11,12 +11,15 @@ use App\Models\BankTransfer;
 use App\Models\Company;
 use App\Models\CompanyLetter;
 use App\Models\Expense;
+use App\Models\FixedAsset;
 use App\Models\Invoice;
+use App\Models\JournalEntry;
 use App\Models\KafeelPayment;
 use App\Models\MachineryAsset;
 use App\Models\MachineryHireInContract;
 use App\Models\MachineryRentalContract;
 use App\Models\PaymentVoucher;
+use App\Models\Project;
 use App\Models\PurchaseOrder;
 use App\Models\Quotation;
 use App\Models\ReceiptVoucher;
@@ -55,6 +58,14 @@ class DocumentArchiveController extends Controller
         'company_letter' => CompanyLetter::class,
         'kafeel_payment' => KafeelPayment::class,
         'company' => Company::class,
+        // "a single place to actually FIND everything at year-end" —
+        // journal entry, fixed asset, and project attachments (all
+        // added after this controller was first written) were never
+        // added here, so anything uploaded through them was invisible
+        // to this one supposedly-complete index.
+        'journal_entry' => JournalEntry::class,
+        'fixed_asset' => FixedAsset::class,
+        'project' => Project::class,
     ];
 
     private const TYPE_LABELS = [
@@ -72,6 +83,9 @@ class DocumentArchiveController extends Controller
         'company_letter' => 'Letter / Agreement',
         'kafeel_payment' => 'Kafeel Payment',
         'company' => 'Company Compliance Document',
+        'journal_entry' => 'Journal Entry',
+        'fixed_asset' => 'Fixed Asset',
+        'project' => 'Project',
     ];
 
     public function index(Request $request)
@@ -148,6 +162,9 @@ class DocumentArchiveController extends Controller
             CompanyLetter::class => $model->reference_number ?: $model->title,
             KafeelPayment::class => $model->description ?: $model->paid_to,
             Company::class => __(\App\Http\Controllers\User\SettingsController::DOCUMENT_TYPES[$attachment->document_type] ?? $attachment->document_type ?? __('Company document')),
+            JournalEntry::class => $model->entry_number,
+            FixedAsset::class => $model->asset_code,
+            Project::class => $model->code ?: $model->name,
             default => (string) $model->id,
         };
     }
@@ -175,6 +192,9 @@ class DocumentArchiveController extends Controller
             CompanyLetter::class => route('app.machinery.letters.edit', $model),
             KafeelPayment::class => route('app.kafeel-payments.edit', $model),
             Company::class => route('app.settings.index'),
+            JournalEntry::class => route('app.journals.show', $model),
+            FixedAsset::class => route('app.fixed-assets.show', $model),
+            Project::class => route('app.projects.show', $model),
             default => null,
         };
     }

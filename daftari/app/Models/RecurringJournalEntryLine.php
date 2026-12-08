@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class RecurringJournalEntryLine extends Model
 {
-    protected $fillable = ['recurring_journal_entry_id', 'account_id', 'debit', 'credit', 'memo'];
+    protected $fillable = ['recurring_journal_entry_id', 'account_id', 'cost_center_id', 'debit', 'credit', 'memo'];
 
     public function recurringJournalEntry(): BelongsTo
     {

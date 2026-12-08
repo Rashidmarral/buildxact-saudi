@@ -80,6 +80,7 @@ class RecurringJournalEntry extends Model
     {
         $lines = $this->lines->map(fn (RecurringJournalEntryLine $line) => [
             'account_id' => $line->account_id,
+            'cost_center_id' => $line->cost_center_id,
             'debit' => (float) $line->debit,
             'credit' => (float) $line->credit,
             'memo' => $line->memo,
