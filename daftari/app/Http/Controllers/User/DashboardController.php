@@ -45,12 +45,21 @@ class DashboardController extends Controller
         // would read it there.
         $incomeStatement = app(FinancialReportService::class)->incomeStatement($company, $monthStart, $monthEnd);
 
+        // Every money figure below sums Invoice/Bill amounts across the
+        // whole company — a foreign-currency document would otherwise
+        // blend its raw numbers into these home-screen totals the same
+        // way it used to on the Sales Report / Customer-Supplier Balance
+        // Summary / Aging reports before those were fixed. invoice_count/
+        // overdue_count stay unfiltered below since a *count* has no
+        // currency to blend.
+        $baseCurrencyInvoices = (clone $invoices)->where('currency', $company->currency);
+
         $stats = [
-            'total_invoiced' => (clone $invoices)->sum('total'),
-            'total_outstanding' => (clone $invoices)->whereIn('status', ['sent', 'partially_paid', 'overdue'])->get()->sum(fn ($i) => $i->balanceDue()),
-            'total_paid_this_month' => (clone $invoices)->whereMonth('issue_date', now()->month)->whereYear('issue_date', now()->year)->sum('amount_paid'),
+            'total_invoiced' => (clone $baseCurrencyInvoices)->sum('total'),
+            'total_outstanding' => (clone $baseCurrencyInvoices)->whereIn('status', ['sent', 'partially_paid', 'overdue'])->get()->sum(fn ($i) => $i->balanceDue()),
+            'total_paid_this_month' => (clone $baseCurrencyInvoices)->whereMonth('issue_date', now()->month)->whereYear('issue_date', now()->year)->sum('amount_paid'),
             'total_expenses_this_month' => Expense::whereMonth('expense_date', now()->month)->whereYear('expense_date', now()->year)->sum('amount'),
-            'total_purchases_this_month' => Bill::whereMonth('bill_date', now()->month)->whereYear('bill_date', now()->year)->sum('total'),
+            'total_purchases_this_month' => Bill::whereMonth('bill_date', now()->month)->whereYear('bill_date', now()->year)->where('currency', $company->currency)->sum('total'),
             'invoice_count' => (clone $invoices)->count(),
             'overdue_count' => (clone $invoices)->where('status', 'overdue')->count(),
             'open_quotations' => Quotation::whereIn('status', ['draft', 'issued'])->count(),
@@ -291,6 +300,7 @@ class DashboardController extends Controller
      */
     private function charts(): array
     {
+        $company = Auth::user()->company;
         $since7 = now()->subDays(6)->startOfDay();
         $since30 = now()->subDays(29)->startOfDay();
         $since90 = now()->subDays(89)->startOfDay();
@@ -298,13 +308,15 @@ class DashboardController extends Controller
         $days = collect(range(6, 0))->map(fn ($i) => now()->subDays($i)->toDateString());
         $dayLabels = $days->map(fn ($d) => Carbon::parse($d)->translatedFormat('M j'))->all();
 
-        $invoicesByDay = Invoice::where('issue_date', '>=', $since7)->get(['issue_date', 'total'])
+        // Scoped to the company's base currency throughout this method —
+        // see the comment on $baseCurrencyInvoices in index() for why.
+        $invoicesByDay = Invoice::where('issue_date', '>=', $since7)->where('currency', $company->currency)->get(['issue_date', 'total'])
             ->groupBy(fn ($i) => $i->issue_date->toDateString())->map->sum('total');
-        $billsByDay = Bill::where('bill_date', '>=', $since7)->get(['bill_date', 'total'])
+        $billsByDay = Bill::where('bill_date', '>=', $since7)->where('currency', $company->currency)->get(['bill_date', 'total'])
             ->groupBy(fn ($b) => $b->bill_date->toDateString())->map->sum('total');
-        $receivedByDay = InvoicePayment::where('paid_at', '>=', $since7)->get(['paid_at', 'amount'])
+        $receivedByDay = InvoicePayment::where('paid_at', '>=', $since7)->whereHas('invoice', fn ($q) => $q->where('currency', $company->currency))->get(['paid_at', 'amount'])
             ->groupBy(fn ($p) => $p->paid_at->toDateString())->map->sum('amount');
-        $sentByDay = BillPayment::where('paid_at', '>=', $since7)->get(['paid_at', 'amount'])
+        $sentByDay = BillPayment::where('paid_at', '>=', $since7)->whereHas('bill', fn ($q) => $q->where('currency', $company->currency))->get(['paid_at', 'amount'])
             ->groupBy(fn ($p) => $p->paid_at->toDateString())->map->sum('amount');
 
         $salesPurchases = [
@@ -319,7 +331,7 @@ class DashboardController extends Controller
             'sent' => $days->map(fn ($d) => round((float) ($sentByDay[$d] ?? 0), 2))->all(),
         ];
 
-        $topItems = InvoiceItem::whereHas('invoice', fn ($q) => $q->where('issue_date', '>=', $since30))
+        $topItems = InvoiceItem::whereHas('invoice', fn ($q) => $q->where('issue_date', '>=', $since30)->where('currency', $company->currency))
             ->get(['item_id', 'description', 'line_total'])
             ->groupBy(fn ($line) => $line->item_id ?? 'row:'.$line->description)
             ->map(fn ($group) => ['label' => $group->first()->description, 'total' => round((float) $group->sum('line_total'), 2)])
@@ -328,6 +340,7 @@ class DashboardController extends Controller
             ->values();
 
         $topCustomers = Invoice::where('issue_date', '>=', $since90)
+            ->where('currency', $company->currency)
             ->with('client:id,name')
             ->get(['client_id', 'total'])
             ->groupBy('client_id')
@@ -337,6 +350,7 @@ class DashboardController extends Controller
             ->values();
 
         $paymentMethods = InvoicePayment::where('paid_at', '>=', $since90)
+            ->whereHas('invoice', fn ($q) => $q->where('currency', $company->currency))
             ->get(['method', 'amount'])
             ->groupBy(fn ($p) => $p->method ?: 'other')
             ->map(fn ($group) => (float) $group->sum('amount'))
@@ -359,6 +373,7 @@ class DashboardController extends Controller
      */
     private function machineryCharts(): array
     {
+        $company = Auth::user()->company;
         $statusLabels = [
             'available' => __('Available'), 'rented_out' => __('Rented out'), 'deployed' => __('Deployed'),
             'maintenance' => __('Maintenance'), 'sold' => __('Sold'), 'retired' => __('Retired'),
@@ -387,6 +402,7 @@ class DashboardController extends Controller
         $revenueByMonth = Invoice::whereNotNull('machinery_asset_id')
             ->whereNotIn('status', ['draft', 'cancelled'])
             ->where('issue_date', '>=', $since6Months)
+            ->where('currency', $company->currency)
             ->get(['issue_date', 'total'])
             ->groupBy(fn ($i) => $i->issue_date->format('Y-m'))
             ->map->sum('total');
