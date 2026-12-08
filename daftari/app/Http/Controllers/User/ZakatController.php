@@ -92,7 +92,10 @@ class ZakatController extends Controller
 
     public function destroy(ZakatCalculation $zakat)
     {
+        $periodEndDate = $zakat->period_end_date->format('Y-m-d');
         $zakat->delete();
+
+        AuditLog::record('zakat.delete', null, __('Deleted Zakat estimate for period ending :date', ['date' => $periodEndDate]));
 
         return redirect()->route('app.zakat.index')->with('status', __('Zakat estimate deleted.'));
     }

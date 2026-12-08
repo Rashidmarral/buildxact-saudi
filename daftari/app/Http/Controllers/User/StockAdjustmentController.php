@@ -4,6 +4,7 @@ namespace App\Http\Controllers\User;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\User\Concerns\ResolvesPerPage;
+use App\Models\AuditLog;
 use App\Models\Item;
 use App\Models\ItemStock;
 use App\Models\StockAdjustment;
@@ -49,6 +50,8 @@ class StockAdjustmentController extends Controller
             return $adjustment;
         });
 
+        AuditLog::record('stock_adjustment.create', $adjustment, __('Recorded a stock :type of :qty for :item', ['type' => $adjustment->type, 'qty' => $adjustment->quantity, 'item' => $adjustment->item->name]));
+
         return redirect()->route('app.stock-adjustments.index')->with('status', __('Stock adjustment recorded.'));
     }
 
@@ -63,6 +66,8 @@ class StockAdjustmentController extends Controller
             $stockAdjustment->update(['status' => 'revoked']);
             $ledger->reverse($stockAdjustment->company, 'stock_adjustment', $stockAdjustment->id, __('Stock adjustment revoked: :item', ['item' => $stockAdjustment->item->name]));
         });
+
+        AuditLog::record('stock_adjustment.revoke', $stockAdjustment, __('Revoked a stock :type of :qty for :item', ['type' => $stockAdjustment->type, 'qty' => $stockAdjustment->quantity, 'item' => $stockAdjustment->item->name]));
 
         return back()->with('status', __('Stock adjustment revoked.'));
     }

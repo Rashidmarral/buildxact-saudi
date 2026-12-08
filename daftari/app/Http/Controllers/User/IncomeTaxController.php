@@ -87,7 +87,10 @@ class IncomeTaxController extends Controller
 
     public function destroy(IncomeTaxCalculation $incomeTax)
     {
+        $periodEndDate = $incomeTax->period_end_date->format('Y-m-d');
         $incomeTax->delete();
+
+        AuditLog::record('income_tax.delete', null, __('Deleted income tax estimate for period ending :date', ['date' => $periodEndDate]));
 
         return redirect()->route('app.income-tax.index')->with('status', __('Income tax estimate deleted.'));
     }
