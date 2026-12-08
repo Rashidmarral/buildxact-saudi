@@ -23,10 +23,21 @@
         @php $selected = old('permissions', $role->permissions ?? []); @endphp
         <div class="grid sm:grid-cols-2 gap-2">
             @foreach ($catalog as $key => $label)
-                <label class="flex items-start gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm">
-                    <input type="checkbox" name="permissions[]" value="{{ $key }}" class="perm-checkbox rounded border-slate-300 text-brand-600 focus:ring-brand-500 mt-0.5" @checked(in_array($key, $selected))>
+                @php $editable = in_array($key, $editorPermissions, true); @endphp
+                <label class="flex items-start gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm {{ $editable ? '' : 'opacity-60' }}">
+                    <input type="checkbox" name="permissions[]" value="{{ $key }}" class="perm-checkbox rounded border-slate-300 text-brand-600 focus:ring-brand-500 mt-0.5" @checked(in_array($key, $selected)) @disabled(! $editable)>
+                    @if (! $editable && in_array($key, $selected))
+                        {{-- A disabled checkbox never submits — this preserves a
+                        permission already granted by someone with more authority
+                        than the current editor, so an unrelated change (like
+                        renaming this role) never silently strips it. --}}
+                        <input type="hidden" name="permissions[]" value="{{ $key }}">
+                    @endif
                     <span>
                         {{ $label }}
+                        @if (! $editable)
+                            <span class="block text-xs text-slate-400 mt-0.5">{{ __('You don\'t hold this permission yourself, so you can\'t grant or remove it here.') }}</span>
+                        @endif
                         @if ($key === 'members_roles')
                             <span class="block text-xs text-amber-600 mt-0.5">{{ __('High trust: lets someone invite a new account owner. Grant only to people you\'d trust with full company access.') }}</span>
                         @endif
@@ -44,7 +55,7 @@
 
 <script>
 document.getElementById('select-all').addEventListener('click', () => {
-    document.querySelectorAll('.perm-checkbox').forEach(cb => cb.checked = true);
+    document.querySelectorAll('.perm-checkbox:not(:disabled)').forEach(cb => cb.checked = true);
 });
 document.getElementById('clear-all').addEventListener('click', () => {
     document.querySelectorAll('.perm-checkbox').forEach(cb => cb.checked = false);

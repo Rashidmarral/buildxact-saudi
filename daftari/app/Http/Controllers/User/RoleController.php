@@ -26,7 +26,7 @@ class RoleController extends Controller
                 ->withErrors(['plan_limit' => __('Custom roles aren\'t included in your current plan. Upgrade your plan to create custom roles.')]);
         }
 
-        return view('user.roles.form', ['role' => new Role, 'catalog' => Permissions::catalog()]);
+        return view('user.roles.form', ['role' => new Role, 'catalog' => Permissions::catalog(), 'editorPermissions' => Auth::user()->effectivePermissions()]);
     }
 
     public function store(Request $request)
@@ -36,7 +36,7 @@ class RoleController extends Controller
                 ->withErrors(['plan_limit' => __('Custom roles aren\'t included in your current plan. Upgrade your plan to create custom roles.')]);
         }
 
-        $data = $this->validated($request);
+        $data = $this->validated($request, null);
         $data['slug'] = Str::slug($data['name']).'-'.Str::lower(Str::random(6));
         $data['company_id'] = Auth::user()->company_id;
         $data['is_system'] = false;
@@ -66,7 +66,7 @@ class RoleController extends Controller
             return redirect()->route('app.roles.show', $role);
         }
 
-        return view('user.roles.form', ['role' => $role, 'catalog' => Permissions::catalog()]);
+        return view('user.roles.form', ['role' => $role, 'catalog' => Permissions::catalog(), 'editorPermissions' => Auth::user()->effectivePermissions()]);
     }
 
     public function update(Request $request, Role $role)
@@ -77,7 +77,7 @@ class RoleController extends Controller
 
         $old = $role->only(['name', 'permissions']);
 
-        $role->update($this->validated($request));
+        $role->update($this->validated($request, $role));
 
         AuditLog::record('role.update', $role, __('Updated role :name — permissions now: :permissions', [
             'name' => $role->name, 'permissions' => implode(', ', $role->permissions) ?: __('none'),
@@ -100,7 +100,7 @@ class RoleController extends Controller
         return redirect()->route('app.roles.index')->with('status', __('Role deleted.'));
     }
 
-    private function validated(Request $request): array
+    private function validated(Request $request, ?Role $role): array
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -108,9 +108,24 @@ class RoleController extends Controller
             'permissions.*' => ['string'],
         ]);
 
+        // Holding 'members_roles' lets a user reach this whole
+        // controller, but that must never let them grant a role a
+        // permission they don't themselves hold — otherwise a role
+        // scoped to members_roles alone could grant itself (or any
+        // other role) every permission in the catalog, including ones
+        // like 'settings' or 'accounting' nobody meant to delegate.
+        // A permission the role already had before this edit is still
+        // allowed through even if the editor lacks it themselves — the
+        // form view renders those as disabled-but-checked so an editor
+        // without 'settings', say, can still rename this role without
+        // silently stripping a permission an owner granted earlier.
+        // Owners/super admins are unrestricted either way, matching
+        // User::effectivePermissions()'s own short-circuit.
+        $allowed = array_unique(array_merge(Auth::user()->effectivePermissions(), $role?->permissions ?? []));
+
         $data['permissions'] = array_values(array_filter(
             $data['permissions'] ?? [],
-            fn ($key) => Permissions::isValid($key)
+            fn ($key) => Permissions::isValid($key) && in_array($key, $allowed, true)
         ));
 
         return $data;

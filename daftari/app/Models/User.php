@@ -130,6 +130,27 @@ class User extends Authenticatable implements MustVerifyEmailContract
         return $this->roles->contains(fn (Role $role) => $role->hasPermission($key));
     }
 
+    /**
+     * Every permission key this user actually holds through any of
+     * their own roles — the "can't grant what you don't have" bound
+     * RoleController needs: holding 'members_roles' lets a user edit
+     * any custom role's permission list, but that must never let them
+     * grant a role a permission they don't themselves hold, or a
+     * "Team Lead" role scoped to members_roles alone could grant
+     * itself every permission in the catalog. An owner/super admin
+     * holds everything, matching hasPermission()'s own short-circuit.
+     *
+     * @return array<string>
+     */
+    public function effectivePermissions(): array
+    {
+        if ($this->isSuperAdmin() || $this->isOwner()) {
+            return \App\Support\Permissions::keys();
+        }
+
+        return $this->roles->flatMap(fn (Role $role) => $role->permissions ?? [])->unique()->values()->all();
+    }
+
     public function adminRoles(): BelongsToMany
     {
         return $this->belongsToMany(AdminRole::class, 'admin_role_user');
