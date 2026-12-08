@@ -563,6 +563,32 @@ class Invoice extends Model
     }
 
     /**
+     * subtotal/vat_total/total are stored in this invoice's own
+     * currency — exactly the same conversion LedgerPostingService
+     * already applies before any amount reaches a journal line (the
+     * Chart of Accounts, and therefore every GL-based report, is always
+     * in the company's base currency). Any report that sums this
+     * invoice's amounts alongside other documents without first either
+     * filtering to one currency or converting through this must use
+     * these instead of the raw attributes, or it silently blends two
+     * different currencies' raw numbers into one meaningless total.
+     */
+    public function baseCurrencySubtotal(): float
+    {
+        return round((float) $this->subtotal * ((float) $this->exchange_rate ?: 1.0), 2);
+    }
+
+    public function baseCurrencyVatTotal(): float
+    {
+        return round((float) $this->vat_total * ((float) $this->exchange_rate ?: 1.0), 2);
+    }
+
+    public function baseCurrencyTotal(): float
+    {
+        return round((float) $this->total * ((float) $this->exchange_rate ?: 1.0), 2);
+    }
+
+    /**
      * Shared data shape for rendering this invoice through
      * documents.print.pdf — used by InvoiceController::downloadPdf()/
      * emailInvoice(), and by PlatformInvoiceService for the platform's own

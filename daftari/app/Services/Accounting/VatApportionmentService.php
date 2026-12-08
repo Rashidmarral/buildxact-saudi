@@ -3,6 +3,7 @@
 namespace App\Services\Accounting;
 
 use App\Models\Company;
+use App\Models\Invoice;
 use App\Models\InvoiceItem;
 use App\Models\TaxRate;
 use Illuminate\Support\Collection;
@@ -29,11 +30,17 @@ class VatApportionmentService
     {
         $inputVatBeforeApportionment = round($inputVatBeforeApportionment, 2);
 
+        // $salesRows are Invoice models carrying their own currency/
+        // exchange_rate — summing the raw 'subtotal' attribute directly
+        // would blend a foreign-currency invoice's number into this
+        // base-currency apportionment the same way it used to in
+        // ReportController::vat() before that was fixed. See
+        // Invoice::baseCurrencySubtotal()'s own comment for why.
         if (! $company->vat_makes_exempt_supplies) {
             return [
                 'vatApportionmentEnabled' => false,
                 'exemptOutputSales' => 0.0,
-                'taxableOutputSales' => (float) $salesRows->sum('subtotal'),
+                'taxableOutputSales' => (float) $salesRows->sum(fn (Invoice $i) => $i->baseCurrencySubtotal()),
                 'recoveryPercentage' => 100.0,
                 'inputVatBeforeApportionment' => $inputVatBeforeApportionment,
                 'nonRecoverableInputTax' => 0.0,
@@ -41,11 +48,15 @@ class VatApportionmentService
             ];
         }
 
-        $exemptOutputSales = (float) InvoiceItem::whereIn('invoice_id', $salesRows->pluck('id'))
+        // Converted the same way: each line's own invoice carries the
+        // exchange_rate its line_total needs to reach base currency.
+        $exemptOutputSales = (float) InvoiceItem::with('invoice')
+            ->whereIn('invoice_id', $salesRows->pluck('id'))
             ->whereHas('taxRate', fn ($q) => $q->where('type', TaxRate::TYPE_EXEMPT))
-            ->sum('line_total');
+            ->get()
+            ->sum(fn (InvoiceItem $item) => round((float) $item->line_total * ((float) $item->invoice?->exchange_rate ?: 1.0), 2));
 
-        $taxableOutputSales = max(0, (float) $salesRows->sum('subtotal') - $exemptOutputSales);
+        $taxableOutputSales = max(0, (float) $salesRows->sum(fn (Invoice $i) => $i->baseCurrencySubtotal()) - $exemptOutputSales);
         $totalOutputSales = $taxableOutputSales + $exemptOutputSales;
 
         $recoveryPercentage = $company->vat_recovery_percentage !== null

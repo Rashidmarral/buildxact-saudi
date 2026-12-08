@@ -496,8 +496,14 @@ class VatReturnPeriodController extends Controller
             ->where('status', '!=', 'rejected')
             ->get();
 
-        $outputTax = (float) $salesRows->sum('vat_total');
-        $inputTaxPurchases = (float) $purchaseRows->sum('vat_total');
+        // subtotal/vat_total are stored in each invoice's/bill's own
+        // currency — see Invoice::baseCurrencyVatTotal()'s own comment
+        // for why this goes through it rather than the raw attribute
+        // (this is the persisted VAT Return filing figure, so a
+        // foreign-currency document silently blended in here would
+        // misstate the actual tax owed, not just a report display).
+        $outputTax = (float) $salesRows->sum(fn (Invoice $i) => $i->baseCurrencyVatTotal());
+        $inputTaxPurchases = (float) $purchaseRows->sum(fn (Bill $b) => $b->baseCurrencyVatTotal());
         $expenseTax = (float) $expenseRows->sum('vat_amount');
 
         $apportionment = app(VatApportionmentService::class)->calculate($company, $salesRows, $inputTaxPurchases + $expenseTax);

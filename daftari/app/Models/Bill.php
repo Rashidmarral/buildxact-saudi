@@ -147,6 +147,27 @@ class Bill extends Model
     }
 
     /**
+     * Same reasoning and formula as Invoice::baseCurrencySubtotal() —
+     * see its comment. subtotal/vat_total/total are in this bill's own
+     * currency; LedgerPostingService converts through exchange_rate the
+     * same way before anything reaches a journal line.
+     */
+    public function baseCurrencySubtotal(): float
+    {
+        return round((float) $this->subtotal * ((float) $this->exchange_rate ?: 1.0), 2);
+    }
+
+    public function baseCurrencyVatTotal(): float
+    {
+        return round((float) $this->vat_total * ((float) $this->exchange_rate ?: 1.0), 2);
+    }
+
+    public function baseCurrencyTotal(): float
+    {
+        return round((float) $this->total * ((float) $this->exchange_rate ?: 1.0), 2);
+    }
+
+    /**
      * "Add a default 'Unpaid' status for new... bills (currently only
      * 'Paid' and 'Partially Paid' exist)" — unlike Invoice, a Bill's own
      * `status` column never tracked payment progress at all (draft/

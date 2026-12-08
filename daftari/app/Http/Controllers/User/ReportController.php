@@ -114,14 +114,23 @@ class ReportController extends Controller
             ->orderByDesc('issue_date')
             ->get();
 
+        // subtotal/vat_total on Invoice and Bill are stored in each
+        // document's own currency — summing the raw attribute directly
+        // (as this used to) silently blends a foreign-currency
+        // invoice's/bill's numbers into this SAR tax filing. Every sum
+        // below goes through baseCurrencyVatTotal()/baseCurrencySubtotal(),
+        // which apply the same exchange_rate conversion
+        // LedgerPostingService already applies before anything reaches a
+        // journal line, so this always matches the GL's own (always
+        // base-currency) view of the same period.
         $advanceCreditVatAlreadyReported = (float) AdvanceCreditApplication::whereIn('invoice_id', $salesRows->pluck('id'))->sum('vat_amount');
         $prepaymentVatAppliedThisPeriod = (float) PrepaymentInvoice::whereHas('appliedToInvoice', fn ($q) => $q->whereIn('id', $salesRows->pluck('id')))->sum('vat_amount')
             + (float) PrepaymentInvoiceApplication::whereIn('invoice_id', $salesRows->pluck('id'))->sum('vat_amount');
         $prepaymentVatDueThisPeriod = (float) $prepaymentRows->sum('vat_amount');
 
-        $outputTaxFromInvoices = (float) $salesRows->sum('vat_total');
+        $outputTaxFromInvoices = (float) $salesRows->sum(fn (Invoice $i) => $i->baseCurrencyVatTotal());
         $outputTax = round($outputTaxFromInvoices + $prepaymentVatDueThisPeriod - $advanceCreditVatAlreadyReported - $prepaymentVatAppliedThisPeriod, 2);
-        $inputTaxPurchases = (float) $purchaseRows->sum('vat_total');
+        $inputTaxPurchases = (float) $purchaseRows->sum(fn (Bill $b) => $b->baseCurrencyVatTotal());
         $expenseTax = (float) $expenseRows->sum('vat_amount');
 
         $summary = [
@@ -131,9 +140,9 @@ class ReportController extends Controller
             'prepaymentVatDueThisPeriod' => $prepaymentVatDueThisPeriod,
             'advanceCreditVatAlreadyReported' => $advanceCreditVatAlreadyReported,
             'prepaymentVatAppliedThisPeriod' => $prepaymentVatAppliedThisPeriod,
-            'netSalesExclTax' => (float) $salesRows->sum('subtotal') + (float) $prepaymentRows->sum('amount'),
+            'netSalesExclTax' => (float) $salesRows->sum(fn (Invoice $i) => $i->baseCurrencySubtotal()) + (float) $prepaymentRows->sum('amount'),
             'inputTaxPurchases' => $inputTaxPurchases,
-            'netPurchasesExclTax' => (float) $purchaseRows->sum('subtotal'),
+            'netPurchasesExclTax' => (float) $purchaseRows->sum(fn (Bill $b) => $b->baseCurrencySubtotal()),
             'expenseTax' => $expenseTax,
             'totalExpenses' => (float) $expenseRows->sum(fn ($e) => $e->gross_amount ?? $e->amount),
             'netTaxPosition' => $outputTax - $inputTaxPurchases - $expenseTax,
