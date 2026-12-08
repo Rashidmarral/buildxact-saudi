@@ -31,11 +31,11 @@ return new class extends Migration
                 ->value('account_id');
 
             $parentCategory = $parentAccountId
-                ? DB::table('accounts')->whereKey($parentAccountId)->value('category')
+                ? DB::table('accounts')->where('id', $parentAccountId)->value('category')
                 : null;
 
             DB::table('accounts')
-                ->whereKey($bankAccount->account_id)
+                ->where('id', $bankAccount->account_id)
                 ->whereNull('category')
                 ->update([
                     'category' => $parentCategory ?? 'Cash and cash equivalents',
