@@ -461,6 +461,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
             Route::get('{vatReturn}/pdf', [VatReturnPeriodController::class, 'pdf'])->name('pdf');
             Route::post('{vatReturn}/sadad-payment', [VatReturnPeriodController::class, 'recordSadadPayment'])->name('sadad-payment');
             Route::post('{vatReturn}/link-payment', [VatReturnPeriodController::class, 'linkPayment'])->name('link-payment');
+            Route::delete('{vatReturn}/payments/{payment}', [VatReturnPeriodController::class, 'destroyPayment'])->name('payments.destroy');
             Route::delete('{vatReturn}', [VatReturnPeriodController::class, 'destroy'])->name('destroy');
         });
         Route::get('sales', [ReportController::class, 'sales'])->name('sales');

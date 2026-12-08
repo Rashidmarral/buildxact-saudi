@@ -93,15 +93,25 @@
                             <th class="pb-2">{{ __('Bank account') }}</th>
                             <th class="pb-2">{{ __('Reference') }}</th>
                             <th class="pb-2 text-right">{{ __('Amount') }}</th>
+                            <th class="pb-2"></th>
                         </tr>
                     </thead>
                     <tbody>
+                        @php($latestPaymentId = $period->payments->max('id'))
                         @foreach ($period->payments as $payment)
                             <tr class="border-t border-slate-100">
                                 <td class="py-2">{{ $payment->paid_at->format('Y-m-d') }}</td>
                                 <td class="py-2">{{ $payment->bankAccount->name }}</td>
                                 <td class="py-2">{{ $payment->reference ?: '—' }}</td>
                                 <td class="py-2 text-right">{{ \App\Support\Money::format($payment->amount) }}</td>
+                                <td class="py-2 text-right">
+                                    @if ($payment->id === $latestPaymentId)
+                                        <form method="POST" action="{{ route('app.reports.vat-returns.payments.destroy', [$period, $payment]) }}" onsubmit="return confirm('{{ __('Remove this payment? You can record it again with the correct details afterward.') }}')">
+                                            @csrf @method('DELETE')
+                                            <button type="submit" class="text-xs font-semibold text-red-600 hover:underline">{{ __('Remove') }}</button>
+                                        </form>
+                                    @endif
+                                </td>
                             </tr>
                         @endforeach
                     </tbody>

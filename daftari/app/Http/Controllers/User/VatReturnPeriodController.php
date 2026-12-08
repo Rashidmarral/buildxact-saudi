@@ -12,6 +12,7 @@ use App\Models\Expense;
 use App\Models\Invoice;
 use App\Models\JournalEntry;
 use App\Models\VatReturnPeriod;
+use App\Models\VatReturnPeriodPayment;
 use App\Services\Accounting\LedgerPostingService;
 use App\Services\Accounting\VatApportionmentService;
 use App\Services\MpdfRenderer;
@@ -405,6 +406,7 @@ class VatReturnPeriodController extends Controller
                 'bank_account_id' => $data['bank_account_id'],
                 'created_by' => Auth::id(),
                 'amount' => $data['amount'],
+                'overpaid_amount' => max(0, $overpaid),
                 'paid_at' => $data['paid_at'],
                 'reference' => $data['reference'] ?? null,
             ]);
@@ -425,6 +427,43 @@ class VatReturnPeriodController extends Controller
             : __('SADAD payment recorded. Remaining balance: :amount.', ['amount' => Money::format($vatReturn->fresh()->remainingBalance())]);
 
         return back()->with('status', $status);
+    }
+
+    /**
+     * External accounts review finding (EX-08/EX-09): a SADAD payment
+     * recorded with the wrong date or amount had no way to be corrected
+     * on its own — only deleting (and rebuilding) the whole VAT return
+     * period. Restricted to the most recent payment on the period: this
+     * same controller's recordSadadPayment() already refuses to record
+     * a new payment once remainingBalance() reaches zero, so payments
+     * on a period are always created in a strictly increasing order —
+     * undoing the latest one is always safe, undoing an earlier one
+     * while a later one still exists never happens in practice.
+     */
+    public function destroyPayment(VatReturnPeriod $vatReturn, VatReturnPeriodPayment $payment, LedgerPostingService $ledger)
+    {
+        abort_unless($payment->vat_return_period_id === $vatReturn->id, 404);
+
+        if ($payment->id !== $vatReturn->payments()->max('id')) {
+            return back()->withErrors(['payment' => __('Only the most recent payment on this period can be removed — delete payments in reverse order.')]);
+        }
+
+        DB::transaction(function () use ($vatReturn, $payment, $ledger) {
+            $ledger->deletePosting($vatReturn->company, 'vat_return_payment', $payment->id);
+
+            if ($payment->overpaid_amount > 0) {
+                $vatReturn->decrement('cash_credit_carried_forward', $payment->overpaid_amount);
+            }
+
+            $payment->delete();
+        });
+
+        AuditLog::record('vat_return_period.sadad_payment_delete', $vatReturn, __('Removed a SADAD payment of :amount dated :date for VAT return :from to :to', [
+            'amount' => Money::format($payment->amount), 'date' => $payment->paid_at->toDateString(),
+            'from' => $vatReturn->period_start->format('Y-m-d'), 'to' => $vatReturn->period_end->format('Y-m-d'),
+        ]));
+
+        return back()->with('status', __('Payment removed — you can now record it again with the correct date, amount, or bank account.'));
     }
 
     /**
