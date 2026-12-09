@@ -338,6 +338,12 @@
 
                 @include('partials.nav-item', ['route' => 'app.zatca.dashboard', 'label' => __('ZATCA'), 'icon' => 'zatca'])
                 @include('partials.nav-item', ['route' => 'app.audit.index', 'label' => __('Company Audit'), 'icon' => 'shield'])
+                @if ($navCompany && $moduleAccess->enabled($navCompany, 'ai_document_drafting'))
+                    @include('partials.nav-item', ['route' => 'app.ai-documents.index', 'label' => __('AI Document Drafting'), 'icon' => 'sparkle'])
+                @endif
+                @if ($navCompany && $moduleAccess->enabled($navCompany, 'ai_chat'))
+                    @include('partials.nav-item', ['route' => 'app.ai-chat.index', 'label' => __('AI Chat Assistant'), 'icon' => 'sparkle'])
+                @endif
                 @include('partials.nav-item', ['route' => 'app.tickets.index', 'label' => __('Support'), 'icon' => 'support'])
                 @include('partials.nav-item', ['route' => 'app.billing.index', 'label' => __('Billing'), 'icon' => 'billing'])
                 @if (auth()->user()->isOwner())

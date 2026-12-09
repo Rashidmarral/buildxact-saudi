@@ -55,6 +55,8 @@ use App\Http\Controllers\User\AccountController;
 use App\Http\Controllers\User\AccountingHealthController;
 use App\Http\Controllers\User\ActivityLogController as UserActivityLogController;
 use App\Http\Controllers\User\AdvanceCreditController;
+use App\Http\Controllers\User\AiChatController;
+use App\Http\Controllers\User\AiDocumentDraftController;
 use App\Http\Controllers\User\ApiTokenController;
 use App\Http\Controllers\User\ApprovalChainController;
 use App\Http\Controllers\User\ApprovalSettingsController;
@@ -833,6 +835,26 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
         Route::delete('{kafeelPayment}', [KafeelPaymentController::class, 'destroy'])->name('destroy');
         Route::post('{kafeelPayment}/attachments', [KafeelPaymentController::class, 'storeAttachment'])->name('attachments.store');
         Route::delete('{kafeelPayment}/attachments/{attachment}', [KafeelPaymentController::class, 'destroyAttachment'])->name('attachments.destroy');
+    });
+
+    Route::middleware(['permission:ai_document_drafting', 'module:ai_document_drafting'])->prefix('ai-documents')->name('ai-documents.')->group(function () {
+        Route::get('/', [AiDocumentDraftController::class, 'index'])->name('index');
+        Route::get('create', [AiDocumentDraftController::class, 'create'])->name('create');
+        Route::post('/', [AiDocumentDraftController::class, 'store'])->name('store');
+        Route::get('{aiDocumentDraft}', [AiDocumentDraftController::class, 'show'])->name('show');
+        Route::get('{aiDocumentDraft}/file', [AiDocumentDraftController::class, 'file'])->name('file');
+        Route::put('{aiDocumentDraft}', [AiDocumentDraftController::class, 'update'])->name('update');
+        Route::post('{aiDocumentDraft}/approve', [AiDocumentDraftController::class, 'approve'])->name('approve');
+        Route::post('{aiDocumentDraft}/reject', [AiDocumentDraftController::class, 'reject'])->name('reject');
+        Route::delete('{aiDocumentDraft}', [AiDocumentDraftController::class, 'destroy'])->name('destroy');
+    });
+
+    Route::middleware(['permission:ai_chat', 'module:ai_chat'])->prefix('ai-chat')->name('ai-chat.')->group(function () {
+        Route::get('/', [AiChatController::class, 'index'])->name('index');
+        Route::post('/', [AiChatController::class, 'create'])->name('create');
+        Route::get('{aiChatConversation}', [AiChatController::class, 'show'])->name('show');
+        Route::post('{aiChatConversation}/messages', [AiChatController::class, 'sendMessage'])->name('messages.store');
+        Route::delete('{aiChatConversation}', [AiChatController::class, 'destroy'])->name('destroy');
     });
 
     Route::middleware(['permission:subcontractor_payments', 'module:subcontractor_payments'])->prefix('subcontracts')->name('subcontracts.')->group(function () {

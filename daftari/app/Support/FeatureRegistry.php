@@ -84,6 +84,17 @@ class FeatureRegistry
             // that company's own request to keep this hidden from
             // every other company by default.
             'kafeel_payments' => ['label' => __('Kafeel Payments'), 'type' => 'planned'],
+            // Same reasoning as kafeel_payments: a platform-wide
+            // ANTHROPIC_API_KEY (one bill, set once by the hosting
+            // operator), never a per-company credential — and not
+            // something every plan should get by default while the
+            // feature is new and its per-use AI-token cost is still
+            // being measured. Only turns on via a Super Admin
+            // CompanyOverride for a specific company.
+            'ai_document_drafting' => ['label' => __('AI Document Drafting'), 'type' => 'planned'],
+            // Same reasoning again: shares the platform-wide ANTHROPIC_API_KEY
+            // with ai_document_drafting, not a per-company credential.
+            'ai_chat' => ['label' => __('AI Chat Assistant'), 'type' => 'planned'],
         ];
     }
 

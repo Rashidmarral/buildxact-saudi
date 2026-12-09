@@ -44,4 +44,13 @@ return [
         'key' => env('GOOGLE_VISION_API_KEY'),
     ],
 
+    // Powers AiDocumentDraftingService and AiChatService — a single
+    // platform-wide key, same reasoning as google_vision above: this is
+    // an Anthropic developer-platform credential, not something every
+    // company should need to sign up for separately.
+    'anthropic' => [
+        'key' => env('ANTHROPIC_API_KEY'),
+        'model' => env('ANTHROPIC_MODEL', 'claude-sonnet-5-5'),
+    ],
+
 ];
