@@ -108,13 +108,31 @@ class AccountMapping extends Model
      * "بيع"/"المشتريات" sections of Hamly's own per-location mapping
      * screen. Every other key only has one, company-wide meaning (e.g.
      * payroll, fixed assets) and isn't exposed for branch override.
+     *
+     * ACCOUNTS_RECEIVABLE/ACCOUNTS_PAYABLE are deliberately NOT in this
+     * list, even though LedgerPostingService::account() would honor a
+     * branch override for them exactly like it does for AR_RETENTION — the
+     * branch-mappings settings page would be promising something it can't
+     * deliver. Every real Invoice/Bill always has a client/supplier
+     * (client_id/supplier_id are NOT NULL), and
+     * receivableAccount()/payableAccount() always route to that party's
+     * own dedicated sub-account (Client::glAccount()/Supplier::glAccount())
+     * before ever consulting this mapping — a sub-account built once,
+     * forever, off the company-wide default, with no branch concept of
+     * its own (Client/Supplier carry no branch_id). So a branch-specific
+     * AR/AP override set here would have zero observable effect on
+     * essentially every document the settings page's own copy says it
+     * covers. Giving each party a per-branch sub-account would be a real
+     * feature in its own right (and a bigger architectural change on top
+     * of the deliberate one-sub-account-per-party design), not a one-line
+     * fix — so it's left out rather than silently broken.
      */
     public static function branchOverridableKeys(): array
     {
         return [
-            'DEFAULT_SALES_REVENUE', 'ACCOUNTS_RECEIVABLE', 'AR_RETENTION', 'VAT_OUTPUT',
+            'DEFAULT_SALES_REVENUE', 'AR_RETENTION', 'VAT_OUTPUT',
             'DEFAULT_SALES_DISCOUNTS', 'SALES_RETURNS_DEFAULT',
-            'ACCOUNTS_PAYABLE', 'DEFAULT_OPERATING_EXPENSES', 'VAT_INPUT',
+            'DEFAULT_OPERATING_EXPENSES', 'VAT_INPUT',
         ];
     }
 
