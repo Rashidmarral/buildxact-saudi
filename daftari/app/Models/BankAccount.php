@@ -6,6 +6,7 @@ use App\Models\Concerns\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 class BankAccount extends Model
 {
@@ -67,32 +68,52 @@ class BankAccount extends Model
         }
 
         $isCash = $this->type === 'cash';
-        $code = Account::nextAvailableCode($this->company_id, $isCash ? 1001 : 1101, $isCash ? 1099 : 1149);
 
-        if (! $code) {
-            throw new \RuntimeException("No free ledger code left for new {$this->type} accounts — contact support.");
-        }
+        // Account::nextAvailableCode()'s free-slot scan is a plain query
+        // with no lock of its own — two bank accounts added at nearly the
+        // same instant (two staff each adding one, or two queued jobs)
+        // could both read the same "next free code" before either
+        // commits, then race to INSERT it. accounts' own
+        // unique(company_id, code) index stops them from both succeeding,
+        // but without a lock serializing the two calls, the loser gets a
+        // raw QueryException instead of simply receiving the next free
+        // code after the winner's. There's no single parent account to
+        // lock the way Client::glAccount()/Supplier::glAccount() lock
+        // their one AR/AP parent (this reserved range spans two system
+        // parents, 1000 Cash and 1100 Bank), so the company row itself is
+        // the lock anchor — same lockForUpdate() pattern as
+        // Company::nextSequenceNumber().
+        $account = DB::transaction(function () use ($isCash) {
+            Company::query()->whereKey($this->company_id)->lockForUpdate()->first();
 
-        // "why it's showing only one account" (Cash Flow) — every report
-        // that groups accounts by category (Trial Balance Detailed,
-        // Balance Sheet, Cash Flow) identifies the cash/bank bucket this
-        // way, same as Supplier::glAccount() already does for a
-        // supplier's own Accounts Payable sub-account. Left unset here
-        // before, a per-bank-account ledger line never actually counted
-        // as "cash" to any of them — only the generic parent (1000/1100)
-        // did, and nothing ever posts to that parent directly.
-        $parent = AccountMapping::resolve($this->company_id, $isCash ? 'DEFAULT_CASH' : 'DEFAULT_BANK');
+            $code = Account::nextAvailableCode($this->company_id, $isCash ? 1001 : 1101, $isCash ? 1099 : 1149);
 
-        $account = Account::create([
-            'company_id' => $this->company_id,
-            'code' => $code,
-            'name' => $this->name,
-            'type' => 'asset',
-            'category' => $parent?->category ?? 'Cash and cash equivalents',
-            'parent_account_id' => $parent?->id,
-            'normal_balance' => 'debit',
-            'is_system' => false,
-        ]);
+            if (! $code) {
+                throw new \RuntimeException("No free ledger code left for new {$this->type} accounts — contact support.");
+            }
+
+            // "why it's showing only one account" (Cash Flow) — every
+            // report that groups accounts by category (Trial Balance
+            // Detailed, Balance Sheet, Cash Flow) identifies the
+            // cash/bank bucket this way, same as Supplier::glAccount()
+            // already does for a supplier's own Accounts Payable
+            // sub-account. Left unset here before, a per-bank-account
+            // ledger line never actually counted as "cash" to any of
+            // them — only the generic parent (1000/1100) did, and
+            // nothing ever posts to that parent directly.
+            $parent = AccountMapping::resolve($this->company_id, $isCash ? 'DEFAULT_CASH' : 'DEFAULT_BANK');
+
+            return Account::create([
+                'company_id' => $this->company_id,
+                'code' => $code,
+                'name' => $this->name,
+                'type' => 'asset',
+                'category' => $parent?->category ?? 'Cash and cash equivalents',
+                'parent_account_id' => $parent?->id,
+                'normal_balance' => 'debit',
+                'is_system' => false,
+            ]);
+        });
 
         $this->update(['account_id' => $account->id]);
         $this->setRelation('account', $account);
