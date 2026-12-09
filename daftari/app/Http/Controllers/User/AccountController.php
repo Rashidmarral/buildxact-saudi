@@ -327,6 +327,18 @@ class AccountController extends Controller
             return back()->withErrors(['account' => __('This account is used in an account mapping. Repoint the mapping before deactivating it.')]);
         }
 
+        // AccountMapping::resolve() already falls back to the company
+        // default when a branch override's own account is inactive, so
+        // this isn't unsafe the way a deactivated company-wide mapping
+        // would be — but deactivating here still silently stops using
+        // whatever branch the owner deliberately configured this account
+        // for, with nothing on screen to explain why. Same friendly block
+        // as the company-wide mapping case above, for the same reason:
+        // repoint it on purpose instead of having it happen by accident.
+        if (AccountMappingBranchOverride::where('account_id', $account->id)->exists()) {
+            return back()->withErrors(['account' => __('This account is used as a branch account mapping override. Repoint that override before deactivating it.')]);
+        }
+
         $account->update(['is_active' => false]);
 
         AuditLog::record('account.deactivate', $account, __('Deactivated account :code — :name', ['code' => $account->code, 'name' => $account->name]));
@@ -355,6 +367,16 @@ class AccountController extends Controller
 
         if (Auth::user()->company->accountMappings()->where('account_id', $account->id)->exists()) {
             return back()->withErrors(['account' => __('This account is used in an account mapping. Repoint the mapping before deleting it.')]);
+        }
+
+        // account_mapping_branch_overrides.account_id is restrictOnDelete()
+        // at the DB level, so an unchecked delete here was never actually
+        // destructive — it just failed with the generic "still linked to
+        // other records" exception-handler message instead of this
+        // method's own specific, actionable one, the only "in use" case
+        // this method didn't already give a friendly error for.
+        if (AccountMappingBranchOverride::where('account_id', $account->id)->exists()) {
+            return back()->withErrors(['account' => __('This account is used as a branch account mapping override. Repoint or remove that override before deleting it.')]);
         }
 
         $code = $account->code;
