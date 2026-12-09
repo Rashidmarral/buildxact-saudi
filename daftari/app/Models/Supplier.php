@@ -8,6 +8,7 @@ use App\Models\Concerns\HasCustomFields;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 class Supplier extends Model
 {
@@ -83,16 +84,31 @@ class Supplier extends Model
             throw new \RuntimeException('Cannot create a supplier ledger account: Accounts Payable is not mapped — contact support.');
         }
 
-        $account = Account::create([
-            'company_id' => $this->company_id,
-            'code' => Account::nextSubAccountCode($this->company_id, $parent->code),
-            'name' => $this->name,
-            'type' => $parent->type,
-            'category' => $parent->category,
-            'parent_account_id' => $parent->id,
-            'normal_balance' => $parent->normal_balance,
-            'is_system' => false,
-        ]);
+        // Account::nextSubAccountCode()'s own "next" computation is a
+        // plain MAX(code) with no lock of its own — two suppliers billed
+        // for the first time at nearly the same instant could both
+        // compute the same next code and race to INSERT it. accounts' own
+        // unique(company_id, code) index stops them from both succeeding,
+        // but without a lock serializing the two calls, the loser gets a
+        // raw QueryException instead of simply receiving the next code
+        // after the winner's. Locking the parent (Accounts Payable) row
+        // for the duration — same lockForUpdate() pattern as
+        // Company::nextSequenceNumber() — makes every concurrent
+        // glAccount() call for this company queue up safely instead.
+        $account = DB::transaction(function () use ($parent) {
+            Account::withoutGlobalScope('company')->whereKey($parent->id)->lockForUpdate()->first();
+
+            return Account::create([
+                'company_id' => $this->company_id,
+                'code' => Account::nextSubAccountCode($this->company_id, $parent->code),
+                'name' => $this->name,
+                'type' => $parent->type,
+                'category' => $parent->category,
+                'parent_account_id' => $parent->id,
+                'normal_balance' => $parent->normal_balance,
+                'is_system' => false,
+            ]);
+        });
 
         $this->update(['account_id' => $account->id]);
         $this->setRelation('account', $account);
