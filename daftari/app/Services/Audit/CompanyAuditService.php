@@ -3,7 +3,6 @@
 namespace App\Services\Audit;
 
 use App\Models\Account;
-use App\Models\AdvanceCreditApplication;
 use App\Models\Bill;
 use App\Models\Company;
 use App\Models\CreditNote;
@@ -12,8 +11,6 @@ use App\Models\Expense;
 use App\Models\FixedAsset;
 use App\Models\Invoice;
 use App\Models\JournalEntry;
-use App\Models\PrepaymentInvoice;
-use App\Models\PrepaymentInvoiceApplication;
 use App\Models\VatReturnPeriod;
 use App\Services\Reports\FinancialReportService;
 use Carbon\Carbon;
@@ -450,25 +447,9 @@ class CompanyAuditService
         $filedOutputTax = round((float) $filedPeriods->sum('output_tax'), 2);
         $filedInputTax = round((float) $filedPeriods->sum('input_tax_purchases') + (float) $filedPeriods->sum('expense_tax'), 2);
 
-        $salesRows = Invoice::where('company_id', $company->id)
-            ->whereBetween('issue_date', [$from, $to])
-            ->whereNotIn('status', ['draft', 'cancelled'])
-            ->get();
-
-        $prepaymentVatDue = (float) PrepaymentInvoice::where('company_id', $company->id)
-            ->whereBetween('issue_date', [$from, $to])
-            ->where('status', 'issued')
-            ->sum('vat_amount');
-        $advanceCreditVatAlreadyReported = (float) AdvanceCreditApplication::whereIn('invoice_id', $salesRows->pluck('id'))->sum('vat_amount');
-        $prepaymentVatApplied = (float) PrepaymentInvoice::whereHas('appliedToInvoice', fn ($q) => $q->whereIn('id', $salesRows->pluck('id')))->sum('vat_amount')
-            + (float) PrepaymentInvoiceApplication::whereIn('invoice_id', $salesRows->pluck('id'))->sum('vat_amount');
-
-        $liveOutputTax = round((float) $salesRows->sum('vat_total') + $prepaymentVatDue - $advanceCreditVatAlreadyReported - $prepaymentVatApplied, 2);
-        $liveInputTax = round(
-            (float) Bill::where('company_id', $company->id)->whereBetween('bill_date', [$from, $to])->whereNotIn('status', ['draft', 'void'])->sum('vat_total')
-            + (float) Expense::where('company_id', $company->id)->whereBetween('expense_date', [$from, $to])->where('status', '!=', 'rejected')->sum('vat_amount'),
-            2
-        );
+        $livePosition = $this->reports->liveVatPosition($company, $from, $to);
+        $liveOutputTax = $livePosition['output_tax'];
+        $liveInputTax = $livePosition['input_tax'];
 
         $items = collect();
 

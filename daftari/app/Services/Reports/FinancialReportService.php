@@ -4,6 +4,7 @@ namespace App\Services\Reports;
 
 use App\Models\Account;
 use App\Models\AccountMapping;
+use App\Models\AdvanceCreditApplication;
 use App\Models\BankAccount;
 use App\Models\BankReconciliation;
 use App\Models\BankStatementLine;
@@ -21,6 +22,8 @@ use App\Models\JournalEntryLine;
 use App\Models\PaymentMode;
 use App\Models\PaymentVoucher;
 use App\Models\PosPayment;
+use App\Models\PrepaymentInvoice;
+use App\Models\PrepaymentInvoiceApplication;
 use App\Models\Project;
 use App\Models\ProjectCost;
 use App\Models\ReceiptVoucher;
@@ -1080,6 +1083,43 @@ class FinancialReportService
             'actualClosingCash' => $actualClosingCash,
             'reconciled' => abs(($openingCash + $netChange) - $actualClosingCash) < 0.01,
         ];
+    }
+
+    /**
+     * What the books currently show for output/input VAT over a date
+     * range, computed fresh from live Invoice/Bill/Expense/prepayment
+     * data — the same live-recompute formula
+     * CompanyAuditService::vatReconciliationSection() already needs to
+     * diff against a filed VatReturnPeriod's stored figures, extracted
+     * here as its own public method so a second caller (the AI chat
+     * assistant's get_vat_liability tool) can call one real
+     * implementation instead of a third copy of the same formula.
+     *
+     * @return array{output_tax: float, input_tax: float}
+     */
+    public function liveVatPosition(Company $company, Carbon $from, Carbon $to): array
+    {
+        $salesRows = Invoice::where('company_id', $company->id)
+            ->whereBetween('issue_date', [$from, $to])
+            ->whereNotIn('status', ['draft', 'cancelled'])
+            ->get();
+
+        $prepaymentVatDue = (float) PrepaymentInvoice::where('company_id', $company->id)
+            ->whereBetween('issue_date', [$from, $to])
+            ->where('status', 'issued')
+            ->sum('vat_amount');
+        $advanceCreditVatAlreadyReported = (float) AdvanceCreditApplication::whereIn('invoice_id', $salesRows->pluck('id'))->sum('vat_amount');
+        $prepaymentVatApplied = (float) PrepaymentInvoice::whereHas('appliedToInvoice', fn ($q) => $q->whereIn('id', $salesRows->pluck('id')))->sum('vat_amount')
+            + (float) PrepaymentInvoiceApplication::whereIn('invoice_id', $salesRows->pluck('id'))->sum('vat_amount');
+
+        $outputTax = round((float) $salesRows->sum('vat_total') + $prepaymentVatDue - $advanceCreditVatAlreadyReported - $prepaymentVatApplied, 2);
+        $inputTax = round(
+            (float) Bill::where('company_id', $company->id)->whereBetween('bill_date', [$from, $to])->whereNotIn('status', ['draft', 'void'])->sum('vat_total')
+            + (float) Expense::where('company_id', $company->id)->whereBetween('expense_date', [$from, $to])->where('status', '!=', 'rejected')->sum('vat_amount'),
+            2
+        );
+
+        return ['output_tax' => $outputTax, 'input_tax' => $inputTax];
     }
 
     /**
