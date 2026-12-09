@@ -4,13 +4,17 @@ namespace Tests\Feature;
 
 use App\Models\Account;
 use App\Models\AccountMapping;
+use App\Models\BankAccount;
+use App\Models\BankReconciliation;
 use App\Models\Company;
 use App\Models\Role;
 use App\Models\User;
+use App\Models\VatReturnPeriod;
 use App\Notifications\GenericNotification;
 use App\Services\Accounting\LedgerPostingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
@@ -131,5 +135,94 @@ class DetectAccountingAnomaliesTest extends TestCase
 
         Notification::assertSentToTimes($owner, GenericNotification::class, 1);
         $this->assertTrue($company->fresh()->last_anomaly_alert_sent_at->isToday());
+    }
+
+    /**
+     * books_balance (CompanyAuditService::booksBalanceSection()) never
+     * carries itemized entries — it signals purely through status — so
+     * checkCompany()'s original items->count() alone would never have
+     * registered this. postManual() itself can't produce an unbalanced
+     * entry, so a direct DB tamper is the only realistic way to desync
+     * debit/credit, same as CompanyAuditService's own test suite does
+     * for this exact section elsewhere.
+     */
+    public function test_a_trial_balance_that_does_not_tie_out_notifies_audit_permitted_users(): void
+    {
+        Notification::fake();
+        $company = $this->makeCompany();
+        $owner = $this->makeOwner($company);
+        $sales = Account::where('company_id', $company->id)->where('code', '4000')->firstOrFail();
+        $cash = Account::where('company_id', $company->id)->where('code', '1000')->firstOrFail();
+        $entry = app(LedgerPostingService::class)->postManual($company, 'Sale', now(), [
+            ['account_id' => $cash->id, 'debit' => 1000],
+            ['account_id' => $sales->id, 'credit' => 1000],
+        ]);
+        DB::table('journal_entry_lines')
+            ->where('journal_entry_id', $entry->id)->where('account_id', $cash->id)
+            ->update(['debit' => 1500]);
+
+        Artisan::call('audit:detect-anomalies');
+
+        Notification::assertSentTo($owner, GenericNotification::class);
+    }
+
+    public function test_a_vat_reconciliation_drift_notifies_audit_permitted_users(): void
+    {
+        Notification::fake();
+        $company = $this->makeCompany();
+        $company->update(['vat_number' => '300012345600003']);
+        $owner = $this->makeOwner($company);
+        // checkCompany() checks the current month to date — the filed
+        // period and the drifting invoice both need to fall inside that
+        // same window for the drift to actually register.
+        VatReturnPeriod::create([
+            'company_id' => $company->id, 'period_start' => now()->startOfMonth(), 'period_end' => now()->endOfMonth(),
+            'output_tax' => 1500, 'input_tax_purchases' => 0, 'expense_tax' => 0, 'net_recoverable_input_tax' => 0,
+            'credit_brought_forward' => 0, 'amount_payable' => 1500, 'credit_carried_forward' => 0,
+        ]);
+        $client = \App\Models\Client::create(['company_id' => $company->id, 'name' => 'Client']);
+        \App\Models\Invoice::create([
+            'company_id' => $company->id, 'client_id' => $client->id, 'invoice_number' => 'INV-'.uniqid(),
+            'type' => 'standard', 'status' => 'sent', 'issue_date' => now()->toDateString(),
+            'currency' => $company->currency, 'subtotal' => 10000, 'vat_total' => 2500, 'total' => 12500,
+        ]);
+
+        Artisan::call('audit:detect-anomalies');
+
+        Notification::assertSentTo($owner, GenericNotification::class);
+    }
+
+    public function test_a_bank_reconciliation_difference_notifies_audit_permitted_users(): void
+    {
+        Notification::fake();
+        $company = $this->makeCompany();
+        $owner = $this->makeOwner($company);
+        $bankAccount = BankAccount::create(['company_id' => $company->id, 'name' => 'Main Bank', 'type' => 'bank', 'currency' => 'SAR', 'is_active' => true]);
+        $bankAccount->glAccount();
+        BankReconciliation::create([
+            'company_id' => $company->id, 'bank_account_id' => $bankAccount->id,
+            'statement_date' => now()->toDateString(), 'statement_ending_balance' => 500, 'status' => 'completed',
+        ]);
+
+        Artisan::call('audit:detect-anomalies');
+
+        Notification::assertSentTo($owner, GenericNotification::class);
+    }
+
+    public function test_a_clean_bank_reconciliation_does_not_notify(): void
+    {
+        Notification::fake();
+        $company = $this->makeCompany();
+        $owner = $this->makeOwner($company);
+        $bankAccount = BankAccount::create(['company_id' => $company->id, 'name' => 'Main Bank', 'type' => 'bank', 'currency' => 'SAR', 'is_active' => true]);
+        $bankAccount->glAccount();
+        BankReconciliation::create([
+            'company_id' => $company->id, 'bank_account_id' => $bankAccount->id,
+            'statement_date' => now()->toDateString(), 'statement_ending_balance' => 0, 'status' => 'completed',
+        ]);
+
+        Artisan::call('audit:detect-anomalies');
+
+        Notification::assertNothingSentTo($owner);
     }
 }

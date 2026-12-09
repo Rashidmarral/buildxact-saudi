@@ -49,6 +49,7 @@ class CompanyAuditService
             $this->booksBalanceSection($company, $from, $to),
             $this->ledgerPostingSection($company, $from, $to),
             $this->negativeBalancesSection($company, $from, $to),
+            $this->bankReconciliationSection($company, $from, $to),
             $this->expenseSpikeSection($company, $from, $to),
             $this->vatReconciliationSection($company, $from, $to),
             $this->zatcaComplianceSection($company, $from, $to),
@@ -303,6 +304,43 @@ class CompanyAuditService
             'summary' => $items->isEmpty()
                 ? __('No asset account is overdrawn and no revenue account carries an abnormal debit balance.')
                 : __(':count account(s) are sitting on the wrong side of their normal balance.', ['count' => $items->count()]),
+            'items' => $items,
+        ];
+    }
+
+    /**
+     * For every bank reconciliation completed in the period, the real
+     * bank statement balance it was reconciled to vs. this account's own
+     * book balance (GL) as of that same statement date — the same
+     * "difference" FinancialReportService::bankReconciliationSummary()
+     * already computes for the on-demand Bank Reconciliation Summary
+     * report, surfaced here so a real difference (bank fees never
+     * recorded, a voucher posted to the wrong account, a duplicate entry)
+     * doesn't sit unnoticed until someone happens to open that report.
+     */
+    private function bankReconciliationSection(Company $company, Carbon $from, Carbon $to): array
+    {
+        $items = $this->reports->bankReconciliationSummary($company, $from, $to)
+            ->filter(fn (array $row) => abs($row['difference']) > 0.01)
+            ->map(fn (array $row) => [
+                'label' => __(':account — statement :statement vs. book :book (difference :diff) as of :date', [
+                    'account' => $row['bankAccount']?->account?->label() ?? __('Unknown account'),
+                    'statement' => number_format($row['statementBalance'], 2),
+                    'book' => number_format($row['bookBalance'], 2),
+                    'diff' => number_format($row['difference'], 2),
+                    'date' => $row['reconciliation']->statement_date->format('Y-m-d'),
+                ]),
+                'url' => route('app.bank-reconciliations.show', $row['reconciliation']),
+            ])
+            ->values();
+
+        return [
+            'key' => 'bank_reconciliation',
+            'label' => __('Bank reconciliation differences'),
+            'status' => $items->isEmpty() ? 'ok' : 'warning',
+            'summary' => $items->isEmpty()
+                ? __('Every bank reconciliation in this period agrees with the book balance.')
+                : __(':count bank reconciliation(s) in this period show a difference between the statement and the book balance.', ['count' => $items->count()]),
             'items' => $items,
         ];
     }
