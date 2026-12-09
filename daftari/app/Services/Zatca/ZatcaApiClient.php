@@ -20,9 +20,23 @@ class ZatcaApiClient
         'production' => 'https://gw-fatoora.zatca.gov.sa/e-invoicing/core',
     ];
 
+    /**
+     * Throws rather than silently defaulting to the developer sandbox for
+     * an unrecognized environment — every current caller already passes a
+     * value validated against BASE_URLS' own keys (see
+     * ZatcaController::updateSettings()'s 'in:developer,simulation,production'
+     * rule and Company::switchZatcaEnvironment()'s own guard), so this
+     * should never actually throw; it exists so a future caller that
+     * bypasses that validation fails loudly instead of silently routing a
+     * real submission to the wrong gateway.
+     */
     public function baseUrl(string $environment): string
     {
-        return self::BASE_URLS[$environment] ?? self::BASE_URLS['developer'];
+        if (! isset(self::BASE_URLS[$environment])) {
+            throw new \InvalidArgumentException("Unknown ZATCA environment: {$environment}");
+        }
+
+        return self::BASE_URLS[$environment];
     }
 
     /**

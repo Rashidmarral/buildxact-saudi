@@ -1190,6 +1190,17 @@ class Company extends Model
      */
     public function switchZatcaEnvironment(string $newEnvironment): void
     {
+        // Same guard as ZatcaApiClient::baseUrl() and for the same
+        // reason: the only current caller already validates this against
+        // 'in:developer,simulation,production', so this should never
+        // actually throw — it exists so a future caller that bypasses
+        // that validation fails loudly instead of silently landing this
+        // company on a bogus environment value that baseUrl() would then
+        // (now also loudly) refuse to resolve.
+        if (! in_array($newEnvironment, ['developer', 'simulation', 'production'], true)) {
+            throw new \InvalidArgumentException("Unknown ZATCA environment: {$newEnvironment}");
+        }
+
         if ($newEnvironment === $this->zatca_environment) {
             return;
         }
