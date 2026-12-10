@@ -20,6 +20,6 @@
     <span class="font-medium text-brand-800" x-text="selected.length + ' {{ __('selected') }}'"></span>
     <button type="submit" form="{{ $formId }}" formaction="{{ $exportRoute }}" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-slate-300">{{ __('Export selected (CSV)') }}</button>
     @isset($destroyRoute)
-        <button type="submit" form="{{ $formId }}" formaction="{{ $destroyRoute }}" onclick="return confirm('{{ $destroyConfirm }}')" class="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50">{{ $destroyLabel }}</button>
+        <button type="submit" form="{{ $formId }}" formaction="{{ $destroyRoute }}" data-confirm="{{ $destroyConfirm }}" class="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50">{{ $destroyLabel }}</button>
     @endisset
 </div>

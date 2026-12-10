@@ -73,7 +73,7 @@
                                                 data-is-required="{{ $definition->is_required ? '1' : '0' }}"
                                                 data-is-active="{{ $definition->is_active ? '1' : '0' }}"
                                             />
-                                            <form method="POST" action="{{ route('app.settings.custom-fields.destroy', $definition) }}" onsubmit="return confirm('{{ __('Delete this custom field? Any saved values for it will also be deleted.') }}')">
+                                            <form method="POST" action="{{ route('app.settings.custom-fields.destroy', $definition) }}" data-confirm="{{ __('Delete this custom field? Any saved values for it will also be deleted.') }}">
                                                 @csrf @method('DELETE')
                                                 <x-icon-button menu type="submit" icon="trash" color="red" title="{{ __('Delete') }}" />
                                             </form>

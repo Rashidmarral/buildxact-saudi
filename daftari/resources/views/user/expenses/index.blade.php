@@ -95,14 +95,14 @@
                                         @csrf
                                         <x-icon-button menu type="submit" icon="check-circle" color="emerald" title="{{ __('Approve') }}" />
                                     </form>
-                                    <form method="POST" action="{{ route('app.expenses.reject', $expense) }}" onsubmit="return confirm('{{ __('Reject this expense?') }}')">
+                                    <form method="POST" action="{{ route('app.expenses.reject', $expense) }}" data-confirm="{{ __('Reject this expense?') }}">
                                         @csrf
                                         <x-icon-button menu type="submit" icon="x-circle" color="red" title="{{ __('Reject') }}" />
                                     </form>
                                 @endif
                                 <x-icon-button menu href="{{ route('app.expenses.pdf', $expense) }}" target="_blank" icon="printer" title="{{ __('Print voucher') }}" />
                                 <x-icon-button menu href="{{ route('app.expenses.edit', $expense) }}" icon="pencil" title="{{ __('Edit') }}" />
-                                <form method="POST" action="{{ route('app.expenses.destroy', $expense) }}" onsubmit="return confirm('{{ __('Delete this expense?') }}')">
+                                <form method="POST" action="{{ route('app.expenses.destroy', $expense) }}" data-confirm="{{ __('Delete this expense?') }}">
                                     @csrf @method('DELETE')
                                     <x-icon-button menu type="submit" icon="trash" color="red" title="{{ __('Delete') }}" />
                                 </form>

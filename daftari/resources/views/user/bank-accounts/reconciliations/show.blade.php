@@ -33,7 +33,7 @@
 @if ($isDone)
     <div class="mb-6 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 flex items-center justify-between flex-wrap gap-3">
         <span>{{ __('This reconciliation is completed.') }}</span>
-        <form method="POST" action="{{ route('app.bank-reconciliations.reopen', $reconciliation) }}" onsubmit="return confirm('{{ __('Reopen this reconciliation for further matching?') }}')">
+        <form method="POST" action="{{ route('app.bank-reconciliations.reopen', $reconciliation) }}" data-confirm="{{ __('Reopen this reconciliation for further matching?') }}">
             @csrf
             <button type="submit" class="rounded-lg border border-emerald-300 px-4 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-100">{{ __('Reopen') }}</button>
         </form>
@@ -49,7 +49,7 @@
 @else
     <div class="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700 flex items-center justify-between flex-wrap gap-3">
         <span>{{ __(':unmatched statement line(s) and :outstanding book transaction(s) still need matching.', ['unmatched' => $unmatchedCount, 'outstanding' => $candidates->count()]) }}</span>
-        <form method="POST" action="{{ route('app.bank-reconciliations.complete', $reconciliation) }}" onsubmit="return confirm('{{ __('Complete this reconciliation with unmatched items remaining?') }}')">
+        <form method="POST" action="{{ route('app.bank-reconciliations.complete', $reconciliation) }}" data-confirm="{{ __('Complete this reconciliation with unmatched items remaining?') }}">
             @csrf
             <button type="submit" class="rounded-lg border border-amber-300 px-4 py-2 text-sm font-semibold text-amber-800 hover:bg-amber-100">{{ __('Complete anyway') }}</button>
         </form>
@@ -70,7 +70,7 @@
 @endunless
 
 @unless ($isDone)
-    <form id="bulk-remove-form" method="POST" action="{{ route('app.bank-reconciliations.destroy-lines', $reconciliation) }}" onsubmit="return confirm('{{ __('Remove the selected statement lines?') }}')">
+    <form id="bulk-remove-form" method="POST" action="{{ route('app.bank-reconciliations.destroy-lines', $reconciliation) }}" data-confirm="{{ __('Remove the selected statement lines?') }}">
         @csrf
         @method('DELETE')
     </form>
@@ -178,7 +178,7 @@
                                 <span class="text-xs text-slate-400">{{ __('Unmatched') }}</span>
                             @endif
                             @unless ($isDone)
-                                <form method="POST" action="{{ route('app.bank-statement-lines.destroy', $line) }}" class="inline" onsubmit="return confirm('{{ __('Remove this imported line?') }}')">
+                                <form method="POST" action="{{ route('app.bank-statement-lines.destroy', $line) }}" class="inline" data-confirm="{{ __('Remove this imported line?') }}">
                                     @csrf @method('DELETE')
                                     <button type="submit" class="text-xs text-slate-400 hover:text-red-600 ms-2">{{ __('Remove') }}</button>
                                 </form>

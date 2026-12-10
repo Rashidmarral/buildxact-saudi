@@ -31,7 +31,7 @@
                     </td>
                     <td class="px-6 py-3 text-right">
                         @if ($admin->id !== auth()->id())
-                            <form method="POST" action="{{ route('admin.admins.destroy', $admin) }}" onsubmit="return confirm('{{ __('Remove this admin?') }}')">
+                            <form method="POST" action="{{ route('admin.admins.destroy', $admin) }}" data-confirm="{{ __('Remove this admin?') }}">
                                 @csrf @method('DELETE')
                                 <x-icon-button type="submit" icon="trash" color="red" title="{{ __('Remove') }}" />
                             </form>

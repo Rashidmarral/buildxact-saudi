@@ -57,7 +57,7 @@
                                 @endif
                                 <x-icon-button menu href="{{ route('app.recurring-journal-entries.edit', $recurringEntry) }}" icon="pencil" title="{{ __('Edit') }}" />
                                 <x-icon-button menu href="{{ route('app.recurring-journal-entries.create', ['duplicate_of' => $recurringEntry->id]) }}" icon="document" title="{{ __('Duplicate') }}" />
-                                <form method="POST" action="{{ route('app.recurring-journal-entries.destroy', $recurringEntry) }}" onsubmit="return confirm('{{ __('Delete this recurring journal entry? This does not affect entries already posted.') }}')">
+                                <form method="POST" action="{{ route('app.recurring-journal-entries.destroy', $recurringEntry) }}" data-confirm="{{ __('Delete this recurring journal entry? This does not affect entries already posted.') }}">
                                     @csrf @method('DELETE')
                                     <x-icon-button menu type="submit" icon="trash" color="red" title="{{ __('Delete') }}" />
                                 </form>

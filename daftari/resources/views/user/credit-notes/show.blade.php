@@ -20,7 +20,7 @@
     </div>
     <div class="flex items-center gap-3">
         @if ($creditNote->status === 'issued')
-            <form method="POST" action="{{ route('app.credit-notes.void', $creditNote) }}" onsubmit="return confirm('{{ __('Void this credit note?') }}')">
+            <form method="POST" action="{{ route('app.credit-notes.void', $creditNote) }}" data-confirm="{{ __('Void this credit note?') }}">
                 @csrf
                 <button type="submit" class="rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 hover:border-red-300">{{ __('Void') }}</button>
             </form>

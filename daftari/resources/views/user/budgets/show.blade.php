@@ -25,7 +25,7 @@
             <span class="rounded-full bg-green-100 px-3 py-1 text-xs font-medium text-green-700">{{ __('Active') }}</span>
         @endif
         <a href="{{ route('app.budgets.edit', $budget) }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Edit') }}</a>
-        <form method="POST" action="{{ route('app.budgets.destroy', $budget) }}" onsubmit="return confirm('{{ __('Delete this budget?') }}')">
+        <form method="POST" action="{{ route('app.budgets.destroy', $budget) }}" data-confirm="{{ __('Delete this budget?') }}">
             @csrf
             @method('DELETE')
             <button type="submit" class="rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50">{{ __('Delete') }}</button>

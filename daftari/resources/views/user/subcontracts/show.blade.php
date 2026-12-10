@@ -109,7 +109,7 @@
 <div class="bg-white rounded-xl border border-slate-100 mb-6" x-data="{ selected: [], allIds: {{ Illuminate\Support\Js::from($subcontract->payments->pluck('id')->map('strval')) }} }">
     <div class="px-5 py-3 border-b border-slate-100 flex items-center justify-between">
         <h3 class="text-sm font-semibold text-slate-900">{{ __('Payments') }}</h3>
-        <form method="POST" action="{{ route('app.subcontracts.payments.destroy-many', $subcontract) }}" onsubmit="return confirm('{{ __('Remove the selected payments from the tracker? The underlying vouchers, if any, are not affected.') }}')" x-show="selected.length" x-cloak>
+        <form method="POST" action="{{ route('app.subcontracts.payments.destroy-many', $subcontract) }}" data-confirm="{{ __('Remove the selected payments from the tracker? The underlying vouchers, if any, are not affected.') }}" x-show="selected.length" x-cloak>
             @csrf @method('DELETE')
             <template x-for="id in selected" :key="id"><input type="hidden" name="payment_id[]" :value="id"></template>
             <button type="submit" class="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100">
@@ -256,7 +256,7 @@ function categoryBreakdownForm(initialRows) {
                             </td>
                             <td class="py-2 text-end"><button type="submit" class="text-xs font-semibold text-brand-700 hover:underline">{{ __('Save') }}</button></td>
                         </form>
-                        <form method="POST" action="{{ route('app.subcontracts.report-categories.destroy', [$subcontract, $category]) }}" onsubmit="return confirm('{{ __('Remove this report category?') }}')" class="contents">
+                        <form method="POST" action="{{ route('app.subcontracts.report-categories.destroy', [$subcontract, $category]) }}" data-confirm="{{ __('Remove this report category?') }}" class="contents">
                             @csrf @method('DELETE')
                             <td class="py-2 text-end"><button type="submit" class="text-xs text-red-500 hover:underline">{{ __('Remove') }}</button></td>
                         </form>

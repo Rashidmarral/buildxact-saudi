@@ -90,13 +90,13 @@
                                         <x-icon-button menu href="{{ route('app.credit-notes.create', ['invoice_id' => $invoice->id]) }}" icon="document" title="{{ __('Create credit note') }}" />
                                     @endif
                                     @if (! in_array($invoice->status, ['draft', 'cancelled']) && ! $invoice->isZatcaLocked())
-                                        <form method="POST" action="{{ route('app.invoices.cancel', $invoice) }}" onsubmit="return confirm('{{ __('Cancel this invoice?') }}')">
+                                        <form method="POST" action="{{ route('app.invoices.cancel', $invoice) }}" data-confirm="{{ __('Cancel this invoice?') }}">
                                             @csrf
                                             <x-icon-button menu type="submit" icon="x-circle" color="amber" title="{{ __('Cancel') }}" />
                                         </form>
                                     @endif
                                     @if ($invoice->status === 'draft')
-                                        <form method="POST" action="{{ route('app.invoices.destroy', $invoice) }}" onsubmit="return confirm('{{ __('Delete this invoice?') }}')">
+                                        <form method="POST" action="{{ route('app.invoices.destroy', $invoice) }}" data-confirm="{{ __('Delete this invoice?') }}">
                                             @csrf @method('DELETE')
                                             <x-icon-button menu type="submit" icon="trash" color="red" title="{{ __('Delete') }}" />
                                         </form>

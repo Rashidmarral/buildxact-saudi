@@ -41,7 +41,7 @@
                 <a href="{{ route('app.account-reports.show', $account) }}" class="text-brand-700 hover:underline">{{ __('Report') }}</a>
                 <a href="{{ route('app.bank-reconciliations.index', $account) }}" class="text-brand-700 hover:underline">{{ __('Reconcile') }}</a>
                 <a href="{{ route('app.bank-accounts.edit', $account) }}" class="text-brand-700 hover:underline">{{ __('Edit') }}</a>
-                <form method="POST" action="{{ route('app.bank-accounts.destroy', $account) }}" onsubmit="return confirm('{{ __('Delete this account?') }}')">
+                <form method="POST" action="{{ route('app.bank-accounts.destroy', $account) }}" data-confirm="{{ __('Delete this account?') }}">
                     @csrf @method('DELETE')
                     <button type="submit" class="text-red-600 hover:underline">{{ __('Delete') }}</button>
                 </form>

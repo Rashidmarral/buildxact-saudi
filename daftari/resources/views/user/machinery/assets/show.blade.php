@@ -146,7 +146,7 @@
             <a href="{{ Storage::url($attachment->path) }}" target="_blank" class="text-sm text-brand-700 hover:underline">{{ $attachment->original_name }}</a>
             <span class="flex items-center gap-3">
                 <span class="text-xs text-slate-400">{{ $attachment->humanSize() }}</span>
-                <form method="POST" action="{{ route('app.machinery.assets.attachments.destroy', [$asset, $attachment]) }}" onsubmit="return confirm('{{ __('Remove this attachment?') }}')">
+                <form method="POST" action="{{ route('app.machinery.assets.attachments.destroy', [$asset, $attachment]) }}" data-confirm="{{ __('Remove this attachment?') }}">
                     @csrf @method('DELETE')
                     <button type="submit" class="text-xs text-red-600 hover:underline">{{ __('Remove') }}</button>
                 </form>

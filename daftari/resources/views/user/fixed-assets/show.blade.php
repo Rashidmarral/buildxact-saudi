@@ -16,7 +16,7 @@
     <div class="flex items-center gap-2">
         @if ($asset->status === 'disposed')
             <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">{{ __('Disposed') }} {{ $asset->disposed_at?->format('Y-m-d') }}</span>
-            <form method="POST" action="{{ route('app.fixed-assets.undispose', $asset) }}" onsubmit="return confirm('{{ __('Undo this disposal? The asset goes back to active and this reversal is itself logged.') }}')">
+            <form method="POST" action="{{ route('app.fixed-assets.undispose', $asset) }}" data-confirm="{{ __('Undo this disposal? The asset goes back to active and this reversal is itself logged.') }}">
                 @csrf
                 <button type="submit" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">{{ __('Undo disposal') }}</button>
             </form>
@@ -121,7 +121,7 @@
                             <a href="{{ Storage::url($attachment->path) }}" target="_blank" class="text-sm text-brand-700 hover:underline truncate">{{ $attachment->original_name }}</a>
                             <div class="flex items-center gap-3 shrink-0">
                                 <span class="text-xs text-slate-400">{{ $attachment->humanSize() }}</span>
-                                <form method="POST" action="{{ route('app.fixed-assets.attachments.destroy', [$asset, $attachment]) }}" onsubmit="return confirm('{{ __('Remove this attachment?') }}')">
+                                <form method="POST" action="{{ route('app.fixed-assets.attachments.destroy', [$asset, $attachment]) }}" data-confirm="{{ __('Remove this attachment?') }}">
                                     @csrf @method('DELETE')
                                     <button type="submit" class="text-xs text-red-600 hover:underline">{{ __('Remove') }}</button>
                                 </form>
@@ -142,7 +142,7 @@
         @if ($asset->status === 'active')
             <div class="bg-white rounded-xl border border-slate-100 p-6">
                 <h2 class="text-sm font-semibold text-slate-900 mb-3">{{ __('Dispose asset') }}</h2>
-                <form method="POST" action="{{ route('app.fixed-assets.dispose', $asset) }}" onsubmit="return confirm('{{ __('Dispose this asset?') }}')" class="space-y-3">
+                <form method="POST" action="{{ route('app.fixed-assets.dispose', $asset) }}" data-confirm="{{ __('Dispose this asset?') }}" class="space-y-3">
                     @csrf
                     <div>
                         <label class="block text-xs font-medium text-slate-500 mb-1">{{ __('Disposal date') }}</label>

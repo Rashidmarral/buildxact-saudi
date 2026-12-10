@@ -61,7 +61,7 @@
                         <span class="font-mono text-xs text-slate-400">{{ $activity->code }}</span>
                         <span class="ms-2 text-slate-700">{{ $activity->description_ar }}</span>
                     </div>
-                    <form method="POST" action="{{ route('admin.compliance.activities.destroy', $activity) }}" onsubmit="return confirm('{{ __('Remove this activity?') }}')">
+                    <form method="POST" action="{{ route('admin.compliance.activities.destroy', $activity) }}" data-confirm="{{ __('Remove this activity?') }}">
                         @csrf @method('DELETE')
                         <button type="submit" class="text-red-500 hover:underline text-xs">{{ __('Remove') }}</button>
                     </form>

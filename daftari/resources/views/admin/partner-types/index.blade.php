@@ -33,7 +33,7 @@
                     <td class="px-6 py-3 text-right">
                         <x-row-actions>
                             <x-icon-button menu href="{{ route('admin.partner-types.edit', $partnerType) }}" icon="pencil" title="{{ __('Edit') }}" />
-                            <form method="POST" action="{{ route('admin.partner-types.destroy', $partnerType) }}" onsubmit="return confirm('{{ __('Delete this partner type?') }}')">
+                            <form method="POST" action="{{ route('admin.partner-types.destroy', $partnerType) }}" data-confirm="{{ __('Delete this partner type?') }}">
                                 @csrf @method('DELETE')
                                 <x-icon-button menu type="submit" icon="trash" color="red" title="{{ __('Delete') }}" />
                             </form>

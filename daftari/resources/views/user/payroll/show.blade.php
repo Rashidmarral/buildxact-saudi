@@ -10,7 +10,7 @@
     </div>
     <div class="flex gap-2">
         @if ($payrollRun->status === 'draft' && auth()->user()->hasPermission('approvals'))
-            <form method="POST" action="{{ route('app.payroll.approve', $payrollRun) }}" onsubmit="return confirm('{{ __('Approve and post this payroll run to the ledger? Salary components can no longer be edited afterward.') }}')">
+            <form method="POST" action="{{ route('app.payroll.approve', $payrollRun) }}" data-confirm="{{ __('Approve and post this payroll run to the ledger? Salary components can no longer be edited afterward.') }}">
                 @csrf
                 <button type="submit" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Approve & post') }}</button>
             </form>
@@ -31,7 +31,7 @@
             <a href="{{ route('app.payroll.wps', $payrollRun) }}" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Download WPS file') }}</a>
         @endif
         @if (in_array($payrollRun->status, ['draft', 'approved']))
-            <form method="POST" action="{{ route('app.payroll.cancel', $payrollRun) }}" onsubmit="return confirm('{{ __('Cancel this payroll run?') }}')">
+            <form method="POST" action="{{ route('app.payroll.cancel', $payrollRun) }}" data-confirm="{{ __('Cancel this payroll run?') }}">
                 @csrf
                 <button type="submit" class="rounded-lg border border-red-200 bg-white px-4 py-2 text-sm font-semibold text-red-600 hover:border-red-300">{{ __('Cancel run') }}</button>
             </form>

@@ -64,7 +64,7 @@
                         <td class="px-6 py-3 text-right">
                             @if ($adjustment->status === 'recorded')
                                 <div class="flex items-center justify-end gap-1.5">
-                                    <form method="POST" action="{{ route('app.stock-adjustments.revoke', $adjustment) }}" onsubmit="return confirm('{{ __('Revoke this adjustment?') }}')">
+                                    <form method="POST" action="{{ route('app.stock-adjustments.revoke', $adjustment) }}" data-confirm="{{ __('Revoke this adjustment?') }}">
                                         @csrf
                                         <x-icon-button type="submit" icon="x-circle" color="red" title="{{ __('Revoke') }}" />
                                     </form>

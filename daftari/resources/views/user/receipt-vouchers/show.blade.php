@@ -38,7 +38,7 @@
         @endif
         @if ($voucher->status === 'issued' && ! $voucher->cheque_cleared_at)
             <a href="{{ route('app.receipt-vouchers.edit', $voucher) }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Edit') }}</a>
-            <form method="POST" action="{{ route('app.receipt-vouchers.void', $voucher) }}" onsubmit="return confirm('{{ __('Void this receipt voucher? This reverses any linked invoice payment.') }}')">
+            <form method="POST" action="{{ route('app.receipt-vouchers.void', $voucher) }}" data-confirm="{{ __('Void this receipt voucher? This reverses any linked invoice payment.') }}">
                 @csrf
                 <button type="submit" class="rounded-lg border border-red-200 text-red-600 px-4 py-2 text-sm font-semibold hover:bg-red-50">{{ __('Void') }}</button>
             </form>
@@ -47,12 +47,12 @@
                 @csrf
                 <button type="submit" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Approve & post') }}</button>
             </form>
-            <form method="POST" action="{{ route('app.receipt-vouchers.reject', $voucher) }}" onsubmit="return confirm('{{ __('Reject this receipt voucher?') }}')">
+            <form method="POST" action="{{ route('app.receipt-vouchers.reject', $voucher) }}" data-confirm="{{ __('Reject this receipt voucher?') }}">
                 @csrf
                 <button type="submit" class="rounded-lg border border-red-200 text-red-600 px-4 py-2 text-sm font-semibold hover:bg-red-50">{{ __('Reject') }}</button>
             </form>
         @elseif (in_array($voucher->status, ['void', 'rejected'], true))
-            <form method="POST" action="{{ route('app.receipt-vouchers.destroy', $voucher) }}" onsubmit="return confirm('{{ __('Permanently delete this voucher? This cannot be undone.') }}')">
+            <form method="POST" action="{{ route('app.receipt-vouchers.destroy', $voucher) }}" data-confirm="{{ __('Permanently delete this voucher? This cannot be undone.') }}">
                 @csrf
                 @method('DELETE')
                 <button type="submit" class="rounded-lg border border-red-200 text-red-600 px-4 py-2 text-sm font-semibold hover:bg-red-50">{{ __('Delete') }}</button>
@@ -89,7 +89,7 @@
                     <a href="{{ Storage::url($attachment->path) }}" target="_blank" class="text-brand-700 hover:underline">{{ $attachment->original_name }}</a>
                     <div class="flex items-center gap-3 text-slate-400">
                         <span>{{ $attachment->humanSize() }}</span>
-                        <form method="POST" action="{{ route('app.receipt-vouchers.attachments.destroy', [$voucher, $attachment]) }}" onsubmit="return confirm('{{ __('Remove this attachment?') }}')">
+                        <form method="POST" action="{{ route('app.receipt-vouchers.attachments.destroy', [$voucher, $attachment]) }}" data-confirm="{{ __('Remove this attachment?') }}">
                             @csrf @method('DELETE')
                             <button type="submit" class="text-red-600 hover:underline">{{ __('Remove') }}</button>
                         </form>

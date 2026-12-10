@@ -571,5 +571,6 @@
             </main>
         </div>
     </div>
+@include('partials.dialog-labels')
 </body>
 </html>

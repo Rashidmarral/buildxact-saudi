@@ -28,7 +28,7 @@
                             {{ $token->expires_at ? __('Expires :time', ['time' => $token->expires_at->diffForHumans()]) : __('Never expires') }}
                         </p>
                     </div>
-                    <form method="POST" action="{{ route('app.settings.api-tokens.destroy', $token->id) }}" onsubmit="return confirm('{{ __('Revoke this token? Any integration using it will stop working immediately.') }}')">
+                    <form method="POST" action="{{ route('app.settings.api-tokens.destroy', $token->id) }}" data-confirm="{{ __('Revoke this token? Any integration using it will stop working immediately.') }}">
                         @csrf
                         @method('DELETE')
                         <button type="submit" class="shrink-0 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-red-300 hover:text-red-600">{{ __('Revoke') }}</button>

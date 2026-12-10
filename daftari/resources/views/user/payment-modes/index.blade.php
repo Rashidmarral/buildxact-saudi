@@ -25,7 +25,7 @@
                 </div>
                 <div class="flex items-center gap-3 text-xs">
                     <button type="button" onclick="openEditPm({{ $mode->id }}, '{{ addslashes($mode->name) }}', '{{ addslashes($mode->name_ar) }}', '{{ $mode->category }}', {{ $mode->linked_account_id ?? 'null' }}, {{ $mode->is_active ? 'true' : 'false' }})" class="text-brand-700 hover:underline">{{ __('Edit') }}</button>
-                    <form method="POST" action="{{ route('app.settings.payment-modes.destroy', $mode) }}" onsubmit="return confirm('{{ __('Delete this payment mode?') }}')">
+                    <form method="POST" action="{{ route('app.settings.payment-modes.destroy', $mode) }}" data-confirm="{{ __('Delete this payment mode?') }}">
                         @csrf @method('DELETE')
                         <button type="submit" class="text-red-600 hover:underline">{{ __('Delete') }}</button>
                     </form>

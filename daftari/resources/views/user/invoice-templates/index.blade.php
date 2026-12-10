@@ -132,7 +132,7 @@
                             <button type="submit" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-slate-300">{{ __('Set as default everywhere it applies') }}</button>
                         </form>
                     @endif
-                    <form method="POST" action="{{ route('app.invoice-templates.destroy', $primaryTpl) }}" onsubmit="return confirm('{{ __('Delete this template? It will be removed from every document type it applies to.') }}')">
+                    <form method="POST" action="{{ route('app.invoice-templates.destroy', $primaryTpl) }}" data-confirm="{{ __('Delete this template? It will be removed from every document type it applies to.') }}">
                         @csrf @method('DELETE')
                         <button type="submit" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-red-600 hover:border-red-300">{{ __('Delete') }}</button>
                     </form>

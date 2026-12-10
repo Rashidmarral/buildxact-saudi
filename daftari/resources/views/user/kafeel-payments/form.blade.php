@@ -53,7 +53,7 @@
         <div class="flex items-center justify-between pt-2">
             <button type="submit" class="rounded-lg bg-brand-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-brand-700">{{ $payment->exists ? __('Save changes') : __('Record payment') }}</button>
             @if ($payment->exists)
-                <form method="POST" action="{{ route('app.kafeel-payments.destroy', $payment) }}" onsubmit="return confirm('{{ __('Delete this payment record?') }}')">
+                <form method="POST" action="{{ route('app.kafeel-payments.destroy', $payment) }}" data-confirm="{{ __('Delete this payment record?') }}">
                     @csrf @method('DELETE')
                     <button type="submit" class="text-sm text-red-600 hover:underline">{{ __('Delete') }}</button>
                 </form>
@@ -82,7 +82,7 @@
                             <a href="{{ \Illuminate\Support\Facades\Storage::url($attachment->path) }}" target="_blank" class="text-brand-700 hover:underline">{{ $attachment->original_name }}</a>
                             <div class="flex items-center gap-3 text-slate-400">
                                 <span>{{ $attachment->humanSize() }}</span>
-                                <form method="POST" action="{{ route('app.kafeel-payments.attachments.destroy', [$payment, $attachment]) }}" onsubmit="return confirm('{{ __('Remove this attachment?') }}')">
+                                <form method="POST" action="{{ route('app.kafeel-payments.attachments.destroy', [$payment, $attachment]) }}" data-confirm="{{ __('Remove this attachment?') }}">
                                     @csrf @method('DELETE')
                                     <button type="submit" class="text-red-600 hover:underline">{{ __('Remove') }}</button>
                                 </form>

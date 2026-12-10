@@ -52,7 +52,7 @@
                         data-area="{{ $table->area }}"
                         data-seats="{{ $table->seats }}"
                     >{{ __('Edit') }}</button>
-                    <form method="POST" action="{{ route('app.restaurant.tables.destroy', $table) }}" onsubmit="return confirm('{{ __('Delete this table?') }}')">
+                    <form method="POST" action="{{ route('app.restaurant.tables.destroy', $table) }}" data-confirm="{{ __('Delete this table?') }}">
                         @csrf @method('DELETE')
                         <button type="submit" class="text-red-600 hover:underline">{{ __('Delete') }}</button>
                     </form>

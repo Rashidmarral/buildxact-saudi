@@ -520,6 +520,9 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
             Route::get('/', [AccountController::class, 'index'])->name('index');
             Route::get('export', [AccountController::class, 'exportCsv'])->name('export');
             // Account Merge & Retirement — fixed paths must precede the {account} wildcards below.
+            Route::get('import', [AccountController::class, 'showImport'])->name('import');
+            Route::post('import', [AccountController::class, 'import'])->name('import.store');
+            Route::get('import/template', [AccountController::class, 'importTemplate'])->name('import.template');
             Route::get('merge', [AccountMergeController::class, 'create'])->name('merge.create');
             Route::post('merge', [AccountMergeController::class, 'store'])->name('merge.store');
             Route::get('merges', [AccountMergeController::class, 'index'])->name('merges.index');

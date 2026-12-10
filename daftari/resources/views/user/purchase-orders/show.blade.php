@@ -27,7 +27,7 @@
             <a href="{{ route('app.purchase-orders.bill-form', $order) }}" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Bill this order') }}</a>
         @endif
         @if (! in_array($order->status, ['converted', 'partially_billed', 'void']))
-            <form method="POST" action="{{ route('app.purchase-orders.void', $order) }}" onsubmit="return confirm('{{ __('Void this purchase order?') }}')">
+            <form method="POST" action="{{ route('app.purchase-orders.void', $order) }}" data-confirm="{{ __('Void this purchase order?') }}">
                 @csrf
                 <button type="submit" class="rounded-lg border border-red-200 text-red-600 px-4 py-2 text-sm font-semibold hover:bg-red-50">{{ __('Void') }}</button>
             </form>
@@ -140,7 +140,7 @@
                     <a href="{{ Storage::url($attachment->path) }}" target="_blank" class="text-brand-700 hover:underline">{{ $attachment->original_name }}</a>
                     <div class="flex items-center gap-3 text-slate-400">
                         <span>{{ $attachment->humanSize() }}</span>
-                        <form method="POST" action="{{ route('app.purchase-orders.attachments.destroy', [$order, $attachment]) }}" onsubmit="return confirm('{{ __('Remove this attachment?') }}')">
+                        <form method="POST" action="{{ route('app.purchase-orders.attachments.destroy', [$order, $attachment]) }}" data-confirm="{{ __('Remove this attachment?') }}">
                             @csrf @method('DELETE')
                             <button type="submit" class="text-red-600 hover:underline">{{ __('Remove') }}</button>
                         </form>

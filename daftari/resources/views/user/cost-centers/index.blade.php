@@ -57,7 +57,7 @@
                 </div>
                 <div class="flex items-center gap-3 text-xs">
                     <button type="button" onclick="openEditCc({{ $cc->id }}, '{{ addslashes($cc->code) }}', '{{ addslashes($cc->name) }}', '{{ addslashes($cc->name_ar) }}', '{{ $cc->type }}', {{ $cc->parent_id ?? 'null' }}, {{ $cc->is_active ? 'true' : 'false' }})" class="text-brand-700 hover:underline">{{ __('Edit') }}</button>
-                    <form method="POST" action="{{ route('app.cost-centers.destroy', $cc) }}" onsubmit="return confirm('{{ __('Delete this cost center?') }}')">
+                    <form method="POST" action="{{ route('app.cost-centers.destroy', $cc) }}" data-confirm="{{ __('Delete this cost center?') }}">
                         @csrf @method('DELETE')
                         <button type="submit" class="text-red-600 hover:underline">{{ __('Delete') }}</button>
                     </form>
@@ -162,7 +162,7 @@
     <h3 class="font-semibold text-slate-900 mb-1">{{ __('Re-tag a Period') }}</h3>
     <p class="text-sm text-slate-500 mb-4">{{ __('Bulk-correct a date range: every invoice or bill in it gets its cost centre tag replaced with the one chosen here (100% allocation), including documents that currently have no tag at all.') }}</p>
 
-    <form method="POST" action="{{ route('app.cost-centers.retag') }}" class="flex flex-wrap items-end gap-3" onsubmit="return confirm('{{ __('This replaces every cost centre tag on documents in this period. Continue?') }}')">
+    <form method="POST" action="{{ route('app.cost-centers.retag') }}" class="flex flex-wrap items-end gap-3" data-confirm="{{ __('This replaces every cost centre tag on documents in this period. Continue?') }}">
         @csrf
         <div>
             <label class="block text-xs font-medium text-slate-500">{{ __('Entity type') }}</label>

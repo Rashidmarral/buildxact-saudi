@@ -58,7 +58,7 @@
                                     data-symbol="{{ $unit->symbol }}"
                                     data-code="{{ $unit->code }}"
                                 />
-                                <form method="POST" action="{{ route('app.units.destroy', $unit) }}" onsubmit="return confirm('{{ __('Delete this unit?') }}')">
+                                <form method="POST" action="{{ route('app.units.destroy', $unit) }}" data-confirm="{{ __('Delete this unit?') }}">
                                     @csrf @method('DELETE')
                                     <x-icon-button menu type="submit" icon="trash" color="red" title="{{ __('Delete') }}" />
                                 </form>

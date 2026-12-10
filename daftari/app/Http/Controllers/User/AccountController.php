@@ -4,6 +4,7 @@ namespace App\Http\Controllers\User;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\User\Concerns\ExportsCsv;
+use App\Http\Controllers\User\Concerns\ImportsCsv;
 use App\Models\Account;
 use App\Models\AccountMapping;
 use App\Models\AccountMappingBranchOverride;
@@ -13,11 +14,12 @@ use App\Models\JournalEntryLine;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
 class AccountController extends Controller
 {
-    use ExportsCsv;
+    use ExportsCsv, ImportsCsv;
 
     private const TYPES = ['asset', 'liability', 'equity', 'revenue', 'expense'];
 
@@ -101,6 +103,76 @@ class AccountController extends Controller
                     number_format($balance, 2, '.', ''),
                 ];
             }));
+    }
+
+    public function showImport()
+    {
+        return view('user.accounts.import');
+    }
+
+    public function importTemplate()
+    {
+        $csv = "code,name,name_ar,type,normal_balance,category,parent_code\n"
+            .'"2000-010","Al Noor Trading (supplier)","النور للتجارة",liability,credit,"Accounts Payable",2000'."\n"
+            .'"5400","Office Supplies","مستلزمات مكتبية",expense,,"Operating Expenses",'."\n";
+
+        return response($csv, 200, [
+            'Content-Type' => 'text/csv',
+            'Content-Disposition' => 'attachment; filename="chart-of-accounts-template.csv"',
+        ]);
+    }
+
+    /**
+     * Bulk-load a chart of accounts. Row by row, like every other importer
+     * here: a bad row (duplicate code, unknown type, missing parent) is
+     * skipped and reported, the rest still import. A parent_code must
+     * already exist — either in the company's chart or earlier in the file.
+     * normal_balance is optional and defaults to the type's natural side.
+     */
+    public function import(Request $request)
+    {
+        $request->validate(['file' => ['required', 'file', 'mimes:csv,txt']]);
+
+        $companyId = Auth::user()->company_id;
+
+        $result = $this->runCsvImport(
+            $request->file('file'),
+            function (array $row) use ($companyId) {
+                $type = strtolower($row['type'] ?? '');
+                $data = Validator::make([
+                    'code' => $row['code'] ?? null,
+                    'name' => ($row['name'] ?? '') ?: null,
+                    'name_ar' => ($row['name_ar'] ?? '') ?: null,
+                    'type' => $type,
+                    'normal_balance' => strtolower($row['normal_balance'] ?? '') ?: Account::naturalNormalBalanceForType($type),
+                    'category' => ($row['category'] ?? '') ?: null,
+                    'parent_code' => ($row['parent_code'] ?? '') ?: null,
+                ], [
+                    'code' => ['required', 'string', 'max:20', Rule::unique('accounts', 'code')->where('company_id', $companyId)],
+                    'name' => ['required', 'string', 'max:255'],
+                    'name_ar' => ['nullable', 'string', 'max:255'],
+                    'type' => ['required', Rule::in(self::TYPES)],
+                    'normal_balance' => ['required', 'in:debit,credit'],
+                    'category' => ['nullable', 'string', 'max:255'],
+                    'parent_code' => ['nullable', 'string', Rule::exists('accounts', 'code')->where('company_id', $companyId)],
+                ], [
+                    'code.unique' => __('Account code :code already exists.', ['code' => $row['code'] ?? '']),
+                    'parent_code.exists' => __('Parent account :code was not found (it must exist already, or appear earlier in the file).', ['code' => $row['parent_code'] ?? '']),
+                ])->validate();
+
+                $data['parent_account_id'] = isset($data['parent_code'])
+                    ? Account::where('company_id', $companyId)->where('code', $data['parent_code'])->value('id')
+                    : null;
+                unset($data['parent_code']);
+
+                return $data;
+            },
+            fn (array $data) => Account::create($data + ['company_id' => $companyId])
+        );
+
+        AuditLog::record('account.import', null, __(':count account(s) imported via CSV', ['count' => $result['imported']]));
+
+        return redirect()->route('app.accounts.import')->with('import_result', $result);
     }
 
     public function index(Request $request)

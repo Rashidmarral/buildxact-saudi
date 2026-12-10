@@ -75,7 +75,7 @@
                                 @endif
                                 <x-icon-button menu href="{{ route('app.purchase-orders.pdf', $order) }}" icon="printer" title="{{ __('Download PDF') }}" />
                                 @if (! in_array($order->status, ['converted', 'partially_billed', 'void']))
-                                    <form method="POST" action="{{ route('app.purchase-orders.void', $order) }}" onsubmit="return confirm('{{ __('Void this purchase order?') }}')">
+                                    <form method="POST" action="{{ route('app.purchase-orders.void', $order) }}" data-confirm="{{ __('Void this purchase order?') }}">
                                         @csrf
                                         <x-icon-button menu type="submit" icon="trash" color="red" title="{{ __('Void') }}" />
                                     </form>

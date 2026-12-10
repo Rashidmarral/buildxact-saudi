@@ -250,7 +250,7 @@
         </form>
 
         @if ($currentBillingCompany && $currentBillingCompanyPendingSyncCount > 0)
-            <form id="sync-billing-company-{{ $currentBillingCompany->id }}" method="POST" action="{{ route('admin.zatca.companies.sync', $currentBillingCompany) }}" onsubmit="return confirm('{{ __('Sync all pending document(s) for :name now?', ['name' => $currentBillingCompany->name]) }}')">
+            <form id="sync-billing-company-{{ $currentBillingCompany->id }}" method="POST" action="{{ route('admin.zatca.companies.sync', $currentBillingCompany) }}" data-confirm="{{ __('Sync all pending document(s) for :name now?', ['name' => $currentBillingCompany->name]) }}">
                 @csrf
             </form>
         @endif

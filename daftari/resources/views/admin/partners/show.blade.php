@@ -177,7 +177,7 @@
 
                 <div class="pt-2 border-t border-slate-100">
                     @if ($partner->status === 'active')
-                        <form method="POST" action="{{ route('admin.partners.suspend', $partner) }}" onsubmit="return confirm('{{ __('Suspend this partner?') }}')">
+                        <form method="POST" action="{{ route('admin.partners.suspend', $partner) }}" data-confirm="{{ __('Suspend this partner?') }}">
                             @csrf
                             <button type="submit" class="w-full rounded-lg border border-red-200 px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50">{{ __('Suspend partner') }}</button>
                         </form>

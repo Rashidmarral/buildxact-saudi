@@ -96,7 +96,7 @@
                                 data-exemption-reason-code="{{ $taxRate->exemption_reason_code }}"
                                 data-exemption-reason-text="{{ $taxRate->exemption_reason_text }}"
                             >{{ __('Edit') }}</button>
-                            <form method="POST" action="{{ route('app.tax-rates.destroy', $taxRate) }}" class="inline" onsubmit="return confirm('{{ __('Delete this tax rate?') }}')">
+                            <form method="POST" action="{{ route('app.tax-rates.destroy', $taxRate) }}" class="inline" data-confirm="{{ __('Delete this tax rate?') }}">
                                 @csrf @method('DELETE')
                                 <button type="submit" class="text-red-600 hover:underline">{{ __('Delete') }}</button>
                             </form>

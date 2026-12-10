@@ -52,7 +52,7 @@
                                     data-warehouse-id="{{ $register->warehouse_id }}"
                                     data-is-active="{{ $register->is_active ? '1' : '0' }}"
                                 />
-                                <form method="POST" action="{{ route('app.pos-registers.destroy', $register) }}" onsubmit="return confirm('{{ __('Delete this register?') }}')">
+                                <form method="POST" action="{{ route('app.pos-registers.destroy', $register) }}" data-confirm="{{ __('Delete this register?') }}">
                                     @csrf @method('DELETE')
                                     <x-icon-button menu type="submit" icon="trash" color="red" title="{{ __('Delete') }}" />
                                 </form>

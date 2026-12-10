@@ -54,5 +54,6 @@
     <footer class="mx-auto max-w-3xl px-4 pb-8 text-center text-xs text-slate-400">
         {{ __('Powered by') }} Daftari
     </footer>
+@include('partials.dialog-labels')
 </body>
 </html>

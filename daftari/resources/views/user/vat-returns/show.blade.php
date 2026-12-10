@@ -9,7 +9,7 @@
         <h1 class="text-xl font-bold text-slate-900">{{ $period->period_start->format('Y-m-d') }} — {{ $period->period_end->format('Y-m-d') }}</h1>
         <div class="flex items-center gap-4">
             <a href="{{ route('app.reports.vat-returns.pdf', $period) }}" class="text-sm font-semibold text-brand-700 hover:underline">{{ __('Download PDF') }}</a>
-            <form method="POST" action="{{ route('app.reports.vat-returns.destroy', $period) }}" onsubmit="return confirm('{{ __('Delete this period? Any later period that picked up its carried-forward credit will no longer have it auto-filled.') }}')">
+            <form method="POST" action="{{ route('app.reports.vat-returns.destroy', $period) }}" data-confirm="{{ __('Delete this period? Any later period that picked up its carried-forward credit will no longer have it auto-filled.') }}">
                 @csrf @method('DELETE')
                 <button type="submit" class="text-sm text-red-600 hover:underline">{{ __('Delete') }}</button>
             </form>
@@ -106,7 +106,7 @@
                                 <td class="py-2 text-right">{{ \App\Support\Money::format($payment->amount) }}</td>
                                 <td class="py-2 text-right">
                                     @if ($payment->id === $latestPaymentId)
-                                        <form method="POST" action="{{ route('app.reports.vat-returns.payments.destroy', [$period, $payment]) }}" onsubmit="return confirm('{{ __('Remove this payment? You can record it again with the correct details afterward.') }}')">
+                                        <form method="POST" action="{{ route('app.reports.vat-returns.payments.destroy', [$period, $payment]) }}" data-confirm="{{ __('Remove this payment? You can record it again with the correct details afterward.') }}">
                                             @csrf @method('DELETE')
                                             <button type="submit" class="text-xs font-semibold text-red-600 hover:underline">{{ __('Remove') }}</button>
                                         </form>
@@ -170,7 +170,7 @@
                                         <td class="py-2 text-slate-500">{{ $candidate->bank_account->name }}</td>
                                         <td class="py-2 text-right">{{ \App\Support\Money::format($candidate->amount) }}</td>
                                         <td class="py-2 text-right">
-                                            <form method="POST" action="{{ route('app.reports.vat-returns.link-payment', $period) }}" onsubmit="return confirm('{{ __('Link this entry as this period\'s SADAD payment?') }}')">
+                                            <form method="POST" action="{{ route('app.reports.vat-returns.link-payment', $period) }}" data-confirm="{{ __('Link this entry as this period\'s SADAD payment?') }}">
                                                 @csrf
                                                 <input type="hidden" name="journal_entry_id" value="{{ $candidate->entry->id }}">
                                                 <button type="submit" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-slate-300">{{ __('Link') }}</button>

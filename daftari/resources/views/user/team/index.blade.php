@@ -59,7 +59,7 @@
                                 </form>
                             @endif
                             @if ($member->id !== auth()->id())
-                                <form method="POST" action="{{ route('app.team.destroy', $member) }}" onsubmit="return confirm('{{ __('Remove this team member?') }}')">
+                                <form method="POST" action="{{ route('app.team.destroy', $member) }}" data-confirm="{{ __('Remove this team member?') }}">
                                     @csrf @method('DELETE')
                                     <x-icon-button menu type="submit" icon="trash" color="red" title="{{ __('Remove') }}" />
                                 </form>

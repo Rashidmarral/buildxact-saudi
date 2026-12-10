@@ -39,7 +39,7 @@
                     <td class="px-6 py-3 text-right">
                         <x-row-actions>
                             <x-icon-button menu href="{{ route('admin.currencies.edit', $currency) }}" icon="pencil" title="{{ __('Edit') }}" />
-                            <form method="POST" action="{{ route('admin.currencies.destroy', $currency) }}" onsubmit="return confirm('{{ __('Delete this currency?') }}')">
+                            <form method="POST" action="{{ route('admin.currencies.destroy', $currency) }}" data-confirm="{{ __('Delete this currency?') }}">
                                 @csrf @method('DELETE')
                                 <x-icon-button menu type="submit" icon="trash" color="red" title="{{ __('Delete') }}" />
                             </form>

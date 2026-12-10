@@ -42,7 +42,7 @@
                         <td class="px-6 py-3 text-right">
                             <x-row-actions>
                                 <x-icon-button menu href="{{ route('app.bank-account-types.edit', $type) }}" icon="pencil" title="{{ __('Edit') }}" />
-                                <form method="POST" action="{{ route('app.bank-account-types.destroy', $type) }}" onsubmit="return confirm('{{ __('Delete this account type?') }}')">
+                                <form method="POST" action="{{ route('app.bank-account-types.destroy', $type) }}" data-confirm="{{ __('Delete this account type?') }}">
                                     @csrf @method('DELETE')
                                     <x-icon-button menu type="submit" icon="trash" color="red" title="{{ __('Delete') }}" />
                                 </form>

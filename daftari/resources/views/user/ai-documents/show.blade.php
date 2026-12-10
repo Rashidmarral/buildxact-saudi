@@ -122,7 +122,7 @@
                 @if ($draft->rejection_reason)
                     <p class="mt-1 text-sm text-slate-500">{{ $draft->rejection_reason }}</p>
                 @endif
-                <form method="POST" action="{{ route('app.ai-documents.destroy', $draft) }}" class="mt-3" onsubmit="return confirm('{{ __('Delete this document?') }}')">
+                <form method="POST" action="{{ route('app.ai-documents.destroy', $draft) }}" class="mt-3" data-confirm="{{ __('Delete this document?') }}">
                     @csrf @method('DELETE')
                     <button type="submit" class="text-sm text-red-600 hover:underline">{{ __('Delete') }}</button>
                 </form>
@@ -133,7 +133,7 @@
                 @if ($draft->ai_error)
                     <p class="mt-1 text-sm text-slate-500">{{ $draft->ai_error }}</p>
                 @endif
-                <form method="POST" action="{{ route('app.ai-documents.destroy', $draft) }}" class="mt-3" onsubmit="return confirm('{{ __('Delete this document?') }}')">
+                <form method="POST" action="{{ route('app.ai-documents.destroy', $draft) }}" class="mt-3" data-confirm="{{ __('Delete this document?') }}">
                     @csrf @method('DELETE')
                     <button type="submit" class="text-sm text-red-600 hover:underline">{{ __('Delete') }}</button>
                 </form>

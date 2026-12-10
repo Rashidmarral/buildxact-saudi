@@ -25,12 +25,12 @@
     <div class="flex items-center gap-3">
         @if ($transfer->status === 'issued')
             <a href="{{ route('app.bank-transfers.edit', $transfer) }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Edit') }}</a>
-            <form method="POST" action="{{ route('app.bank-transfers.void', $transfer) }}" onsubmit="return confirm('{{ __('Void this transfer? This reverses its ledger entry and removes it from account balances — it stays visible, marked as void.') }}')">
+            <form method="POST" action="{{ route('app.bank-transfers.void', $transfer) }}" data-confirm="{{ __('Void this transfer? This reverses its ledger entry and removes it from account balances — it stays visible, marked as void.') }}">
                 @csrf
                 <button type="submit" class="rounded-lg border border-red-200 text-red-600 px-4 py-2 text-sm font-semibold hover:bg-red-50">{{ __('Void') }}</button>
             </form>
         @else
-            <form method="POST" action="{{ route('app.bank-transfers.destroy', $transfer) }}" onsubmit="return confirm('{{ __('Permanently delete this transfer? This cannot be undone.') }}')">
+            <form method="POST" action="{{ route('app.bank-transfers.destroy', $transfer) }}" data-confirm="{{ __('Permanently delete this transfer? This cannot be undone.') }}">
                 @csrf @method('DELETE')
                 <button type="submit" class="rounded-lg border border-red-200 text-red-600 px-4 py-2 text-sm font-semibold hover:bg-red-50">{{ __('Delete') }}</button>
             </form>
@@ -86,7 +86,7 @@
                     <a href="{{ Storage::url($attachment->path) }}" target="_blank" class="text-brand-700 hover:underline">{{ $attachment->original_name }}</a>
                     <div class="flex items-center gap-3 text-slate-400">
                         <span>{{ $attachment->humanSize() }}</span>
-                        <form method="POST" action="{{ route('app.bank-transfers.attachments.destroy', [$transfer, $attachment]) }}" onsubmit="return confirm('{{ __('Remove this attachment?') }}')">
+                        <form method="POST" action="{{ route('app.bank-transfers.attachments.destroy', [$transfer, $attachment]) }}" data-confirm="{{ __('Remove this attachment?') }}">
                             @csrf @method('DELETE')
                             <button type="submit" class="text-red-600 hover:underline">{{ __('Remove') }}</button>
                         </form>

@@ -42,5 +42,6 @@
 
         @yield('content')
     </main>
+@include('partials.dialog-labels')
 </body>
 </html>

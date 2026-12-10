@@ -34,7 +34,7 @@
         @endif
         <a href="{{ route('app.prepayment-invoices.pdf', $prepaymentInvoice) }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Download PDF') }}</a>
         @if (! $prepaymentInvoice->isZatcaSynced() && ! $prepaymentInvoice->isApplied())
-            <form method="POST" action="{{ route('app.prepayment-invoices.destroy', $prepaymentInvoice) }}" onsubmit="return confirm('{{ __('Delete this prepayment invoice?') }}')">
+            <form method="POST" action="{{ route('app.prepayment-invoices.destroy', $prepaymentInvoice) }}" data-confirm="{{ __('Delete this prepayment invoice?') }}">
                 @csrf
                 @method('DELETE')
                 <button type="submit" class="rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 hover:border-red-300">{{ __('Delete') }}</button>

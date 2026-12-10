@@ -291,7 +291,7 @@
             </div>
 
             @if ($status !== 'not_started')
-                <form method="POST" action="{{ route('app.zatca.reset') }}" class="mt-4" onsubmit="return confirm('{{ __('Reset onboarding and clear stored credentials for this environment?') }}')">
+                <form method="POST" action="{{ route('app.zatca.reset') }}" class="mt-4" data-confirm="{{ __('Reset onboarding and clear stored credentials for this environment?') }}">
                     @csrf
                     <button type="submit" class="text-xs text-red-600 hover:underline">{{ __('Reset onboarding') }}</button>
                 </form>
@@ -305,7 +305,7 @@
             <div class="flex flex-wrap items-center justify-between gap-3 mb-1">
                 <h3 class="font-semibold text-slate-900">{{ __('Pending sync') }} ({{ $pendingTotal }})</h3>
                 @if ($pendingTotal > 0)
-                    <form method="POST" action="{{ route('app.zatca.sync') }}" onsubmit="return confirm('{{ __('Sync all :count pending document(s) now?', ['count' => $pendingTotal]) }}')">
+                    <form method="POST" action="{{ route('app.zatca.sync') }}" data-confirm="{{ __('Sync all :count pending document(s) now?', ['count' => $pendingTotal]) }}">
                         @csrf
                         <button type="submit" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Sync all pending') }}</button>
                     </form>

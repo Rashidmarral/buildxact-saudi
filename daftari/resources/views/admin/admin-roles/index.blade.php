@@ -49,7 +49,7 @@
                                     data-slug="{{ $adminRole->slug }}"
                                     data-permissions="{{ json_encode($adminRole->permissions ?? []) }}"
                                 />
-                                <form method="POST" action="{{ route('admin.admin-roles.destroy', $adminRole) }}" onsubmit="return confirm('{{ __('Delete this admin role?') }}')">
+                                <form method="POST" action="{{ route('admin.admin-roles.destroy', $adminRole) }}" data-confirm="{{ __('Delete this admin role?') }}">
                                     @csrf @method('DELETE')
                                     <x-icon-button menu type="submit" icon="trash" color="red" title="{{ __('Delete') }}" />
                                 </form>

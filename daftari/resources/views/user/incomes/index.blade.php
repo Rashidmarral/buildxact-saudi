@@ -14,7 +14,7 @@
         @forelse ($categories as $category)
             <span class="inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-600">
                 {{ $category->name }}
-                <form method="POST" action="{{ route('app.income-categories.destroy', $category) }}" onsubmit="return confirm('{{ __('Delete this category?') }}')">
+                <form method="POST" action="{{ route('app.income-categories.destroy', $category) }}" data-confirm="{{ __('Delete this category?') }}">
                     @csrf @method('DELETE')
                     <button type="submit" class="text-slate-400 hover:text-red-600">&times;</button>
                 </form>
@@ -61,7 +61,7 @@
                         <td class="px-6 py-3 text-right">
                             <x-row-actions>
                                 <x-icon-button menu href="{{ route('app.incomes.edit', $income) }}" icon="pencil" title="{{ __('Edit') }}" />
-                                <form method="POST" action="{{ route('app.incomes.destroy', $income) }}" onsubmit="return confirm('{{ __('Delete this income?') }}')">
+                                <form method="POST" action="{{ route('app.incomes.destroy', $income) }}" data-confirm="{{ __('Delete this income?') }}">
                                     @csrf @method('DELETE')
                                     <x-icon-button menu type="submit" icon="trash" color="red" title="{{ __('Delete') }}" />
                                 </form>

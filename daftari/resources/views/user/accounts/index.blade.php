@@ -43,6 +43,7 @@
         <p class="text-sm text-slate-500 mt-1">{{ __('Manage ledger accounts and required accounting mappings.') }}</p>
     </div>
     <div class="flex items-center gap-2">
+        <a href="{{ route('app.accounts.import') }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Import CSV') }}</a>
         <a href="{{ route('app.accounts.merge.create') }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Merge accounts') }}</a>
         <a href="{{ route('app.accounts.export', request()->query()) }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Export CSV') }}</a>
         <button type="button" onclick="document.getElementById('add-account-modal').showModal()" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">+ {{ __('Add Account') }}</button>
@@ -114,7 +115,7 @@
                         </form>
                         @unless ($account->is_system)
                             <a href="{{ route('app.accounts.merge.create', ['sources' => [$account->id]]) }}" class="text-slate-500 hover:underline">{{ __('Merge') }}</a>
-                            <form method="POST" action="{{ route('app.accounts.retire', $account) }}" onsubmit="const r = prompt('{{ __('Reason for retiring this account? (its balance must be zero)') }}'); if (!r) return false; this.reason.value = r; return true;">
+                            <form method="POST" action="{{ route('app.accounts.retire', $account) }}" data-confirm="{{ __('Retire this account? Its balance must be zero. It stays in history and reports but can no longer be used.') }}" data-prompt-field="reason" data-prompt-label="{{ __('Reason for retiring') }}">
                                 @csrf
                                 <input type="hidden" name="reason" value="">
                                 <button type="submit" class="text-amber-700 hover:underline">{{ __('Retire') }}</button>
@@ -127,7 +128,7 @@
                         </form>
                     @endif
                     @unless ($account->is_system)
-                        <form method="POST" action="{{ route('app.accounts.destroy', $account) }}" onsubmit="return confirm('{{ __('Delete this account?') }}')">
+                        <form method="POST" action="{{ route('app.accounts.destroy', $account) }}" data-confirm="{{ __('Delete this account?') }}">
                             @csrf @method('DELETE')
                             <button type="submit" class="text-red-600 hover:underline">{{ __('Delete') }}</button>
                         </form>

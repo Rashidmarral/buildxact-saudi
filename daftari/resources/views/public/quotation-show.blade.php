@@ -45,7 +45,7 @@
 
             <div id="decision-buttons" class="flex flex-wrap gap-2">
                 <button type="button" id="show-accept-panel" class="rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Accept') }}</button>
-                <form method="POST" action="{{ route('public.quotations.reject', ['id' => $quotation->id, 'token' => $quotation->public_token]) }}" onsubmit="return confirm('{{ __('Decline this quotation?') }}')">
+                <form method="POST" action="{{ route('public.quotations.reject', ['id' => $quotation->id, 'token' => $quotation->public_token]) }}" data-confirm="{{ __('Decline this quotation?') }}">
                     @csrf
                     <button type="submit" class="rounded-lg border border-red-200 px-5 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50">{{ __('Decline') }}</button>
                 </form>

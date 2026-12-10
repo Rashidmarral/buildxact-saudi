@@ -12,7 +12,7 @@
     <div class="flex items-center gap-2 shrink-0">
         <button type="button" onclick="document.getElementById('add-entry-modal').showModal()" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('+ Add entry') }}</button>
         <a href="{{ route('app.cash-trackers.pdf', $tracker) }}" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Download report') }}</a>
-        <form method="POST" action="{{ route('app.cash-trackers.destroy', $tracker) }}" onsubmit="return confirm('{{ __('Delete this cash tracker and every entry in it? This cannot be undone.') }}')">
+        <form method="POST" action="{{ route('app.cash-trackers.destroy', $tracker) }}" data-confirm="{{ __('Delete this cash tracker and every entry in it? This cannot be undone.') }}">
             @csrf @method('DELETE')
             <button type="submit" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-red-600 hover:border-red-300">{{ __('Delete') }}</button>
         </form>
@@ -69,7 +69,7 @@
                             <td class="px-5 py-2.5 text-right tabular-nums text-red-600">{{ ! $entry->isDeposit() ? \App\Support\Money::format($entry->amount, $tracker->currency) : '—' }}</td>
                             <td class="px-5 py-2.5 text-right tabular-nums font-semibold text-slate-900">{{ \App\Support\Money::format($running, $tracker->currency) }}</td>
                             <td class="px-5 py-2.5 text-right">
-                                <form method="POST" action="{{ route('app.cash-trackers.entries.destroy', [$tracker, $entry]) }}" onsubmit="return confirm('{{ __('Remove this entry?') }}')">
+                                <form method="POST" action="{{ route('app.cash-trackers.entries.destroy', [$tracker, $entry]) }}" data-confirm="{{ __('Remove this entry?') }}">
                                     @csrf @method('DELETE')
                                     <button type="submit" class="text-xs text-slate-400 hover:text-red-600">{{ __('Remove') }}</button>
                                 </form>

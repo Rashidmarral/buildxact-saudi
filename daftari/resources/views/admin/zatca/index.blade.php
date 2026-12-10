@@ -119,7 +119,7 @@
                         @else
                             <div class="flex items-center gap-2">
                                 <a href="{{ route('admin.zatca.companies.pending', $company) }}" class="font-semibold text-amber-700 hover:underline">{{ $pending }}</a>
-                                <form method="POST" action="{{ route('admin.zatca.companies.sync', $company) }}" onsubmit="return confirm('{{ __('Sync all :count pending document(s) for :name now?', ['count' => $pending, 'name' => $company->name]) }}')">
+                                <form method="POST" action="{{ route('admin.zatca.companies.sync', $company) }}" data-confirm="{{ __('Sync all :count pending document(s) for :name now?', ['count' => $pending, 'name' => $company->name]) }}">
                                     @csrf
                                     <button type="submit" class="rounded-full bg-brand-600 px-2.5 py-0.5 text-xs font-semibold text-white hover:bg-brand-700">{{ __('Sync now') }}</button>
                                 </form>
@@ -135,7 +135,7 @@
                                 <x-icon-button menu type="submit" icon="check-circle" color="brand" title="{{ __('Test connection') }}" />
                             </form>
                             @if ($company->zatca_onboarding_status !== 'not_started')
-                                <form method="POST" action="{{ route('admin.zatca.companies.reset-onboarding', $company) }}" onsubmit="return confirm('{{ __('Reset this company\'s ZATCA onboarding? They will need to restart from CSR generation.') }}')">
+                                <form method="POST" action="{{ route('admin.zatca.companies.reset-onboarding', $company) }}" data-confirm="{{ __('Reset this company\'s ZATCA onboarding? They will need to restart from CSR generation.') }}">
                                     @csrf
                                     <x-icon-button menu type="submit" icon="trash" color="red" title="{{ __('Re-onboarding workflow (reset)') }}" />
                                 </form>

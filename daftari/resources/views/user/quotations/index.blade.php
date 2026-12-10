@@ -113,7 +113,7 @@
                                         </form>
                                     @endif
                                     @if ($quotation->status === 'draft')
-                                        <form method="POST" action="{{ route('app.quotations.destroy', $quotation) }}" onsubmit="return confirm('{{ __('Delete this quotation?') }}')">
+                                        <form method="POST" action="{{ route('app.quotations.destroy', $quotation) }}" data-confirm="{{ __('Delete this quotation?') }}">
                                             @csrf @method('DELETE')
                                             <x-icon-button menu type="submit" icon="trash" color="red" title="{{ __('Delete') }}" />
                                         </form>

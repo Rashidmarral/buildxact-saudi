@@ -51,7 +51,7 @@
                 </td>
                 <td class="px-5 py-3 text-end">
                     @if ($m->operation === 'merge' && $m->isReversible())
-                        <form method="POST" action="{{ route('app.accounts.merges.reverse', $m) }}" onsubmit="const r = prompt('{{ __('Reason for reversing this merge?') }}'); if (!r) return false; this.reason.value = r; return true;">
+                        <form method="POST" action="{{ route('app.accounts.merges.reverse', $m) }}" data-confirm="{{ __('Reverse this merge? A compensating journal entry is posted and the old accounts become active again.') }}" data-prompt-field="reason" data-prompt-label="{{ __('Reason for reversing') }}">
                             @csrf
                             <input type="hidden" name="reason" value="">
                             <button type="submit" class="text-red-600 hover:underline text-xs">{{ __('Reverse') }}</button>

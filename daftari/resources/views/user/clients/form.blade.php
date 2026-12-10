@@ -350,7 +350,7 @@
                                 @endif
                                 <p class="text-xs text-slate-400 mt-1">{{ $note->creator?->name ?: '—' }} · {{ $note->created_at->format('Y-m-d H:i') }}</p>
                             </div>
-                            <form method="POST" action="{{ route('app.collection-notes.destroy', $note) }}" onsubmit="return confirm('{{ __('Remove this note?') }}')">
+                            <form method="POST" action="{{ route('app.collection-notes.destroy', $note) }}" data-confirm="{{ __('Remove this note?') }}">
                                 @csrf @method('DELETE')
                                 <button type="submit" class="text-xs text-slate-400 hover:text-red-600">{{ __('Remove') }}</button>
                             </form>

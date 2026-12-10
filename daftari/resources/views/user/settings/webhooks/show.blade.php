@@ -51,7 +51,7 @@
             <code class="block break-all rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-xs font-mono text-slate-400">{{ str($webhook->secret)->substr(0, 6) }}{{ str_repeat('•', 24) }}{{ str($webhook->secret)->substr(-4) }}</code>
             <p class="text-xs text-slate-400 mt-2">{{ __('Hidden after the first view. Regenerate to see the full value again.') }}</p>
         @endif
-        <form method="POST" action="{{ route('app.settings.webhooks.regenerate-secret', $webhook) }}" class="mt-3" onsubmit="return confirm('{{ __('Regenerate the signing secret? Your endpoint must be updated to verify with the new value.') }}')">
+        <form method="POST" action="{{ route('app.settings.webhooks.regenerate-secret', $webhook) }}" class="mt-3" data-confirm="{{ __('Regenerate the signing secret? Your endpoint must be updated to verify with the new value.') }}">
             @csrf
             <button type="submit" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Regenerate secret') }}</button>
         </form>
@@ -68,7 +68,7 @@
                 {{ $webhook->is_active ? __('Disable') : __('Enable') }}
             </button>
         </form>
-        <form method="POST" action="{{ route('app.settings.webhooks.destroy', $webhook) }}" onsubmit="return confirm('{{ __('Delete this webhook?') }}')">
+        <form method="POST" action="{{ route('app.settings.webhooks.destroy', $webhook) }}" data-confirm="{{ __('Delete this webhook?') }}">
             @csrf
             @method('DELETE')
             <button type="submit" class="rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50">{{ __('Delete') }}</button>

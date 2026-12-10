@@ -33,7 +33,7 @@
             <a href="{{ route('admin.zatca.logs.xml', ['type' => $type, 'log' => $log->id]) }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Download XML') }}</a>
         @endif
         @if (! $alreadyAccepted && $document)
-            <form method="POST" action="{{ route('admin.zatca.logs.retry', ['type' => $type, 'log' => $log->id]) }}" onsubmit="return confirm('{{ __('Resubmit this document to ZATCA? This creates a new submission attempt — the failed one stays in the log for reference.') }}')">
+            <form method="POST" action="{{ route('admin.zatca.logs.retry', ['type' => $type, 'log' => $log->id]) }}" data-confirm="{{ __('Resubmit this document to ZATCA? This creates a new submission attempt — the failed one stays in the log for reference.') }}">
                 @csrf
                 <button type="submit" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Retry submission') }}</button>
             </form>

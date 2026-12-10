@@ -22,7 +22,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3 mb-1">
             <h3 class="font-semibold text-slate-900">{{ __('Pending sync') }} ({{ $pendingTotal }})</h3>
             @if ($pendingTotal > 0)
-                <form method="POST" action="{{ route('admin.zatca.companies.sync', $company) }}" onsubmit="return confirm('{{ __('Sync all :count pending document(s) for :name now?', ['count' => $pendingTotal, 'name' => $company->name]) }}')">
+                <form method="POST" action="{{ route('admin.zatca.companies.sync', $company) }}" data-confirm="{{ __('Sync all :count pending document(s) for :name now?', ['count' => $pendingTotal, 'name' => $company->name]) }}">
                     @csrf
                     <button type="submit" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Sync all pending') }}</button>
                 </form>

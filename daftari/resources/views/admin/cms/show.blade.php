@@ -75,7 +75,7 @@
             </div>
             <div class="flex items-center gap-4">
                 <button type="button" @click="pageSettingsOpen = !pageSettingsOpen" class="text-sm font-semibold text-slate-600 hover:text-brand-700">{{ __('Page settings') }}</button>
-                <form method="POST" action="{{ route('admin.cms.pages.destroy', $cmsPage) }}" onsubmit="return confirm('{{ __('Delete this entire page, including all its sections? This cannot be undone.') }}')">
+                <form method="POST" action="{{ route('admin.cms.pages.destroy', $cmsPage) }}" data-confirm="{{ __('Delete this entire page, including all its sections? This cannot be undone.') }}">
                     @csrf @method('DELETE')
                     <button type="submit" class="text-sm font-semibold text-red-600 hover:underline">{{ __('Delete page') }}</button>
                 </form>
@@ -155,7 +155,7 @@
                         </form>
                     </div>
                     <a href="{{ route('admin.cms.sections.edit', $section) }}" class="rounded-lg px-3 py-1.5 text-sm font-semibold text-brand-700 hover:bg-brand-50">{{ __('Edit') }}</a>
-                    <form method="POST" action="{{ route('admin.cms.sections.destroy', $section) }}" onsubmit="return confirm('{{ __('Remove this section?') }}')">
+                    <form method="POST" action="{{ route('admin.cms.sections.destroy', $section) }}" data-confirm="{{ __('Remove this section?') }}">
                         @csrf @method('DELETE')
                         <button type="submit" class="rounded-lg px-3 py-1.5 text-sm font-semibold text-red-600 hover:bg-red-50">{{ __('Remove') }}</button>
                     </form>

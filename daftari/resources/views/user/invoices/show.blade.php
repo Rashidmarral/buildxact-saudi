@@ -51,7 +51,7 @@
             <a href="{{ route('app.debit-notes.create') }}?invoice_id={{ $invoice->id }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Issue debit note') }}</a>
         @endif
         @if (! in_array($invoice->status, ['draft', 'cancelled']) && ! $invoice->isZatcaLocked())
-            <form method="POST" action="{{ route('app.invoices.cancel', $invoice) }}" onsubmit="return confirm('{{ __('Cancel this invoice?') }}')">
+            <form method="POST" action="{{ route('app.invoices.cancel', $invoice) }}" data-confirm="{{ __('Cancel this invoice?') }}">
                 @csrf
                 <button type="submit" class="rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 hover:border-red-300">{{ __('Cancel invoice') }}</button>
             </form>
@@ -195,7 +195,7 @@
                         <td class="py-2 text-end whitespace-nowrap">
                             <button type="button" @click="editingPayment = {{ $payment->id }}" class="text-xs font-semibold text-brand-700 hover:underline">{{ __('Edit') }}</button>
                             @unless ($payment->payment_transaction_id)
-                                <form method="POST" action="{{ route('app.invoices.payments.destroy', [$invoice, $payment]) }}" class="inline" onsubmit="return confirm('{{ __('Delete this payment? This cannot be undone.') }}')">
+                                <form method="POST" action="{{ route('app.invoices.payments.destroy', [$invoice, $payment]) }}" class="inline" data-confirm="{{ __('Delete this payment? This cannot be undone.') }}">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="ms-2 text-xs font-semibold text-red-600 hover:underline">{{ __('Delete') }}</button>
@@ -331,7 +331,7 @@
                         <td class="py-2">{{ $application->portion->advanceCredit->sourceInvoice?->invoice_number ?: '—' }}</td>
                         <td class="py-2 text-end">{{ \App\Support\Money::format($application->total) }}</td>
                         <td class="py-2 text-end">
-                            <form method="POST" action="{{ route('app.advance-credits.unapply', [$invoice, $application]) }}" onsubmit="return confirm('{{ __('Remove this advance credit application?') }}')">
+                            <form method="POST" action="{{ route('app.advance-credits.unapply', [$invoice, $application]) }}" data-confirm="{{ __('Remove this advance credit application?') }}">
                                 @csrf @method('DELETE')
                                 <button type="submit" class="text-xs font-semibold text-red-600 hover:underline">{{ __('Remove') }}</button>
                             </form>
@@ -400,7 +400,7 @@
                         <td class="py-2"><a href="{{ route('app.prepayment-invoices.show', $application->prepaymentInvoice) }}" class="text-brand-700 hover:underline">{{ $application->prepaymentInvoice->prepayment_number }}</a></td>
                         <td class="py-2 text-end">{{ \App\Support\Money::format($application->total) }}</td>
                         <td class="py-2 text-end">
-                            <form method="POST" action="{{ route('app.prepayment-invoices.unapply', [$invoice, $application]) }}" onsubmit="return confirm('{{ __('Remove this prepayment application?') }}')">
+                            <form method="POST" action="{{ route('app.prepayment-invoices.unapply', [$invoice, $application]) }}" data-confirm="{{ __('Remove this prepayment application?') }}">
                                 @csrf @method('DELETE')
                                 <button type="submit" class="text-xs font-semibold text-red-600 hover:underline">{{ __('Remove') }}</button>
                             </form>
@@ -452,7 +452,7 @@
             @if ($invoice->installments->isNotEmpty())
                 <div class="flex items-center gap-3 text-sm">
                     <button type="button" @click="editing = ! editing" class="font-semibold text-brand-700 hover:underline" x-text="editing ? '{{ __('Cancel') }}' : '{{ __('Edit schedule') }}'"></button>
-                    <form method="POST" action="{{ route('app.invoices.installments.destroy', $invoice) }}" onsubmit="return confirm('{{ __('Remove the payment schedule?') }}')">
+                    <form method="POST" action="{{ route('app.invoices.installments.destroy', $invoice) }}" data-confirm="{{ __('Remove the payment schedule?') }}">
                         @csrf @method('DELETE')
                         <button type="submit" class="font-semibold text-red-600 hover:underline">{{ __('Remove') }}</button>
                     </form>
@@ -596,7 +596,7 @@
                     <a href="{{ Storage::url($attachment->path) }}" target="_blank" class="text-brand-700 hover:underline">{{ $attachment->original_name }}</a>
                     <div class="flex items-center gap-3 text-slate-400">
                         <span>{{ $attachment->humanSize() }}</span>
-                        <form method="POST" action="{{ route('app.invoices.attachments.destroy', [$invoice, $attachment]) }}" onsubmit="return confirm('{{ __('Remove this attachment?') }}')">
+                        <form method="POST" action="{{ route('app.invoices.attachments.destroy', [$invoice, $attachment]) }}" data-confirm="{{ __('Remove this attachment?') }}">
                             @csrf @method('DELETE')
                             <button type="submit" class="text-red-600 hover:underline">{{ __('Remove') }}</button>
                         </form>

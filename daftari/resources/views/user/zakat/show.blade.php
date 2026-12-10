@@ -10,7 +10,7 @@
     </div>
     <div class="flex gap-2">
         <a href="{{ route('app.zakat.pdf', $calculation) }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Download PDF') }}</a>
-        <form method="POST" action="{{ route('app.zakat.destroy', $calculation) }}" onsubmit="return confirm('{{ __('Delete this Zakat estimate?') }}')">
+        <form method="POST" action="{{ route('app.zakat.destroy', $calculation) }}" data-confirm="{{ __('Delete this Zakat estimate?') }}">
             @csrf
             @method('DELETE')
             <button type="submit" class="rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50">{{ __('Delete') }}</button>

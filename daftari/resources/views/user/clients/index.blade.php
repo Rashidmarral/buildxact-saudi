@@ -68,7 +68,7 @@
                                         <x-icon-button menu href="{{ route('app.client-statements.show', $client) }}" icon="eye" title="{{ __('Statement') }}" />
                                     @endif
                                     <x-icon-button menu href="{{ route('app.clients.edit', $client) }}" icon="pencil" title="{{ __('Edit') }}" />
-                                    <form method="POST" action="{{ route('app.clients.destroy', $client) }}" onsubmit="return confirm('{{ __('Delete this client?') }}')">
+                                    <form method="POST" action="{{ route('app.clients.destroy', $client) }}" data-confirm="{{ __('Delete this client?') }}">
                                         @csrf @method('DELETE')
                                         <x-icon-button menu type="submit" icon="trash" color="red" title="{{ __('Delete') }}" />
                                     </form>

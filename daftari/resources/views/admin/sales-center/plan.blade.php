@@ -40,7 +40,7 @@
             <h2 class="font-semibold text-slate-900">{{ __('Weekly plan') }}</h2>
             <p class="mt-1 text-sm text-slate-500">{{ __('Plan started :date — week :current of :total is current.', ['date' => $planStart->format('Y-m-d'), 'current' => $currentWeek, 'total' => \App\Models\SalesTarget::WEEKS]) }}</p>
         </div>
-        <form method="POST" action="{{ route('admin.sales-center.restart') }}" class="flex items-end gap-2" onsubmit="return confirm('{{ __('Restart the plan? Week 1 will begin on the date you pick.') }}')">
+        <form method="POST" action="{{ route('admin.sales-center.restart') }}" class="flex items-end gap-2" data-confirm="{{ __('Restart the plan? Week 1 will begin on the date you pick.') }}">
             @csrf
             <div>
                 <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Restart plan from') }}</label>

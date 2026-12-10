@@ -82,7 +82,7 @@
                                             @csrf
                                             <x-icon-button menu type="submit" icon="check-circle" color="brand" title="{{ __('Approve') }}" />
                                         </form>
-                                        <form method="POST" action="{{ route('app.bills.reject', $bill) }}" onsubmit="return confirm('{{ __('Reject this bill? It will return to draft.') }}')">
+                                        <form method="POST" action="{{ route('app.bills.reject', $bill) }}" data-confirm="{{ __('Reject this bill? It will return to draft.') }}">
                                             @csrf
                                             <x-icon-button menu type="submit" icon="x-circle" color="amber" title="{{ __('Reject') }}" />
                                         </form>
@@ -90,7 +90,7 @@
                                     <x-icon-button menu href="{{ route('app.bills.pdf', $bill) }}" icon="printer" title="{{ __('Download PDF') }}" />
                                     <x-icon-button menu href="{{ route('app.payment-vouchers.create') }}" icon="document" title="{{ __('Record payment') }}" />
                                     @if (! in_array($bill->status, ['void', 'pending_approval'], true))
-                                        <form method="POST" action="{{ route('app.bills.void', $bill) }}" onsubmit="return confirm('{{ __('Void this bill?') }}')">
+                                        <form method="POST" action="{{ route('app.bills.void', $bill) }}" data-confirm="{{ __('Void this bill?') }}">
                                             @csrf
                                             <x-icon-button menu type="submit" icon="trash" color="red" title="{{ __('Void') }}" />
                                         </form>

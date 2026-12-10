@@ -111,7 +111,7 @@
         @endif
 
         @unless ($preview['blockers'])
-            <form method="POST" action="{{ route('app.accounts.merge.store') }}" onsubmit="return confirm('{{ __('Merge these accounts? This posts a journal entry and retires the old accounts. It can be reversed afterwards from Merge history.') }}')">
+            <form method="POST" action="{{ route('app.accounts.merge.store') }}" data-confirm="{{ __('Merge these accounts? This posts a journal entry and retires the old accounts. It can be reversed afterwards from Merge history.') }}">
                 @csrf
                 @foreach ($selectedSources as $id)<input type="hidden" name="sources[]" value="{{ $id }}">@endforeach
                 <input type="hidden" name="target" value="{{ $targetId }}">

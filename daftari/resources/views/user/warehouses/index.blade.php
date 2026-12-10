@@ -56,7 +56,7 @@
                                     data-address="{{ $warehouse->address }}"
                                     data-is-default="{{ $warehouse->is_default ? '1' : '0' }}"
                                 />
-                                <form method="POST" action="{{ route('app.warehouses.destroy', $warehouse) }}" onsubmit="return confirm('{{ __('Delete this warehouse?') }}')">
+                                <form method="POST" action="{{ route('app.warehouses.destroy', $warehouse) }}" data-confirm="{{ __('Delete this warehouse?') }}">
                                     @csrf @method('DELETE')
                                     <x-icon-button menu type="submit" icon="trash" color="red" title="{{ __('Delete') }}" />
                                 </form>

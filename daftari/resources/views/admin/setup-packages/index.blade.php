@@ -35,7 +35,7 @@
                     <td class="px-6 py-3 text-right">
                         <x-row-actions>
                             <x-icon-button menu href="{{ route('admin.setup-packages.edit', $package) }}" icon="pencil" title="{{ __('Edit') }}" />
-                            <form method="POST" action="{{ route('admin.setup-packages.destroy', $package) }}" onsubmit="return confirm('{{ __('Delete this setup package?') }}')">
+                            <form method="POST" action="{{ route('admin.setup-packages.destroy', $package) }}" data-confirm="{{ __('Delete this setup package?') }}">
                                 @csrf @method('DELETE')
                                 <x-icon-button menu type="submit" icon="trash" color="red" title="{{ __('Delete') }}" />
                             </form>

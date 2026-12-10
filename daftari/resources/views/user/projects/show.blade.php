@@ -24,7 +24,7 @@
     </div>
     <div class="flex items-center gap-3">
         <a href="{{ route('app.projects.edit', $project) }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Edit') }}</a>
-        <form method="POST" action="{{ route('app.projects.destroy', $project) }}" onsubmit="return confirm('{{ __('Delete this project?') }}')">
+        <form method="POST" action="{{ route('app.projects.destroy', $project) }}" data-confirm="{{ __('Delete this project?') }}">
             @csrf @method('DELETE')
             <button type="submit" class="rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50">{{ __('Delete') }}</button>
         </form>
@@ -1046,7 +1046,7 @@
                         @endforeach
                     </tbody>
                 </table>
-                <form method="POST" action="{{ route('app.projects.billing.progress', $project) }}" onsubmit="return confirm('{{ __('Create a draft invoice for all outstanding progress?') }}')">
+                <form method="POST" action="{{ route('app.projects.billing.progress', $project) }}" data-confirm="{{ __('Create a draft invoice for all outstanding progress?') }}">
                     @csrf
                     <button type="submit" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Bill outstanding progress') }}</button>
                 </form>
@@ -1064,7 +1064,7 @@
                         <li>{{ $cost->description }} — {{ \App\Support\Money::format($cost->amount) }}</li>
                     @endforeach
                 </ul>
-                <form method="POST" action="{{ route('app.projects.billing.time-and-material', $project) }}" onsubmit="return confirm('{{ __('Create a draft invoice for all outstanding time & material?') }}')">
+                <form method="POST" action="{{ route('app.projects.billing.time-and-material', $project) }}" data-confirm="{{ __('Create a draft invoice for all outstanding time & material?') }}">
                     @csrf
                     <button type="submit" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Bill outstanding time & material') }}</button>
                 </form>
@@ -1073,7 +1073,7 @@
             <h3 class="font-semibold text-slate-900 mb-4">{{ __('Remaining contract balance') }}</h3>
             <p class="text-2xl font-bold text-slate-900 mb-4">{{ \App\Support\Money::format($project->remainingContractBalance()) }}</p>
             @if ($project->remainingContractBalance() > 0)
-                <form method="POST" action="{{ route('app.projects.billing.fixed', $project) }}" onsubmit="return confirm('{{ __('Create a draft invoice for the remaining contract balance?') }}')">
+                <form method="POST" action="{{ route('app.projects.billing.fixed', $project) }}" data-confirm="{{ __('Create a draft invoice for the remaining contract balance?') }}">
                     @csrf
                     <button type="submit" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Bill remaining balance') }}</button>
                 </form>
@@ -1145,7 +1145,7 @@
                             <td class="px-6 py-3 text-slate-400">{{ $attachment->humanSize() }}</td>
                             <td class="px-6 py-3 text-slate-400">{{ $attachment->uploader?->name ?? '—' }}</td>
                             <td class="px-6 py-3 text-right">
-                                <form method="POST" action="{{ route('app.projects.attachments.destroy', [$project, $attachment]) }}" onsubmit="return confirm('{{ __('Remove this attachment?') }}')">
+                                <form method="POST" action="{{ route('app.projects.attachments.destroy', [$project, $attachment]) }}" data-confirm="{{ __('Remove this attachment?') }}">
                                     @csrf @method('DELETE')
                                     <button type="submit" class="text-xs font-semibold text-red-600 hover:underline">{{ __('Remove') }}</button>
                                 </form>

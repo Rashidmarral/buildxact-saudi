@@ -63,7 +63,7 @@
                             <span class="text-slate-700">{{ $item['label'] }}</span>
                             <div class="flex items-center gap-1.5">
                                 @if ($section['key'] === 'ledger_posting' && isset($item['source_type'], $item['source_id']))
-                                    <form method="POST" action="{{ route('app.audit.repost') }}" onsubmit="return confirm('{{ __('Post this document to the ledger now?') }}')">
+                                    <form method="POST" action="{{ route('app.audit.repost') }}" data-confirm="{{ __('Post this document to the ledger now?') }}">
                                         @csrf
                                         <input type="hidden" name="source_type" value="{{ $item['source_type'] }}">
                                         <input type="hidden" name="source_id" value="{{ $item['source_id'] }}">

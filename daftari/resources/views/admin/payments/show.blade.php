@@ -17,13 +17,13 @@
                 <a href="{{ route('admin.payments.receipt', $payment) }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Download receipt') }}</a>
             @endif
             @if ($payment->status === 'pending' && $payment->method === 'bank_transfer')
-                <form method="POST" action="{{ route('admin.payments.confirm-bank-transfer', $payment) }}" onsubmit="return confirm('{{ __('Confirm this bank transfer arrived and activate the subscription?') }}')">
+                <form method="POST" action="{{ route('admin.payments.confirm-bank-transfer', $payment) }}" data-confirm="{{ __('Confirm this bank transfer arrived and activate the subscription?') }}">
                     @csrf
                     <button type="submit" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">{{ __('Confirm transfer') }}</button>
                 </form>
             @endif
             @if ($payment->status === 'failed' && $payment->subscription_id && in_array($payment->method, \App\Models\PaymentGateway::PROVIDERS, true))
-                <form method="POST" action="{{ route('admin.payments.retry', $payment) }}" onsubmit="return confirm('{{ __('Start a new payment attempt for this subscription?') }}')">
+                <form method="POST" action="{{ route('admin.payments.retry', $payment) }}" data-confirm="{{ __('Start a new payment attempt for this subscription?') }}">
                     @csrf
                     <button type="submit" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Retry failed payment') }}</button>
                 </form>
@@ -37,7 +37,7 @@
     <div x-show="showRefund" x-cloak class="mb-6 bg-white rounded-xl border border-red-100 p-6">
         <h3 class="font-semibold text-slate-900 mb-2">{{ __('Refund payment') }}</h3>
         <p class="text-sm text-slate-500 mb-4">{{ __('Remaining refundable') }}: {{ $payment->currency }} {{ number_format($payment->remainingRefundable(), 2) }}. {{ __('This only updates Daftari\'s own records — no gateway is charged.') }}</p>
-        <form method="POST" action="{{ route('admin.payments.refund', $payment) }}" class="grid sm:grid-cols-3 gap-3" onsubmit="return confirm('{{ __('Record this refund?') }}')">
+        <form method="POST" action="{{ route('admin.payments.refund', $payment) }}" class="grid sm:grid-cols-3 gap-3" data-confirm="{{ __('Record this refund?') }}">
             @csrf
             <div>
                 <label class="block text-xs font-medium text-slate-500 mb-1">{{ __('Amount (leave blank for full refund)') }}</label>

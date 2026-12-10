@@ -28,7 +28,7 @@
         <div class="mt-6 pt-6 border-t border-slate-100">
             <h2 class="font-semibold text-slate-900 mb-1">{{ __('Turn off two-factor authentication') }}</h2>
             <p class="text-sm text-slate-500 mb-4">{{ __('This makes your account less secure — anyone with your password alone will be able to sign in.') }}</p>
-            <form method="POST" action="{{ route('app.settings.two-factor.disable') }}" class="max-w-sm space-y-3" onsubmit="return confirm('{{ __('Turn off two-factor authentication?') }}')">
+            <form method="POST" action="{{ route('app.settings.two-factor.disable') }}" class="max-w-sm space-y-3" data-confirm="{{ __('Turn off two-factor authentication?') }}">
                 @csrf
                 <input type="password" name="current_password" required placeholder="{{ __('Current password') }}" class="w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
                 <button type="submit" class="rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-50">{{ __('Turn off') }}</button>

@@ -16,12 +16,12 @@
     <div class="flex items-center gap-3">
         <a href="{{ route('app.card-settlements.pdf', $settlement) }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Download PDF') }}</a>
         @if ($settlement->status === 'posted')
-            <form method="POST" action="{{ route('app.card-settlements.void', $settlement) }}" onsubmit="return confirm('{{ __('Void this settlement? This reverses its ledger entry and removes it from reports — it stays visible, marked as void.') }}')">
+            <form method="POST" action="{{ route('app.card-settlements.void', $settlement) }}" data-confirm="{{ __('Void this settlement? This reverses its ledger entry and removes it from reports — it stays visible, marked as void.') }}">
                 @csrf
                 <button type="submit" class="rounded-lg border border-red-200 text-red-600 px-4 py-2 text-sm font-semibold hover:bg-red-50">{{ __('Void') }}</button>
             </form>
         @else
-            <form method="POST" action="{{ route('app.card-settlements.destroy', $settlement) }}" onsubmit="return confirm('{{ __('Permanently delete this settlement? This cannot be undone.') }}')">
+            <form method="POST" action="{{ route('app.card-settlements.destroy', $settlement) }}" data-confirm="{{ __('Permanently delete this settlement? This cannot be undone.') }}">
                 @csrf @method('DELETE')
                 <button type="submit" class="rounded-lg border border-red-200 text-red-600 px-4 py-2 text-sm font-semibold hover:bg-red-50">{{ __('Delete') }}</button>
             </form>

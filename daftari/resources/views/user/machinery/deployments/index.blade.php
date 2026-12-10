@@ -40,7 +40,7 @@
                         <td class="px-6 py-3 text-right">
                             @if ($deployment->status === 'active')
                                 <div class="flex items-center justify-end gap-1.5">
-                                    <form method="POST" action="{{ route('app.machinery.deployments.end', $deployment) }}" onsubmit="return confirm('{{ __('End this deployment and mark the machine available?') }}')">
+                                    <form method="POST" action="{{ route('app.machinery.deployments.end', $deployment) }}" data-confirm="{{ __('End this deployment and mark the machine available?') }}">
                                         @csrf
                                         <input type="hidden" name="end_date" value="{{ now()->toDateString() }}">
                                         <x-icon-button type="submit" icon="check-circle" color="emerald" title="{{ __('End deployment') }}" />

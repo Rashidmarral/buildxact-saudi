@@ -15,7 +15,7 @@
         </p>
         @if ($credit->notes)<p class="text-sm text-slate-500 mt-1">{{ $credit->notes }}</p>@endif
     </div>
-    <form method="POST" action="{{ route('app.advance-credits.destroy', $credit) }}" onsubmit="return confirm('{{ __('Delete this advance credit and every portion/application in it? This cannot be undone.') }}')">
+    <form method="POST" action="{{ route('app.advance-credits.destroy', $credit) }}" data-confirm="{{ __('Delete this advance credit and every portion/application in it? This cannot be undone.') }}">
         @csrf @method('DELETE')
         <button type="submit" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-red-600 hover:border-red-300">{{ __('Delete') }}</button>
     </form>

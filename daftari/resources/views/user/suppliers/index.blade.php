@@ -47,7 +47,7 @@
                         <td class="px-6 py-3">
                             <x-row-actions>
                                 <x-icon-button menu href="{{ route('app.suppliers.edit', $supplier) }}" icon="pencil" title="{{ __('Edit') }}" />
-                                <form method="POST" action="{{ route('app.suppliers.destroy', $supplier) }}" onsubmit="return confirm('{{ __('Delete this supplier?') }}')">
+                                <form method="POST" action="{{ route('app.suppliers.destroy', $supplier) }}" data-confirm="{{ __('Delete this supplier?') }}">
                                     @csrf @method('DELETE')
                                     <x-icon-button menu type="submit" icon="trash" color="red" title="{{ __('Delete') }}" />
                                 </form>

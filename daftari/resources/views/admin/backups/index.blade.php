@@ -90,7 +90,7 @@
                         <td class="px-6 py-3 text-right">
                             <x-row-actions>
                                 <x-icon-button menu href="{{ route('admin.backups.download', $file['name']) }}" icon="download" title="{{ __('Download') }}" />
-                                <form method="POST" action="{{ route('admin.backups.destroy', $file['name']) }}" onsubmit="return confirm('{{ __('Delete this backup?') }}')">
+                                <form method="POST" action="{{ route('admin.backups.destroy', $file['name']) }}" data-confirm="{{ __('Delete this backup?') }}">
                                     @csrf @method('DELETE')
                                     <x-icon-button menu type="submit" icon="trash" color="red" title="{{ __('Delete') }}" />
                                 </form>

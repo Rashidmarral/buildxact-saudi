@@ -14,7 +14,7 @@
     </div>
     <div class="flex items-center gap-3">
         @if ($deliveryNote->isIssued())
-            <form method="POST" action="{{ route('app.delivery-notes.cancel', $deliveryNote) }}" onsubmit="return confirm('{{ __('Cancel this delivery note?') }}')">
+            <form method="POST" action="{{ route('app.delivery-notes.cancel', $deliveryNote) }}" data-confirm="{{ __('Cancel this delivery note?') }}">
                 @csrf
                 <button type="submit" class="rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 hover:border-red-300">{{ __('Cancel delivery note') }}</button>
             </form>

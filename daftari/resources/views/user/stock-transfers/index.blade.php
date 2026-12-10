@@ -69,14 +69,14 @@
                                         @csrf
                                         <x-icon-button menu type="submit" icon="check-circle" color="emerald" title="{{ __('Receive') }}" />
                                     </form>
-                                    <form method="POST" action="{{ route('app.stock-transfers.reverse', $transfer) }}" onsubmit="return confirm('{{ __('Reverse this transfer?') }}')">
+                                    <form method="POST" action="{{ route('app.stock-transfers.reverse', $transfer) }}" data-confirm="{{ __('Reverse this transfer?') }}">
                                         @csrf
                                         <x-icon-button menu type="submit" icon="x-circle" color="red" title="{{ __('Cancel') }}" />
                                     </form>
                                 </x-row-actions>
                             @elseif ($transfer->status === 'completed')
                                 <div class="flex items-center justify-end gap-1.5">
-                                    <form method="POST" action="{{ route('app.stock-transfers.reverse', $transfer) }}" onsubmit="return confirm('{{ __('Reverse this transfer?') }}')">
+                                    <form method="POST" action="{{ route('app.stock-transfers.reverse', $transfer) }}" data-confirm="{{ __('Reverse this transfer?') }}">
                                         @csrf
                                         <x-icon-button type="submit" icon="x-circle" color="red" title="{{ __('Reverse') }}" />
                                     </form>

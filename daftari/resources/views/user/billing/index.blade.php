@@ -52,7 +52,7 @@
                     <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">{{ $subscription->isTrial() ? __('trialing') : ucfirst($subscription->status) }}</span>
                 @endif
                 @if ($subscription && ! $subscription->cancelled_at)
-                    <form method="POST" action="{{ route('app.billing.cancel') }}" onsubmit="return confirm('{{ __('Cancel your subscription? You will keep access until the end of the current period.') }}')">
+                    <form method="POST" action="{{ route('app.billing.cancel') }}" data-confirm="{{ __('Cancel your subscription? You will keep access until the end of the current period.') }}">
                         @csrf
                         <button type="submit" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-500 hover:border-red-300 hover:text-red-600">{{ __('Cancel subscription') }}</button>
                     </form>

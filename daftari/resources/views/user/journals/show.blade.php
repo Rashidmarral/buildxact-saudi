@@ -26,14 +26,14 @@
                 {{--
                     "no way to record *why* it's being reversed" — a
                     permanent, money-moving action gets its real amount in
-                    the confirm (not a generic message) and an optional
+                    the confirmation text, not a generic message, and an optional
                     reason captured into the reversal's own description and
                     the audit log, rather than a bare one-click button.
                 --}}
                 <details class="relative">
                     <summary class="list-none cursor-pointer select-none rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Reverse') }}</summary>
                     <form method="POST" action="{{ route('app.journals.reverse', $journalEntry) }}"
-                        onsubmit="return confirm('{{ __('Post a reversing entry for :amount? This cannot be undone.', ['amount' => \App\Support\Money::format($journalEntry->lines->sum('debit'))]) }}')"
+                        data-confirm="{{ __('Post a reversing entry for :amount? This cannot be undone.', ['amount' => \App\Support\Money::format($journalEntry->lines->sum('debit'))]) }}"
                         class="absolute right-0 z-10 mt-2 w-72 rounded-lg border border-slate-200 bg-white p-4 shadow-lg space-y-2">
                         @csrf
                         <label class="block text-xs font-medium text-slate-500">{{ __('Reason (optional)') }}</label>
@@ -101,7 +101,7 @@
             <a href="{{ \Illuminate\Support\Facades\Storage::url($attachment->path) }}" target="_blank" class="text-sm text-brand-700 hover:underline">{{ $attachment->original_name }}</a>
             <span class="flex items-center gap-3">
                 <span class="text-xs text-slate-400">{{ $attachment->humanSize() }}</span>
-                <form method="POST" action="{{ route('app.journals.attachments.destroy', [$journalEntry, $attachment]) }}" onsubmit="return confirm('{{ __('Remove this attachment?') }}')">
+                <form method="POST" action="{{ route('app.journals.attachments.destroy', [$journalEntry, $attachment]) }}" data-confirm="{{ __('Remove this attachment?') }}">
                     @csrf @method('DELETE')
                     <button type="submit" class="text-xs text-red-600 hover:underline">{{ __('Remove') }}</button>
                 </form>

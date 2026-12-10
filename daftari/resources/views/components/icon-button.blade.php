@@ -29,7 +29,7 @@
         @if ($menu)<span>{{ $title }}</span>@endif
     </a>
 @else
-    <button type="{{ $type }}" title="{{ $menu ? null : $title }}" @if($confirm) onclick="return confirm('{{ $confirm }}')" @endif {{ $attributes->merge(['class' => $classes]) }}>
+    <button type="{{ $type }}" title="{{ $menu ? null : $title }}" @if($confirm) data-confirm="{{ $confirm }}" @endif {{ $attributes->merge(['class' => $classes]) }}>
         @include('partials.icon', ['name' => $icon, 'class' => $iconClasses])
         @if ($menu)<span>{{ $title }}</span>@endif
     </button>

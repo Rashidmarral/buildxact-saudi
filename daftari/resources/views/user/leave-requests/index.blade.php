@@ -90,7 +90,7 @@
                                     @csrf
                                     <x-icon-button menu type="submit" icon="x-circle" color="red" title="{{ __('Reject') }}" />
                                 </form>
-                                <form method="POST" action="{{ route('app.leave-requests.cancel', $leaveRequest) }}" onsubmit="return confirm('{{ __('Cancel this leave request?') }}')">
+                                <form method="POST" action="{{ route('app.leave-requests.cancel', $leaveRequest) }}" data-confirm="{{ __('Cancel this leave request?') }}">
                                     @csrf
                                     <x-icon-button menu type="submit" icon="x-circle" color="amber" title="{{ __('Cancel') }}" />
                                 </form>

@@ -368,7 +368,7 @@
                             </div>
                             <div class="flex items-center gap-3">
                                 <a href="{{ Storage::url($document->path) }}" target="_blank" class="text-brand-700 hover:underline font-medium">{{ __('View') }}</a>
-                                <form method="POST" action="{{ route('app.settings.documents.destroy', $document) }}" onsubmit="return confirm('{{ __('Remove this document?') }}')">
+                                <form method="POST" action="{{ route('app.settings.documents.destroy', $document) }}" data-confirm="{{ __('Remove this document?') }}">
                                     @csrf @method('DELETE')
                                     <button type="submit" class="text-red-600 hover:underline font-medium">{{ __('Remove') }}</button>
                                 </form>

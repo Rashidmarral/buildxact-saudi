@@ -34,7 +34,7 @@
             <p class="text-sm text-slate-500">{{ $company->email }} · {{ $company->vat_number ?: __('No VAT number') }} · {{ __('Created') }} {{ $company->created_at->format('Y-m-d') }}</p>
         </div>
         <div class="flex flex-wrap items-center gap-3">
-            <form method="POST" action="{{ route('admin.companies.impersonate', $company) }}" onsubmit="return promptForImpersonationReason(this)">
+            <form method="POST" action="{{ route('admin.companies.impersonate', $company) }}" data-confirm="{{ __('Why are you logging in as this company? This is recorded on the audit trail.') }}" data-prompt-field="reason" data-prompt-label="{{ __('Reason') }}">
                 @csrf
                 <input type="hidden" name="reason">
                 <button type="submit" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">
@@ -42,18 +42,8 @@
                     {{ __('Log in as this company') }}
                 </button>
             </form>
-            <script>
-                function promptForImpersonationReason(form) {
-                    const reason = window.prompt(@json(__('Why are you logging in as this company? This is recorded on the audit trail.')));
-                    if (!reason || !reason.trim()) {
-                        return false;
-                    }
-                    form.querySelector('input[name="reason"]').value = reason.trim();
-                    return true;
-                }
-            </script>
             @if ($company->status === 'active')
-                <form method="POST" action="{{ route('admin.companies.suspend', $company) }}" onsubmit="return confirm('{{ __('Suspend this company? All of its users will be locked out immediately.') }}')">
+                <form method="POST" action="{{ route('admin.companies.suspend', $company) }}" data-confirm="{{ __('Suspend this company? All of its users will be locked out immediately.') }}">
                     @csrf
                     <button type="submit" class="rounded-lg border border-red-200 text-red-600 px-4 py-2 text-sm font-semibold hover:bg-red-50">{{ __('Suspend') }}</button>
                 </form>
@@ -126,7 +116,7 @@
         <div class="bg-white rounded-xl border border-red-100 p-6">
             <h3 class="font-semibold text-red-700 mb-1">{{ __('Danger zone') }}</h3>
             <p class="text-sm text-slate-500 mb-4">{{ __('Resets numbering, currency, locale, approval thresholds and ZATCA sync behavior to platform defaults. Users, invoices, ZATCA credentials, VAT/CR numbers and address are never touched.') }}</p>
-            <form method="POST" action="{{ route('admin.companies.reset-settings', $company) }}" onsubmit="return confirm('{{ __('Reset this company\'s settings to platform defaults? This cannot be undone.') }}')">
+            <form method="POST" action="{{ route('admin.companies.reset-settings', $company) }}" data-confirm="{{ __('Reset this company\'s settings to platform defaults? This cannot be undone.') }}">
                 @csrf
                 <button type="submit" class="rounded-lg border border-red-200 text-red-600 px-4 py-2 text-sm font-semibold hover:bg-red-50">{{ __('Reset company settings') }}</button>
             </form>
@@ -170,7 +160,7 @@
                         </tbody>
                     </table>
                 </div>
-                <form method="POST" action="{{ route('admin.companies.purge-ledger-orphans', $company) }}" onsubmit="return confirm('{{ __('Permanently remove these orphaned ledger entries? This cannot be undone.') }}')">
+                <form method="POST" action="{{ route('admin.companies.purge-ledger-orphans', $company) }}" data-confirm="{{ __('Permanently remove these orphaned ledger entries? This cannot be undone.') }}">
                     @csrf
                     <button type="submit" class="rounded-lg border border-red-200 text-red-600 px-4 py-2 text-sm font-semibold hover:bg-red-50">
                         {{ __('Remove :count orphaned entries', ['count' => $orphanedLedgerEntries->sum(fn ($g) => $g['entries']->count())]) }}
@@ -206,7 +196,7 @@
                         </tbody>
                     </table>
                 </div>
-                <form method="POST" action="{{ route('admin.companies.deactivate-orphaned-bank-accounts', $company) }}" onsubmit="return confirm('{{ __('Deactivate these orphaned bank ledger lines? They will stop appearing in reports, but nothing is deleted.') }}')">
+                <form method="POST" action="{{ route('admin.companies.deactivate-orphaned-bank-accounts', $company) }}" data-confirm="{{ __('Deactivate these orphaned bank ledger lines? They will stop appearing in reports, but nothing is deleted.') }}">
                     @csrf
                     <button type="submit" class="rounded-lg border border-red-200 text-red-600 px-4 py-2 text-sm font-semibold hover:bg-red-50">
                         {{ __('Deactivate :count orphaned account(s)', ['count' => $orphanedBankAccounts->count()]) }}
@@ -388,7 +378,7 @@
                 <p class="text-sm text-slate-500 mb-4">{{ __('Suspend locks the company out entirely. Cancel schedules the subscription to lapse at period end; resume undoes a pending cancellation.') }}</p>
                 <div class="flex flex-wrap gap-3">
                     @if ($company->status === 'active')
-                        <form method="POST" action="{{ route('admin.companies.suspend', $company) }}" onsubmit="return confirm('{{ __('Suspend this company? All of its users will be locked out immediately.') }}')">
+                        <form method="POST" action="{{ route('admin.companies.suspend', $company) }}" data-confirm="{{ __('Suspend this company? All of its users will be locked out immediately.') }}">
                             @csrf
                             <button type="submit" class="rounded-lg border border-red-200 text-red-600 px-4 py-2 text-sm font-semibold hover:bg-red-50">{{ __('Suspend subscription') }}</button>
                         </form>
@@ -400,7 +390,7 @@
                     @endif
 
                     @if ($subscription && ! $subscription->cancelled_at)
-                        <form method="POST" action="{{ route('admin.companies.cancel-subscription', $company) }}" onsubmit="return confirm('{{ __('Schedule this subscription to cancel at the end of its current period?') }}')">
+                        <form method="POST" action="{{ route('admin.companies.cancel-subscription', $company) }}" data-confirm="{{ __('Schedule this subscription to cancel at the end of its current period?') }}">
                             @csrf
                             <button type="submit" class="rounded-lg border border-red-200 text-red-600 px-4 py-2 text-sm font-semibold hover:bg-red-50">{{ __('Cancel subscription') }}</button>
                         </form>
@@ -414,7 +404,7 @@
                     @endif
 
                     @if ($subscription && $subscription->status !== 'suspended')
-                        <form method="POST" action="{{ route('admin.companies.pause-subscription', $company) }}" onsubmit="return confirm('{{ __('Pause this subscription? This is the manual equivalent of a billing suspension.') }}')">
+                        <form method="POST" action="{{ route('admin.companies.pause-subscription', $company) }}" data-confirm="{{ __('Pause this subscription? This is the manual equivalent of a billing suspension.') }}">
                             @csrf
                             <button type="submit" class="rounded-lg border border-red-200 text-red-600 px-4 py-2 text-sm font-semibold hover:bg-red-50">{{ __('Pause subscription') }}</button>
                         </form>
@@ -506,7 +496,7 @@
                         @endforeach
                     </select>
                     <input type="text" name="reason" placeholder="{{ __('Reason (optional)') }}" class="w-full rounded-lg border border-slate-200 text-sm">
-                    <button type="submit" class="w-full rounded-lg bg-violet-600 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-700" onclick="return confirm('{{ __('Grant this company a free comp account?') }}')">{{ __('Grant comp account') }}</button>
+                    <button type="submit" class="w-full rounded-lg bg-violet-600 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-700" data-confirm="{{ __('Grant this company a free comp account?') }}">{{ __('Grant comp account') }}</button>
                 </form>
             </div>
         </div>
@@ -542,7 +532,7 @@
                                 </td>
                                 <td class="px-6 py-3 text-right">
                                     @if ($payment->status === 'paid')
-                                        <form method="POST" action="{{ route('admin.payments.refund', $payment->id) }}" onsubmit="return confirm('{{ __('Mark this payment as refunded?') }}')">
+                                        <form method="POST" action="{{ route('admin.payments.refund', $payment->id) }}" data-confirm="{{ __('Mark this payment as refunded?') }}">
                                             @csrf
                                             <button type="submit" class="text-xs font-semibold text-red-600 hover:underline">{{ __('Mark refunded') }}</button>
                                         </form>

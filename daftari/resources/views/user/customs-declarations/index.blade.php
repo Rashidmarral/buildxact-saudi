@@ -60,12 +60,12 @@
                         <td class="px-6 py-3 text-right whitespace-nowrap">
                             <x-row-actions>
                                 @if ($declaration->customs_duty > 0 && ! $declaration->landed_cost_allocated_at)
-                                    <form method="POST" action="{{ route('app.customs-declarations.allocate-landed-cost', $declaration) }}" onsubmit="return confirm('{{ __('Allocate this declaration\'s customs duty across the linked bills\' item costs?') }}')">
+                                    <form method="POST" action="{{ route('app.customs-declarations.allocate-landed-cost', $declaration) }}" data-confirm="{{ __('Allocate this declaration\'s customs duty across the linked bills\' item costs?') }}">
                                         @csrf
                                         <x-icon-button menu type="submit" icon="check-circle" color="brand" title="{{ __('Allocate landed cost') }}" />
                                     </form>
                                 @endif
-                                <form method="POST" action="{{ route('app.customs-declarations.destroy', $declaration) }}" onsubmit="return confirm('{{ __('Delete this declaration?') }}')">
+                                <form method="POST" action="{{ route('app.customs-declarations.destroy', $declaration) }}" data-confirm="{{ __('Delete this declaration?') }}">
                                     @csrf @method('DELETE')
                                     <x-icon-button menu type="submit" icon="trash" color="red" title="{{ __('Delete') }}" />
                                 </form>

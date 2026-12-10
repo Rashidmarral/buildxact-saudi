@@ -207,5 +207,6 @@
             &copy; {{ now()->year }} {{ $__branding['name'] }}. {{ __('All rights reserved.') }}
         </div>
     </footer>
+@include('partials.dialog-labels')
 </body>
 </html>

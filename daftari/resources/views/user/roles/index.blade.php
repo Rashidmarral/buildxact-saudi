@@ -37,7 +37,7 @@
                             <x-icon-button menu href="{{ route('app.roles.show', $role) }}" icon="eye" title="{{ __('View') }}" />
                             @unless ($role->is_system)
                                 <x-icon-button menu href="{{ route('app.roles.edit', $role) }}" icon="pencil" title="{{ __('Edit') }}" />
-                                <form method="POST" action="{{ route('app.roles.destroy', $role) }}" onsubmit="return confirm('{{ __('Delete this role?') }}')">
+                                <form method="POST" action="{{ route('app.roles.destroy', $role) }}" data-confirm="{{ __('Delete this role?') }}">
                                     @csrf @method('DELETE')
                                     <x-icon-button menu type="submit" icon="trash" color="red" title="{{ __('Delete') }}" />
                                 </form>

@@ -51,7 +51,7 @@
                         </td>
                         <td class="px-6 py-3 text-right space-x-2 rtl:space-x-reverse">
                             <a href="{{ route('app.fixed-asset-categories.edit', $category) }}" class="text-sm text-brand-700 hover:underline">{{ __('Edit') }}</a>
-                            <form method="POST" action="{{ route('app.fixed-asset-categories.destroy', $category) }}" class="inline" onsubmit="return confirm('{{ __('Delete this category?') }}')">
+                            <form method="POST" action="{{ route('app.fixed-asset-categories.destroy', $category) }}" class="inline" data-confirm="{{ __('Delete this category?') }}">
                                 @csrf @method('DELETE')
                                 <button type="submit" class="text-sm text-red-600 hover:underline">{{ __('Delete') }}</button>
                             </form>

@@ -55,7 +55,7 @@
                                 data-rate="{{ $rate->rate }}"
                                 data-is-active="{{ $rate->is_active ? '1' : '0' }}"
                             >{{ __('Edit') }}</button>
-                            <form method="POST" action="{{ route('app.wht-rates.destroy', $rate) }}" class="inline" onsubmit="return confirm('{{ __('Delete this category?') }}')">
+                            <form method="POST" action="{{ route('app.wht-rates.destroy', $rate) }}" class="inline" data-confirm="{{ __('Delete this category?') }}">
                                 @csrf @method('DELETE')
                                 <button type="submit" class="text-red-600 hover:underline">{{ __('Delete') }}</button>
                             </form>

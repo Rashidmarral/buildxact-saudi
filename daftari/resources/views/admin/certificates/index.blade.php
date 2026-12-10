@@ -32,7 +32,7 @@
                         <td class="px-6 py-3"><x-icon-button href="{{ Storage::url($document->file_path) }}" target="_blank" icon="eye" title="{{ __('View') }}" /></td>
                         <td class="px-6 py-3 text-slate-500">{{ $document->sort_order }}</td>
                         <td class="px-6 py-3 text-right">
-                            <form method="POST" action="{{ route('admin.certificates.destroy', $document) }}" onsubmit="return confirm('{{ __('Delete this certificate?') }}')">
+                            <form method="POST" action="{{ route('admin.certificates.destroy', $document) }}" data-confirm="{{ __('Delete this certificate?') }}">
                                 @csrf @method('DELETE')
                                 <x-icon-button type="submit" icon="trash" color="red" title="{{ __('Delete') }}" />
                             </form>

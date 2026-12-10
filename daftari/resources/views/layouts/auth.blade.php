@@ -41,5 +41,6 @@
     <a href="{{ route('locale.switch', app()->getLocale() === 'ar' ? 'en' : 'ar') }}" class="relative mt-6 text-sm text-slate-500 transition-colors hover:text-brand-700">
         {{ app()->getLocale() === 'ar' ? 'View in English' : 'عرض بالعربية' }}
     </a>
+@include('partials.dialog-labels')
 </body>
 </html>
