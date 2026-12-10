@@ -16,7 +16,8 @@
         echo '<div class="flex items-center justify-between px-5 py-3" style="padding-inline-start: '.$padding.'rem">';
         echo '<div><span class="font-semibold text-slate-900">'.e($account->code.' '.$account->name).'</span>';
         if ($account->is_system) echo ' <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">'.e(__('System Account')).'</span>';
-        if (! $account->is_active) echo ' <span class="rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-semibold text-red-500">'.e(__('Inactive')).'</span>';
+        if ($account->isRetiredOrMerged()) echo ' <span class="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">'.e($account->status === 'merged' ? __('Merged') : __('Retired')).'</span>';
+        elseif (! $account->is_active) echo ' <span class="rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-semibold text-red-500">'.e(__('Inactive')).'</span>';
         echo '</div>';
         echo '<div class="flex items-center gap-3 text-xs">';
         echo '<span class="font-medium text-slate-600 tabular-nums">'.e(\App\Support\Money::format(abs($balance)).' '.$account->drCrSuffix($balance)).'</span>';
@@ -42,6 +43,7 @@
         <p class="text-sm text-slate-500 mt-1">{{ __('Manage ledger accounts and required accounting mappings.') }}</p>
     </div>
     <div class="flex items-center gap-2">
+        <a href="{{ route('app.accounts.merge.create') }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Merge accounts') }}</a>
         <a href="{{ route('app.accounts.export', request()->query()) }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Export CSV') }}</a>
         <button type="button" onclick="document.getElementById('add-account-modal').showModal()" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">+ {{ __('Add Account') }}</button>
     </div>
@@ -85,7 +87,9 @@
                     <div class="flex items-center gap-2">
                         <span class="font-semibold text-slate-900">{{ $account->code }} {{ $account->name }}</span>
                         @if ($account->is_system)<span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">{{ __('System Account') }}</span>@endif
-                        @unless ($account->is_active)<span class="rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-semibold text-red-500">{{ __('Inactive') }}</span>@endunless
+                        @if ($account->status === 'merged')<span class="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">{{ __('Merged into :code', ['code' => $account->mergedInto?->code]) }}</span>
+                        @elseif ($account->status === 'retired')<span class="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">{{ __('Retired') }}</span>
+                        @elseunless ($account->is_active)<span class="rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-semibold text-red-500">{{ __('Inactive') }}</span>@endif
                     </div>
                     <p class="text-xs text-slate-400 mt-0.5">{{ $typeLabels[$account->type] }} — {{ $account->normal_balance === 'debit' ? __('Debit') : __('Credit') }}@if ($account->category) — {{ $account->category }}@endif</p>
                 </div>
@@ -96,11 +100,26 @@
                     <button type="button"
                         onclick="openEditAccount({{ $account->id }}, '{{ addslashes($account->code) }}', '{{ addslashes($account->name) }}', '{{ addslashes($account->name_ar) }}', '{{ $account->type }}', '{{ $account->normal_balance }}', {{ $account->is_system ? 'true' : 'false' }}, {{ $account->parent_account_id ?? 'null' }}, '{{ addslashes($account->category ?? '') }}')"
                         class="text-brand-700 hover:underline">{{ __('Edit') }}</button>
-                    @if ($account->is_active)
+                    @if ($account->status === 'retired')
+                        <form method="POST" action="{{ route('app.accounts.reactivate-retired', $account) }}">
+                            @csrf
+                            <button type="submit" class="text-emerald-600 hover:underline">{{ __('Reactivate') }}</button>
+                        </form>
+                    @elseif ($account->status === 'merged')
+                        <a href="{{ route('app.accounts.merges.index') }}" class="text-slate-500 hover:underline">{{ __('Merge history') }}</a>
+                    @elseif ($account->is_active)
                         <form method="POST" action="{{ route('app.accounts.deactivate', $account) }}">
                             @csrf
                             <button type="submit" class="text-slate-500 hover:underline">{{ __('Deactivate') }}</button>
                         </form>
+                        @unless ($account->is_system)
+                            <a href="{{ route('app.accounts.merge.create', ['sources' => [$account->id]]) }}" class="text-slate-500 hover:underline">{{ __('Merge') }}</a>
+                            <form method="POST" action="{{ route('app.accounts.retire', $account) }}" onsubmit="const r = prompt('{{ __('Reason for retiring this account? (its balance must be zero)') }}'); if (!r) return false; this.reason.value = r; return true;">
+                                @csrf
+                                <input type="hidden" name="reason" value="">
+                                <button type="submit" class="text-amber-700 hover:underline">{{ __('Retire') }}</button>
+                            </form>
+                        @endunless
                     @else
                         <form method="POST" action="{{ route('app.accounts.activate', $account) }}">
                             @csrf

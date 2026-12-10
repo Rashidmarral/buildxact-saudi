@@ -629,8 +629,18 @@
 .ts-wrapper.single .ts-control > .item {
     @apply truncate;
 }
-.ts-wrapper.single.input-active .ts-control > .item {
+/* Only while the dropdown is actually open (the user is searching). The
+   control keeps focus after a selection is made, so keying this off
+   `input-active` alone left the chosen account invisible until the user
+   clicked elsewhere. */
+.ts-wrapper.single.input-active.dropdown-active .ts-control > .item {
     @apply hidden;
+}
+/* With a value chosen and the dropdown closed, the (empty) search input
+   must not push the label aside or show the placeholder next to it. */
+.ts-wrapper.single.has-items:not(.dropdown-active) .ts-control > input {
+    @apply w-0 flex-none opacity-0;
+    min-width: 0;
 }
 .ts-dropdown {
     @apply rounded-lg border border-slate-200 bg-white text-sm shadow-lg;

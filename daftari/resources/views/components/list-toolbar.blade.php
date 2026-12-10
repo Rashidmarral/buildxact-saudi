@@ -1,4 +1,4 @@
-@props(['filters' => null])
+@props(['filters' => null, 'serverSearch' => false])
 {{--
     Drop-in toolbar for any index page's data table: wrap the page's
     existing table container in <x-list-toolbar> ... </x-list-toolbar>
@@ -13,10 +13,24 @@
 --}}
 <div
     x-data="{
-        query: '',
+        query: @js($serverSearch ? (string) request('search', '') : ''),
+        serverSearch: @js((bool) $serverSearch),
+        searchApplied: @js($serverSearch ? (string) request('search', '') : ''),
+        paged: false,
         columns: [],
         filtersOpen: false,
+        // Server-side search: the on-screen filter below only ever sees the
+        // rows of the current page, so a record on another page could never
+        // be found. Enter (or the search button) re-queries the whole list.
+        runSearch() {
+            const url = new URL(window.location.href);
+            const term = this.query.trim();
+            term ? url.searchParams.set('search', term) : url.searchParams.delete('search');
+            url.searchParams.delete('page');
+            window.location.href = url.toString();
+        },
         init() {
+            this.paged = !! document.querySelector('a[href*=\'page=\'][rel=\'next\'], nav[role=\'navigation\'] a[href*=\'page=\']');
             const table = this.$el.querySelector('table');
             if (! table) return;
             this.table = table;
@@ -29,6 +43,8 @@
         filterRows() {
             if (! this.table) return;
             const q = this.query.trim().toLowerCase();
+            // A server-side result set is already exactly what was asked for.
+            if (this.serverSearch && q === this.searchApplied.trim().toLowerCase()) return;
             this.table.querySelectorAll('tbody tr').forEach((row) => {
                 row.style.display = (! q || row.textContent.toLowerCase().includes(q)) ? '' : 'none';
             });
@@ -52,10 +68,16 @@
                 type="text"
                 x-model="query"
                 x-on:input="filterRows()"
-                placeholder="{{ __('Search...') }}"
+                @if ($serverSearch) x-on:keydown.enter.prevent="runSearch()" @endif
+                placeholder="{{ $serverSearch ? __('Search all records… (press Enter)') : __('Search...') }}"
                 class="w-full rounded-lg border border-slate-200 ps-9 pe-3 py-2 text-sm focus:border-brand-500 focus:ring-brand-500"
             >
         </div>
+
+        @if ($serverSearch)
+            <button type="button" x-on:click="runSearch()" class="rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white hover:bg-brand-700">{{ __('Search') }}</button>
+            <a x-show="searchApplied" x-cloak :href="(() => { const u = new URL(window.location.href); u.searchParams.delete('search'); u.searchParams.delete('page'); return u.toString(); })()" class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:border-slate-300">{{ __('Clear search') }}</a>
+        @endif
 
         @if ($filters)
             <button type="button" x-on:click="filtersOpen = ! filtersOpen" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:border-slate-300">
@@ -84,6 +106,10 @@
             {{ __('Print') }}
         </button>
     </div>
+
+    @unless ($serverSearch)
+        <p x-show="paged && query.trim()" x-cloak class="text-xs text-amber-600 print:hidden">{{ __('This box only filters the rows shown on this page. Use the page filters above, or go to the next pages, to look further.') }}</p>
+    @endunless
 
     @if ($filters)
         <div x-show="filtersOpen" x-cloak class="bg-white rounded-xl border border-slate-100 p-4 print:hidden">

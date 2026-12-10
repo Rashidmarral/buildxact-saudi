@@ -31,7 +31,7 @@ class IncomeController extends Controller
 
     public function index(Request $request)
     {
-        $incomes = Income::with('category', 'bankAccount', 'account', 'project')->orderByDesc('income_date')->paginate($this->resolvePerPage($request))->withQueryString();
+        $incomes = \App\Support\ListSearch::apply(Income::with('category', 'bankAccount', 'account', 'project')->orderByDesc('income_date'), $request->query('search'), ['description', 'reference'])->paginate($this->resolvePerPage($request))->withQueryString();
         $categories = IncomeCategory::orderBy('name')->get();
 
         return view('user.incomes.index', compact('incomes', 'categories'));

@@ -52,6 +52,7 @@ use App\Http\Controllers\Site\PartnerController as SitePartnerController;
 use App\Http\Controllers\Site\SetupPackageController;
 use App\Http\Controllers\Site\ToolsController;
 use App\Http\Controllers\User\AccountController;
+use App\Http\Controllers\User\AccountMergeController;
 use App\Http\Controllers\User\AccountingHealthController;
 use App\Http\Controllers\User\ActivityLogController as UserActivityLogController;
 use App\Http\Controllers\User\AdvanceCreditController;
@@ -518,6 +519,13 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
         Route::prefix('accounts')->name('accounts.')->group(function () {
             Route::get('/', [AccountController::class, 'index'])->name('index');
             Route::get('export', [AccountController::class, 'exportCsv'])->name('export');
+            // Account Merge & Retirement — fixed paths must precede the {account} wildcards below.
+            Route::get('merge', [AccountMergeController::class, 'create'])->name('merge.create');
+            Route::post('merge', [AccountMergeController::class, 'store'])->name('merge.store');
+            Route::get('merges', [AccountMergeController::class, 'index'])->name('merges.index');
+            Route::post('merges/{merge}/reverse', [AccountMergeController::class, 'reverse'])->name('merges.reverse');
+            Route::post('{account}/retire', [AccountMergeController::class, 'retire'])->name('retire');
+            Route::post('{account}/reactivate-retired', [AccountMergeController::class, 'reactivate'])->name('reactivate-retired');
             Route::post('/', [AccountController::class, 'store'])->name('store');
             Route::put('{account}', [AccountController::class, 'update'])->name('update');
             Route::delete('{account}', [AccountController::class, 'destroy'])->name('destroy');

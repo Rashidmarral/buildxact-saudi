@@ -23,6 +23,7 @@
     {{-- Preserves whichever column sort is active across a filter change — otherwise submitting this form would silently reset it to the default date-descending order. --}}
     <input type="hidden" name="sort" value="{{ request('sort') }}">
     <input type="hidden" name="direction" value="{{ request('direction') }}">
+    <input type="hidden" name="search" value="{{ request('search') }}">
     <select name="source_type" class="rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
         <option value="">{{ __('All sources') }}</option>
         @foreach ($sourceTypes as $type)
@@ -49,7 +50,7 @@
     $sortArrow = fn (string $field) => $sort === $field ? ($direction === 'asc' ? '▲' : '▼') : '';
 @endphp
 
-<x-list-toolbar>
+<x-list-toolbar :server-search="true">
 <div class="bg-white rounded-xl border border-slate-100">
     <table class="w-full text-sm">
         <thead>

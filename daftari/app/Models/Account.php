@@ -86,7 +86,40 @@ class Account extends Model
             'is_system' => 'boolean',
             'is_active' => 'boolean',
             'is_contra' => 'boolean',
+            'is_postable' => 'boolean',
+            'is_visible_in_pickers' => 'boolean',
+            'retired_at' => 'datetime',
         ];
+    }
+
+    public const STATUS_ACTIVE = 'active';
+
+    public const STATUS_RETIRED = 'retired';
+
+    public const STATUS_MERGED = 'merged';
+
+    /** Retired or merged: history stays, nothing new may be posted. */
+    public function isRetiredOrMerged(): bool
+    {
+        return in_array($this->status, [self::STATUS_RETIRED, self::STATUS_MERGED], true);
+    }
+
+    /**
+     * Accounts the financial reports must include: every active account,
+     * plus retired/merged ones (they keep their history, so earlier periods
+     * and as-of reports still add up). An account merely deactivated by
+     * hand stays hidden, as before.
+     */
+    public function scopeInReports($query)
+    {
+        return $query->where(function ($q) {
+            $q->where('is_active', true)->orWhereIn('status', [self::STATUS_RETIRED, self::STATUS_MERGED]);
+        });
+    }
+
+    public function mergedInto(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'merged_into_account_id')->withoutGlobalScopes();
     }
 
     /**

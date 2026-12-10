@@ -200,12 +200,21 @@ class ReceiptVoucherController extends Controller
             $data['invoice_id'] = null;
         }
 
+        $settlesOpening = $request->boolean('settles_opening_balance');
+        if ($settlesOpening) {
+            $party = $data['party_type'] === 'customer' ? \App\Models\Client::find($data['client_id'] ?? 0) : null;
+            $error = \App\Services\Accounting\OpeningBalanceSettlement::error($party, (float) $data['amount'], ! empty($data['invoice_id']) || ! empty($allocations), ! empty($data['counter_account_id']));
+            if ($error) {
+                return back()->withErrors(['settles_opening_balance' => $error])->withInput();
+            }
+        }
+
         // Audit finding CASH-06: at/above the threshold, nothing here
         // happens yet — no invoice payment recorded, no GL posting —
         // until approvePending() explicitly runs it.
         $requiresApproval = $company->receiptVoucherRequiresApproval((float) $data['amount']);
 
-        $voucher = DB::transaction(function () use ($data, $allocations, $ledger, $company, $requiresApproval) {
+        $voucher = DB::transaction(function () use ($data, $allocations, $ledger, $company, $requiresApproval, $settlesOpening) {
             $voucher = ReceiptVoucher::create([
                 'bank_account_id' => $data['bank_account_id'],
                 'project_id' => $data['project_id'] ?? null,
@@ -216,6 +225,7 @@ class ReceiptVoucherController extends Controller
                 'counter_account_id' => $data['counter_account_id'] ?? null,
                 'invoice_id' => $data['invoice_id'] ?? null,
                 'invoice_payment_id' => null,
+                'settles_opening_balance' => $settlesOpening,
                 'created_by' => Auth::id(),
                 'voucher_number' => $company->nextReceiptNumber(),
                 'date' => $data['date'],

@@ -91,6 +91,8 @@ class InvoiceController extends Controller
             ->orderByDesc('issue_date')
             ->orderByDesc('id');
 
+        \App\Support\ListSearch::apply($query, $request->query('search'), ['invoice_number','notes'], ['client' => ['name', 'name_ar']]);
+
         if ($request->query('export') === 'csv') {
             // QA audit finding: ->get() materialized every matching
             // invoice into memory at once before mapping to CSV rows —

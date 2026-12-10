@@ -46,7 +46,7 @@ class FinancialReportService
     public function trialBalance(Company $company, Carbon $from, Carbon $to): Collection
     {
         return Account::where('company_id', $company->id)
-            ->where('is_active', true)
+            ->inReports()
             ->orderBy('code')
             ->get()
             ->map(function (Account $account) use ($from, $to) {
@@ -158,7 +158,7 @@ class FinancialReportService
         };
 
         $rows = Account::where('company_id', $company->id)
-            ->where('is_active', true)
+            ->inReports()
             ->orderBy('code')
             ->get()
             ->map(function (Account $account) use ($from, $to, $openingAsOf, $applyFilters, $costCenterId, $locationId) {
@@ -254,7 +254,7 @@ class FinancialReportService
             }
         };
 
-        $accountsQuery = Account::where('company_id', $company->id)->where('is_active', true);
+        $accountsQuery = Account::where('company_id', $company->id)->inReports();
         if ($accountIds && $accountIds->isNotEmpty()) {
             $accountsQuery->whereIn('id', $accountIds);
         }
@@ -557,7 +557,7 @@ class FinancialReportService
     public function balanceSheet(Company $company, Carbon $asOf): array
     {
         $balances = Account::where('company_id', $company->id)
-            ->where('is_active', true)
+            ->inReports()
             ->whereIn('type', ['asset', 'liability', 'equity'])
             ->orderBy('code')
             ->get()
@@ -636,7 +636,7 @@ class FinancialReportService
         $openingAsOf = $from->copy()->subDay();
 
         $rows = Account::where('company_id', $company->id)
-            ->where('is_active', true)
+            ->inReports()
             ->where('type', 'equity')
             ->orderBy('code')
             ->get()
@@ -694,7 +694,7 @@ class FinancialReportService
             $typeIsCredit = $type === 'revenue';
 
             return Account::where('company_id', $company->id)
-                ->where('is_active', true)
+                ->inReports()
                 ->where('type', $type)
                 ->orderBy('code')
                 ->get()
@@ -857,7 +857,7 @@ class FinancialReportService
      */
     private function monthlyAmountsByType(Company $company, string $type, Carbon $from, Carbon $to, Collection $months): Collection
     {
-        $accounts = Account::where('company_id', $company->id)->where('is_active', true)->where('type', $type)->orderBy('code')->get();
+        $accounts = Account::where('company_id', $company->id)->inReports()->where('type', $type)->orderBy('code')->get();
 
         $lines = JournalEntryLine::whereIn('account_id', $accounts->pluck('id'))
             ->whereHas('journalEntry', fn ($q) => $q->whereBetween('entry_date', [$from, $to]))
@@ -1027,7 +1027,7 @@ class FinancialReportService
             : 0.0;
 
         $workingCapitalLines = Account::where('company_id', $company->id)
-            ->where('is_active', true)
+            ->inReports()
             ->whereIn('type', ['asset', 'liability'])
             ->whereNotIn('id', $cashAccountIds->merge($fixedAssetAccountIds))
             ->orderBy('code')
@@ -1052,7 +1052,7 @@ class FinancialReportService
         $investingTotal = $disposalProceeds - $acquisitions;
 
         $equityLines = Account::where('company_id', $company->id)
-            ->where('is_active', true)
+            ->inReports()
             ->where('type', 'equity')
             ->orderBy('code')
             ->get()

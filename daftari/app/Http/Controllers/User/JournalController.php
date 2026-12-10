@@ -8,6 +8,7 @@ use App\Http\Controllers\User\Concerns\ExportsCsv;
 use App\Http\Controllers\User\Concerns\ResolvesPerPage;
 use App\Models\Attachment;
 use App\Models\JournalEntry;
+use App\Support\ListSearch;
 use App\Services\MpdfRenderer;
 use App\Support\RecordRetentionPolicy;
 use Illuminate\Http\Request;
@@ -39,6 +40,7 @@ class JournalController extends Controller
             ->when($request->filled('source_type'), fn ($q) => $q->where('source_type', $request->query('source_type')))
             ->when($request->filled('from'), fn ($q) => $q->whereDate('entry_date', '>=', $request->query('from')))
             ->when($request->filled('to'), fn ($q) => $q->whereDate('entry_date', '<=', $request->query('to')))
+            ->tap(fn ($q) => $this->applySearch($q, (string) $request->query('search', '')))
             ->orderBy($sort, $direction)
             ->orderByDesc('id');
 
@@ -67,6 +69,47 @@ class JournalController extends Controller
         $sourceTypes = $company->journalEntries()->distinct()->pluck('source_type');
 
         return view('user.journals.index', compact('entries', 'sourceTypes'));
+    }
+
+    /**
+     * Free-text search over the whole journal (not just the visible page):
+     * entry number, description, source, any line's memo, any line's
+     * account code/name, or an exact debit/credit amount. Every word must
+     * match something, so a pasted full description works.
+     */
+    private function applySearch($query, string $term): void
+    {
+        $term = trim(preg_replace('/\s+/u', ' ', $term));
+
+        if ($term === '') {
+            return;
+        }
+
+        foreach (explode(' ', $term) as $word) {
+            $like = ListSearch::likePattern($word);
+            $amount = is_numeric(str_replace(',', '', $word)) ? (float) str_replace(',', '', $word) : null;
+
+            $query->where(function ($q) use ($like, $amount) {
+                foreach (['entry_number', 'description', 'source_type'] as $column) {
+                    ListSearch::orLike($q, $column, $like);
+                }
+                $q->orWhereHas('lines', function ($lq) use ($like, $amount) {
+                    $lq->where(function ($inner) use ($like, $amount) {
+                        ListSearch::orLike($inner, 'memo', $like);
+                        $inner->orWhereHas('account', function ($aq) use ($like) {
+                            $aq->where(function ($ainner) use ($like) {
+                                foreach (['code', 'name', 'name_ar'] as $column) {
+                                    ListSearch::orLike($ainner, $column, $like);
+                                }
+                            });
+                        });
+                        if ($amount !== null) {
+                            $inner->orWhere('debit', $amount)->orWhere('credit', $amount);
+                        }
+                    });
+                });
+            });
+        }
     }
 
     public function show(JournalEntry $journalEntry)

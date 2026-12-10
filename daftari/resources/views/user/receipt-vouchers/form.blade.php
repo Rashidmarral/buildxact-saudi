@@ -163,6 +163,12 @@
                         <p class="mt-1 text-xs text-slate-400">{{ __('Leave on Automatic to post against Accounts Receivable / Other Income as usual.') }}</p>
                     </div>
                 </div>
+                <div class="sm:col-span-2">
+                    <label class="flex items-start gap-2 text-sm text-slate-700">
+                        <input type="checkbox" name="settles_opening_balance" value="1" @checked(old('settles_opening_balance')) class="mt-0.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500">
+                        <span>{{ __('Apply to the customer\'s opening balance (carried-forward balance)') }}<span class="block text-xs text-slate-400">{{ __('Customer/supplier vouchers only — not combined with an invoice, bill or custom account.') }}</span></span>
+                    </label>
+                </div>
                 @if (app(\App\Services\Features\FeatureAccessService::class)->enabled(auth()->user()->company, 'project_cash_flow'))
                     <div>
                         <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Project (optional)') }}</label>

@@ -41,7 +41,7 @@
             'destroyConfirm' => __('Void the selected bills? Only posted bills will be voided.'),
         ])
 
-        <x-list-toolbar>
+        <x-list-toolbar :server-search="true">
         <div class="bg-white rounded-xl border border-slate-100">
             <table class="w-full text-sm">
                 <thead>

@@ -320,7 +320,7 @@ class AccountController extends Controller
         }
 
         if ($account->journalEntryLines()->exists()) {
-            return back()->withErrors(['account' => __('This account has journal entries posted to it and cannot be deactivated.')]);
+            return back()->withErrors(['account' => __('This account has journal entries posted to it and cannot be deactivated. If its balance is zero use Retire; if it duplicates another account use Merge.')]);
         }
 
         if (Auth::user()->company->accountMappings()->where('account_id', $account->id)->exists()) {
@@ -348,6 +348,12 @@ class AccountController extends Controller
 
     public function activate(Account $account): RedirectResponse
     {
+        if ($account->isRetiredOrMerged()) {
+            return back()->withErrors(['account' => $account->status === Account::STATUS_MERGED
+                ? __('This account was merged into another — reverse the merge (Chart of Accounts › Merge history) to restore it.')
+                : __('This account is retired — use "Reactivate" on it instead.')]);
+        }
+
         $account->update(['is_active' => true]);
 
         AuditLog::record('account.activate', $account, __('Activated account :code — :name', ['code' => $account->code, 'name' => $account->name]));

@@ -204,6 +204,15 @@ class PaymentVoucherController extends Controller
         $data = $this->validated($request);
         $company = Auth::user()->company;
 
+        $settlesOpening = $request->boolean('settles_opening_balance');
+        if ($settlesOpening) {
+            $party = $data['party_type'] === 'supplier' ? \App\Models\Supplier::find($data['supplier_id'] ?? 0) : null;
+            $error = \App\Services\Accounting\OpeningBalanceSettlement::error($party, (float) $data['amount'], ! empty($data['bill_id']) || ! empty($data['expense_id']), ! empty($data['counter_account_id']));
+            if ($error) {
+                return back()->withErrors(['settles_opening_balance' => $error])->withInput();
+            }
+        }
+
         // Audit finding CASH-06: at/above the threshold, nothing here
         // happens yet — no bill payment, no WHT withholding, no GL
         // posting — until approvePending() explicitly runs it. Computed
@@ -211,7 +220,7 @@ class PaymentVoucherController extends Controller
         // through creating the voucher row.
         $requiresApproval = $company->paymentVoucherRequiresApproval((float) $data['amount']);
 
-        $voucher = DB::transaction(function () use ($data, $ledger, $company, $requiresApproval) {
+        $voucher = DB::transaction(function () use ($data, $ledger, $company, $requiresApproval, $settlesOpening) {
             $voucher = PaymentVoucher::create([
                 'bank_account_id' => $data['bank_account_id'],
                 'project_id' => $data['project_id'] ?? null,
@@ -223,6 +232,7 @@ class PaymentVoucherController extends Controller
                 'expense_id' => $data['expense_id'] ?? null,
                 'bill_id' => $data['bill_id'] ?? null,
                 'bill_payment_id' => null,
+                'settles_opening_balance' => $settlesOpening,
                 'created_by' => Auth::id(),
                 'voucher_number' => $company->nextPaymentVoucherNumber(),
                 'date' => $data['date'],

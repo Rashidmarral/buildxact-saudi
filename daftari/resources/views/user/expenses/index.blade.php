@@ -42,7 +42,7 @@
     </div>
 </form>
 
-<x-list-toolbar>
+<x-list-toolbar :server-search="true">
 <div class="bg-white rounded-xl border border-slate-100">
     @if ($expenses->isEmpty())
         <p class="px-6 py-8 text-sm text-slate-500">{{ __('No expenses recorded yet.') }}</p>

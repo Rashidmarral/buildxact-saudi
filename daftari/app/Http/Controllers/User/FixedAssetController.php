@@ -28,7 +28,7 @@ class FixedAssetController extends Controller
 
     public function index(Request $request)
     {
-        $assets = FixedAsset::with('fixedAssetCategory')->orderBy('status')->orderByDesc('acquisition_date')->paginate($this->resolvePerPage($request))->withQueryString();
+        $assets = \App\Support\ListSearch::apply(FixedAsset::with('fixedAssetCategory')->orderBy('status')->orderByDesc('acquisition_date'), $request->query('search'), ['name', 'serial_number', 'notes'])->paginate($this->resolvePerPage($request))->withQueryString();
 
         return view('user.fixed-assets.index', compact('assets'));
     }

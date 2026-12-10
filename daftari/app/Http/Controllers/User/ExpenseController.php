@@ -36,7 +36,7 @@ class ExpenseController extends Controller
 
     public function index(Request $request)
     {
-        $expenses = Expense::with('category', 'bankAccount', 'employee', 'account')->orderByDesc('expense_date')->paginate($this->resolvePerPage($request))->withQueryString();
+        $expenses = \App\Support\ListSearch::apply(Expense::with('category', 'bankAccount', 'employee', 'account')->orderByDesc('expense_date'), $request->query('search'), ['expense_number', 'description', 'reference'])->paginate($this->resolvePerPage($request))->withQueryString();
         $categories = ExpenseCategory::orderBy('name')->get();
         $glAccounts = Account::where('is_active', true)->orderBy('code')->get();
 

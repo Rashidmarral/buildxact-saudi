@@ -349,7 +349,7 @@ class ReportController extends Controller
         $locationId = $request->filled('location_id') ? (int) $request->query('location_id') : null;
 
         $accounts = app(FinancialReportService::class)->generalLedger($company, $period['from'], $period['to'], $accountIds, $costCenterId, $locationId);
-        $allAccounts = Account::where('company_id', $company->id)->where('is_active', true)->orderBy('code')->get();
+        $allAccounts = Account::where('company_id', $company->id)->inReports()->orderBy('code')->get();
         $costCenters = CostCenter::where('is_active', true)->orderBy('name')->get();
         $branches = Branch::orderBy('name')->get();
 
@@ -1756,7 +1756,7 @@ class ReportController extends Controller
     {
         $company = Auth::user()->company;
         $period = $this->resolvePeriod($request);
-        $accounts = Account::where('company_id', $company->id)->where('is_active', true)->orderBy('code')->get();
+        $accounts = Account::where('company_id', $company->id)->inReports()->orderBy('code')->get();
         $accountIds = collect($request->query('account_ids', []))->map(fn ($id) => (int) $id)->filter();
         $sourceType = $request->filled('source_type') ? $request->query('source_type') : null;
         $userId = $request->filled('user_id') ? (int) $request->query('user_id') : null;
@@ -2530,7 +2530,7 @@ class ReportController extends Controller
         $rows = $rows->keyBy(fn (array $row) => $row['party']->id);
 
         foreach ($parties as $party) {
-            $amount = (float) $party->initial_balance;
+            $amount = $party->openingBalanceOutstanding();
             $due = $party->initial_balance_date ?? $party->created_at;
             $buckets = $this->bucketBalances([$party], fn () => $due->copy(), fn () => $amount);
             $existing = $rows->get($party->id);

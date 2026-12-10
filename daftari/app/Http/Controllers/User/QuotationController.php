@@ -47,6 +47,8 @@ class QuotationController extends Controller
             ->orderByDesc('issue_date')
             ->orderByDesc('id');
 
+        \App\Support\ListSearch::apply($query, $request->query('search'), ['quotation_number','notes'], ['client' => ['name', 'name_ar']]);
+
         if ($request->query('export') === 'csv') {
             return $this->csvResponse('quotations.csv', $this->csvHeader(), $query->get()->map(fn ($quotation) => $this->csvRow($quotation)));
         }

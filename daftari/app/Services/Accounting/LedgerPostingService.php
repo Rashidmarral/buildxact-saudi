@@ -58,6 +58,7 @@ class LedgerPostingService
     public function post(Company $company, string $sourceType, int $sourceId, string $description, \DateTimeInterface $date, array $lines): ?JournalEntry
     {
         $lines = $this->quantizeLines($lines, $sourceType, $sourceId);
+        $lines = $this->redirectRetiredAccounts($lines, $sourceType);
 
         if (empty($lines)) {
             return null;
@@ -136,6 +137,7 @@ class LedgerPostingService
     public function postManual(Company $company, string $description, \DateTimeInterface $date, array $lines): JournalEntry
     {
         $lines = $this->quantizeLines($lines);
+        $lines = $this->redirectRetiredAccounts($lines, 'manual');
 
         if (count($lines) < 2) {
             throw new InvalidArgumentException('A manual journal entry needs at least two lines.');
@@ -308,6 +310,50 @@ class LedgerPostingService
         }
 
         return $quantized;
+    }
+
+    /**
+     * Account Merge & Retirement: nothing new may post to a retired/merged
+     * account. A line aimed at an account that was merged into another (a
+     * stale reference — e.g. cancelling an old invoice whose customer
+     * sub-account was later merged) is quietly redirected to the account it
+     * was merged into; one aimed at a plainly retired account is refused.
+     * The merge/reversal journals themselves are exempt — they must touch
+     * the source accounts to zero them out / restore them.
+     *
+     * @param  array<int, array<string, mixed>>  $lines
+     * @return array<int, array<string, mixed>>
+     */
+    private function redirectRetiredAccounts(array $lines, string $sourceType): array
+    {
+        if (in_array($sourceType, AccountRetirementService::EXEMPT_SOURCE_TYPES, true) || empty($lines)) {
+            return $lines;
+        }
+
+        $closed = Account::withoutGlobalScopes()->whereIn('id', array_unique(array_column($lines, 'account_id')))
+            ->where('is_postable', false)->get()->keyBy('id');
+
+        if ($closed->isEmpty()) {
+            return $lines;
+        }
+
+        foreach ($lines as &$line) {
+            $account = $closed->get($line['account_id']);
+            if (! $account) {
+                continue;
+            }
+            $hops = 0;
+            while ($account && ! $account->is_postable && $account->merged_into_account_id && $hops++ < 10) {
+                $account = Account::withoutGlobalScopes()->find($account->merged_into_account_id);
+            }
+            if (! $account || ! $account->is_postable) {
+                $shown = $account ?? $closed->get($line['account_id']);
+                throw new InvalidArgumentException(__('Account :code — :name has been retired and can no longer be posted to.', ['code' => $shown->code, 'name' => $shown->name]));
+            }
+            $line['account_id'] = $account->id;
+        }
+
+        return $lines;
     }
 
     private function alreadyPosted(Company $company, string $sourceType, int $sourceId): bool
@@ -741,6 +787,9 @@ class LedgerPostingService
         $settlesInvoices = $voucher->invoice_id || $voucher->allocations()->exists();
 
         $counterpart = $voucher->counterAccount
+            ?? ($voucher->settles_opening_balance && $voucher->client
+                ? $voucher->client->glAccount()
+                : null)
             ?? ($settlesInvoices
                 ? $this->receivableAccount($company, $voucher->client ?? $voucher->invoice?->client)
                 : ($voucher->party_type === 'employee'
@@ -1178,6 +1227,9 @@ class LedgerPostingService
     private function paymentVoucherCounterpart(Company $company, PaymentVoucher $voucher): ?Account
     {
         return $voucher->counterAccount
+            ?? ($voucher->settles_opening_balance && $voucher->supplier
+                ? $voucher->supplier->glAccount()
+                : null)
             ?? ($voucher->bill_id
                 ? $this->payableAccount($company, $voucher->bill->supplier)
                 : ($voucher->expense_id

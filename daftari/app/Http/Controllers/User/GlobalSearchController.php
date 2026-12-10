@@ -156,6 +156,40 @@ class GlobalSearchController extends Controller
             }
         }
 
+        if ($user->hasPermission('accounting')) {
+            $entries = \App\Models\JournalEntry::where(fn ($q) => $q->where('entry_number', 'like', $like)
+                ->orWhere('description', 'like', $like)
+                ->orWhereHas('lines', fn ($lq) => $lq->where('memo', 'like', $like)))
+                ->orderByDesc('entry_date')->limit(self::LIMIT)->get();
+
+            if ($entries->isNotEmpty()) {
+                $groups[] = [
+                    'label' => __('Journal entries'),
+                    'items' => $entries->map(fn ($e) => [
+                        'title' => $e->entry_number,
+                        'subtitle' => $e->description,
+                        'url' => route('app.journals.show', $e),
+                    ]),
+                ];
+            }
+
+            $accounts = \App\Models\Account::where(fn ($q) => $q->where('code', 'like', $like)
+                ->orWhere('name', 'like', $like)
+                ->orWhere('name_ar', 'like', $like))
+                ->orderBy('code')->limit(self::LIMIT)->get();
+
+            if ($accounts->isNotEmpty()) {
+                $groups[] = [
+                    'label' => __('Accounts'),
+                    'items' => $accounts->map(fn ($a) => [
+                        'title' => $a->code.' — '.$a->name,
+                        'subtitle' => $a->type,
+                        'url' => route('app.accounts.index', ['search' => $a->code, 'show_inactive' => 1]),
+                    ]),
+                ];
+            }
+        }
+
         if ($user->hasPermission('machinery_equipment') && $featureAccess->enabled($user->company, 'machinery_equipment')) {
             $machines = MachineryAsset::where(fn ($q) => $q->where('name', 'like', $like)
                 ->orWhere('asset_code', 'like', $like))

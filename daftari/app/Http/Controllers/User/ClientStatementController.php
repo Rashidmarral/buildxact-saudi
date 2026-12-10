@@ -166,6 +166,31 @@ class ClientStatementController extends Controller
         $totalCredited = 0.0;
         $totalDebited = 0.0;
 
+        // Receipts that paid down the carried-forward opening balance
+        // (rather than an invoice) belong on the statement too, or the
+        // closing balance would never come down.
+        if ($currency === $company->currency) {
+            $openingReceipts = \App\Models\ReceiptVoucher::where('client_id', $client->id)
+                ->where('settles_opening_balance', true)->where('status', 'issued')->orderBy('date')->get();
+
+            foreach ($openingReceipts as $voucher) {
+                $this->foldLine($voucher->date, 0.0, (float) $voucher->amount, $period, $openingBalance, $ledgerRows, [
+                    'reference' => $voucher->voucher_number,
+                    'description' => __('Payment received against opening balance'),
+                ]);
+
+                if ($voucher->date->gte($period['from']) && $voucher->date->lte($period['to'])) {
+                    $paymentRows->push([
+                        'reference' => $voucher->voucher_number,
+                        'date' => $voucher->date,
+                        'method' => $voucher->method,
+                        'invoice_number' => __('Opening balance'),
+                        'amount' => (float) $voucher->amount,
+                    ]);
+                }
+            }
+        }
+
         foreach ($invoices as $invoice) {
             $this->foldLine($invoice->issue_date, $invoice->total, 0.0, $period, $openingBalance, $ledgerRows, [
                 'reference' => $invoice->invoice_number,

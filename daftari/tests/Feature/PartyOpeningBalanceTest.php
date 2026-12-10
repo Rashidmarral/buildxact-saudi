@@ -101,4 +101,53 @@ class PartyOpeningBalanceTest extends TestCase
         $this->actingAs($owner)->get(route('app.reports.aging', ['type' => 'receivables']))->assertOk()->assertSee('Opening Client')->assertSee('1,500.00');
         $this->actingAs($owner)->get(route('app.reports.aging', ['type' => 'payables']))->assertOk()->assertSee('Opening Supplier')->assertSee('800.00');
     }
+
+    private function bank(Company $company): \App\Models\BankAccount
+    {
+        return \App\Models\BankAccount::create(['company_id' => $company->id, 'name' => 'Main', 'bank_name' => 'Al Rajhi Bank', 'type' => 'bank', 'is_active' => true]);
+    }
+
+    public function test_a_receipt_voucher_settles_a_customers_opening_balance(): void
+    {
+        [$company, $owner] = $this->setUpCompany();
+        $this->actingAs($owner)->post(route('app.clients.store'), $this->clientPayload(['initial_balance' => 1500, 'initial_balance_date' => now()->subDays(45)->toDateString()]));
+        $client = Client::where('name', 'Opening Client')->firstOrFail();
+        $bank = $this->bank($company);
+
+        $voucher = fn (float $amount, array $extra = []) => $this->actingAs($owner)->post(route('app.receipt-vouchers.store'), $extra + [
+            'party_type' => 'customer', 'client_id' => $client->id, 'payer_name' => 'Opening Client', 'bank_account_id' => $bank->id,
+            'date' => now()->toDateString(), 'amount' => $amount, 'method' => 'cash', 'settles_opening_balance' => 1,
+        ]);
+
+        $voucher(600)->assertSessionDoesntHaveErrors();
+        $rv = \App\Models\ReceiptVoucher::firstOrFail();
+        $this->assertTrue($rv->settles_opening_balance);
+
+        $entry = JournalEntry::where('source_type', 'receipt_voucher')->where('source_id', $rv->id)->with('lines')->firstOrFail();
+        $this->assertSame($client->fresh()->account_id, $entry->lines->firstWhere('credit', '>', 0)->account_id, 'credits the customer\'s own AR account, not Other Income');
+        $this->assertSame(900.0, $client->fresh()->openingBalanceOutstanding());
+
+        $voucher(1000)->assertSessionHasErrors('settles_opening_balance'); // more than the 900 still owed
+        $voucher(100, ['counter_account_id' => Account::where('company_id', $company->id)->where('code', '4200')->first()->id])->assertSessionHasErrors('settles_opening_balance');
+
+        $this->actingAs($owner)->get(route('app.reports.aging', ['type' => 'receivables']))->assertSee('900.00')->assertDontSee('1,500.00');
+    }
+
+    public function test_a_payment_voucher_settles_a_suppliers_opening_balance(): void
+    {
+        [$company, $owner] = $this->setUpCompany();
+        $this->actingAs($owner)->post(route('app.suppliers.store'), ['type' => 'company', 'name' => 'Opening Supplier', 'initial_balance' => 800, 'initial_balance_date' => now()->subDays(60)->toDateString()]);
+        $supplier = Supplier::where('name', 'Opening Supplier')->firstOrFail();
+        $bank = $this->bank($company);
+
+        $this->actingAs($owner)->post(route('app.payment-vouchers.store'), [
+            'party_type' => 'supplier', 'supplier_id' => $supplier->id, 'payee_name' => 'Opening Supplier', 'bank_account_id' => $bank->id,
+            'date' => now()->toDateString(), 'amount' => 300, 'method' => 'cash', 'settles_opening_balance' => 1,
+        ])->assertSessionDoesntHaveErrors();
+
+        $pv = \App\Models\PaymentVoucher::firstOrFail();
+        $entry = JournalEntry::where('source_type', 'payment_voucher')->where('source_id', $pv->id)->with('lines')->firstOrFail();
+        $this->assertSame($supplier->fresh()->account_id, $entry->lines->firstWhere('debit', '>', 0)->account_id, 'debits the supplier\'s own AP account');
+        $this->assertSame(500.0, $supplier->fresh()->openingBalanceOutstanding());
+    }
 }

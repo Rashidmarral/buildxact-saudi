@@ -67,6 +67,28 @@ class Supplier extends Model
     }
 
     /**
+     * What is still owed of the carried-forward "Initial balance" after any
+     * payment vouchers flagged as settling it. A credit (negative) opening
+     * balance is returned unchanged — only a positive one can be paid down.
+     */
+    public function openingBalanceOutstanding(): float
+    {
+        $initial = (float) $this->initial_balance;
+
+        if ($initial <= 0) {
+            return $initial;
+        }
+
+        return max(0.0, round($initial - $this->openingBalanceSettled(), 2));
+    }
+
+    public function openingBalanceSettled(): float
+    {
+        return (float) PaymentVoucher::withoutGlobalScopes()->where('supplier_id', $this->id)
+            ->where('settles_opening_balance', true)->whereIn('status', ['issued', 'pending_approval'])->sum('amount');
+    }
+
+    /**
      * The supplier-side mirror of Client::glAccount() — see its
      * docblock. Every bill used to post to the one shared Accounts
      * Payable account regardless of supplier; this gives each supplier

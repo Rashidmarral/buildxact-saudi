@@ -84,6 +84,28 @@ class Client extends Model
     }
 
     /**
+     * What is still owed of the carried-forward "Initial balance" after any
+     * receipt vouchers flagged as settling it. A credit (negative) opening
+     * balance is returned unchanged — only a positive one can be paid down.
+     */
+    public function openingBalanceOutstanding(): float
+    {
+        $initial = (float) $this->initial_balance;
+
+        if ($initial <= 0) {
+            return $initial;
+        }
+
+        return max(0.0, round($initial - $this->openingBalanceSettled(), 2));
+    }
+
+    public function openingBalanceSettled(): float
+    {
+        return (float) ReceiptVoucher::withoutGlobalScopes()->where('client_id', $this->id)
+            ->where('settles_opening_balance', true)->whereIn('status', ['issued', 'pending_approval'])->sum('amount');
+    }
+
+    /**
      * "Update the Customer and Supplier creation logic. When a new
      * Customer/Supplier is created, the system must automatically
      * generate a sub-account in the Chart of Accounts (e.g.

@@ -72,7 +72,9 @@ class EmployeeController extends Controller
             $query->where('status', $request->query('status'));
         }
 
-        $employees = $query->paginate($this->resolvePerPage($request))->withQueryString();
+                \App\Support\ListSearch::apply($query, $request->query('search'), ['full_name','employee_number','email','job_title','notes']);
+
+$employees = $query->paginate($this->resolvePerPage($request))->withQueryString();
 
         return view('user.employees.index', compact('employees'));
     }

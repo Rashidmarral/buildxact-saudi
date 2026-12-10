@@ -26,11 +26,13 @@ class ReceiptVoucher extends Model
         'amount', 'method', 'reference', 'notes', 'notes_ar', 'status',
         'approved_by', 'approved_at', 'rejection_reason',
         'cheque_number', 'cheque_date', 'cheque_cleared_at',
+        'settles_opening_balance',
     ];
 
     protected function casts(): array
     {
-        return ['date' => 'date', 'approved_at' => 'datetime', 'cheque_date' => 'date', 'cheque_cleared_at' => 'date'];
+        return [
+            'settles_opening_balance' => 'boolean','date' => 'date', 'approved_at' => 'datetime', 'cheque_date' => 'date', 'cheque_cleared_at' => 'date'];
     }
 
     public function isUnclearedCheque(): bool

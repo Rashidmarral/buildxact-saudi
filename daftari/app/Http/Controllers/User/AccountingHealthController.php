@@ -130,6 +130,7 @@ class AccountingHealthController extends Controller
             ->join('accounts', 'accounts.id', '=', 'journal_entry_lines.account_id')
             ->where('journal_entries.company_id', $companyId)
             ->where('accounts.is_active', false)
+            ->where('accounts.status', 'active')
             ->distinct()
             ->count('journal_entries.id');
 

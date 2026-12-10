@@ -12,7 +12,7 @@
     </div>
 </div>
 
-<x-list-toolbar>
+<x-list-toolbar :server-search="true">
 <div class="bg-white rounded-xl border border-slate-100">
     @if ($suppliers->isEmpty())
         <p class="px-6 py-8 text-sm text-slate-500">{{ __('No suppliers yet.') }}</p>

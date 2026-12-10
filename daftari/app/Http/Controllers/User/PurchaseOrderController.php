@@ -38,6 +38,8 @@ class PurchaseOrderController extends Controller
             ->orderByDesc('order_date')
             ->orderByDesc('id');
 
+        \App\Support\ListSearch::apply($query, $request->query('search'), ['po_number','notes'], ['supplier' => ['name', 'name_ar']]);
+
         if ($request->query('export') === 'csv') {
             return $this->csvResponse(
                 'purchase-orders.csv',
