@@ -29,6 +29,8 @@ Schedule::command('quotations:expire')->dailyAt('00:15')->withoutOverlapping();
 Schedule::command('invoices:generate-recurring')->dailyAt('06:00')->withoutOverlapping();
 Schedule::command('expenses:generate-recurring')->dailyAt('06:15')->withoutOverlapping();
 Schedule::command('journals:generate-recurring')->dailyAt('06:20')->withoutOverlapping();
+Schedule::command('journals:post-auto-reversals')->dailyAt('06:25')->withoutOverlapping();
+Schedule::command('amortization:post-due')->dailyAt('06:30')->withoutOverlapping();
 Schedule::command('subscriptions:send-expiring-reminders')->dailyAt('07:00')->withoutOverlapping();
 Schedule::command('subscriptions:expire-cancelled')->dailyAt('01:00')->withoutOverlapping();
 Schedule::command('subscriptions:run-lifecycle-rules')->dailyAt('02:30')->withoutOverlapping();

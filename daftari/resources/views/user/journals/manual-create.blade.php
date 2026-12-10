@@ -36,6 +36,11 @@
             <label class="block text-sm font-medium text-slate-700">{{ __('Description') }}</label>
             <input type="text" name="description" required value="{{ old('description', $prefillDescription ?? '') }}" placeholder="{{ __('e.g. Correct miscoded expense from July') }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
         </div>
+        <div>
+            <label class="block text-sm font-medium text-slate-700">{{ __('Auto-reverse on') }} <span class="text-slate-400">({{ __('optional') }})</span></label>
+            <input type="date" name="auto_reverse_on" value="{{ old('auto_reverse_on') }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+            <p class="text-xs text-slate-400 mt-1">{{ __('For accruals: a mirrored reversing entry is posted automatically on this date (e.g. the first day of next month).') }}</p>
+        </div>
     </div>
 
     <div class="bg-white rounded-xl border border-slate-100 p-6">

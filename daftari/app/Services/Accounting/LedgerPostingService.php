@@ -134,7 +134,7 @@ class LedgerPostingService
      *
      * @param  array<int, array{account_id:int, debit?:float, credit?:float, memo?:string}>  $lines
      */
-    public function postManual(Company $company, string $description, \DateTimeInterface $date, array $lines): JournalEntry
+    public function postManual(Company $company, string $description, \DateTimeInterface $date, array $lines, ?\DateTimeInterface $autoReverseOn = null): JournalEntry
     {
         $lines = $this->quantizeLines($lines);
         $lines = $this->redirectRetiredAccounts($lines, 'manual');
@@ -149,6 +149,10 @@ class LedgerPostingService
 
         $this->guardAgainstStaffLock($company, $date);
 
+        if ($autoReverseOn && Carbon::parse($autoReverseOn)->startOfDay()->lte(Carbon::parse($date)->startOfDay())) {
+            throw new InvalidArgumentException(__('The auto-reverse date must be after the entry date.'));
+        }
+
         $totalDebit = round(array_sum(array_map(fn ($l) => (float) ($l['debit'] ?? 0), $lines)), 2);
         $totalCredit = round(array_sum(array_map(fn ($l) => (float) ($l['credit'] ?? 0), $lines)), 2);
 
@@ -156,11 +160,12 @@ class LedgerPostingService
             throw new InvalidArgumentException("Unbalanced manual journal entry: debit {$totalDebit} != credit {$totalCredit}");
         }
 
-        return DB::transaction(function () use ($company, $description, $date, $lines) {
+        return DB::transaction(function () use ($company, $description, $date, $lines, $autoReverseOn) {
             $entry = JournalEntry::create([
                 'company_id' => $company->id,
                 'entry_number' => $company->nextJournalNumber(),
                 'entry_date' => $date,
+                'auto_reverse_on' => $autoReverseOn,
                 'source_type' => 'manual',
                 'source_id' => 0,
                 'description' => $description,
@@ -187,7 +192,7 @@ class LedgerPostingService
      * Posts a mirrored reversing entry for a void/cancel action. Safe to
      * call even if nothing was posted originally (returns null).
      */
-    public function reverse(Company $company, string $sourceType, int $sourceId, string $description): ?JournalEntry
+    public function reverse(Company $company, string $sourceType, int $sourceId, string $description, ?\DateTimeInterface $date = null): ?JournalEntry
     {
         $original = JournalEntry::where('company_id', $company->id)
             ->where('source_type', $sourceType)
@@ -206,7 +211,7 @@ class LedgerPostingService
             'memo' => $line->memo,
         ])->all();
 
-        return $this->post($company, $sourceType.'_reversal', $sourceId, $description, now(), $lines);
+        return $this->post($company, $sourceType.'_reversal', $sourceId, $description, $date ?? now(), $lines);
     }
 
     /**

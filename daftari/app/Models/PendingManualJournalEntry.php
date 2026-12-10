@@ -16,7 +16,7 @@ class PendingManualJournalEntry extends Model
     use BelongsToCompany;
 
     protected $fillable = [
-        'company_id', 'entry_date', 'description', 'lines', 'total', 'status',
+        'company_id', 'entry_date', 'auto_reverse_on', 'description', 'lines', 'total', 'status',
         'journal_entry_id', 'created_by', 'approved_by', 'approved_at', 'rejection_reason',
     ];
 
@@ -24,6 +24,7 @@ class PendingManualJournalEntry extends Model
     {
         return [
             'entry_date' => 'date',
+            'auto_reverse_on' => 'date',
             'lines' => 'array',
             'approved_at' => 'datetime',
         ];

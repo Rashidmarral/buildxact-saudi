@@ -77,6 +77,7 @@ class ManualJournalEntryController extends Controller
 
         $data = $request->validate([
             'entry_date' => ['required', 'date'],
+            'auto_reverse_on' => ['nullable', 'date', 'after:entry_date'],
             'description' => ['required', 'string', 'max:500'],
             'lines' => ['required', 'array', 'min:2'],
             'lines.*.account_id' => ['required', Rule::exists('accounts', 'id')->where('company_id', $companyId)->where('is_active', true)],
@@ -117,6 +118,7 @@ class ManualJournalEntryController extends Controller
             $pending = PendingManualJournalEntry::create([
                 'company_id' => $companyId,
                 'entry_date' => $data['entry_date'],
+                'auto_reverse_on' => $data['auto_reverse_on'] ?? null,
                 'description' => $data['description'],
                 'lines' => $lines,
                 'total' => $totalDebit,
@@ -130,7 +132,13 @@ class ManualJournalEntryController extends Controller
         }
 
         try {
-            $entry = $ledger->postManual($company, $data['description'], Carbon::parse($data['entry_date']), $lines);
+            $entry = $ledger->postManual(
+                $company,
+                $data['description'],
+                Carbon::parse($data['entry_date']),
+                $lines,
+                ! empty($data['auto_reverse_on']) ? Carbon::parse($data['auto_reverse_on']) : null
+            );
         } catch (PeriodLockedException $e) {
             return back()->withInput()->withErrors(['entry_date' => $e->getMessage()]);
         } catch (InvalidArgumentException $e) {
@@ -196,7 +204,8 @@ class ManualJournalEntryController extends Controller
                     Auth::user()->company,
                     $locked->description,
                     Carbon::parse($locked->entry_date),
-                    $locked->lines
+                    $locked->lines,
+                    $locked->auto_reverse_on
                 );
 
                 $locked->update([

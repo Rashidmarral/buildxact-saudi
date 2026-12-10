@@ -9,6 +9,13 @@
     <div>
         <h2 class="text-lg font-semibold text-slate-900">{{ $journalEntry->entry_number }}</h2>
         <p class="text-sm text-slate-500 mt-1">{{ $journalEntry->description }}</p>
+        @if ($journalEntry->auto_reverse_on)
+            <p class="text-sm mt-1 {{ $journalEntry->auto_reversed_at ? 'text-slate-400' : 'text-amber-700' }}">
+                {{ $journalEntry->auto_reversed_at
+                    ? __('Auto-reversed (scheduled for :date).', ['date' => $journalEntry->auto_reverse_on->format('Y-m-d')])
+                    : __('Scheduled to auto-reverse on :date.', ['date' => $journalEntry->auto_reverse_on->format('Y-m-d')]) }}
+            </p>
+        @endif
         @if ($journalEntry->source_type !== 'manual')
             {{--
                 Posted entries are never edited or deleted directly — that

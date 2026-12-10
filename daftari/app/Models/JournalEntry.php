@@ -20,11 +20,12 @@ class JournalEntry extends Model
 
     protected $fillable = [
         'company_id', 'entry_number', 'entry_date', 'source_type', 'source_id', 'description', 'created_by',
+        'auto_reverse_on', 'auto_reversed_at',
     ];
 
     protected function casts(): array
     {
-        return ['entry_date' => 'date'];
+        return ['entry_date' => 'date', 'auto_reverse_on' => 'date', 'auto_reversed_at' => 'datetime'];
     }
 
     public function lines(): HasMany

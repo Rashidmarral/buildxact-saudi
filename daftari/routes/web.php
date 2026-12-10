@@ -151,6 +151,7 @@ use App\Http\Controllers\User\ReceiptTemplateController;
 use App\Http\Controllers\User\ReceiptVoucherController;
 use App\Http\Controllers\User\RecurringExpenseController;
 use App\Http\Controllers\User\RecurringInvoiceController;
+use App\Http\Controllers\User\AmortizationScheduleController;
 use App\Http\Controllers\User\RecurringJournalEntryController;
 use App\Http\Controllers\User\ReorderSuggestionController;
 use App\Http\Controllers\User\RepairShop\RepairJobController;
@@ -566,6 +567,10 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
         Route::post('recurring-journal-entries/{recurringJournalEntry}/pause', [RecurringJournalEntryController::class, 'pause'])->name('recurring-journal-entries.pause');
         Route::post('recurring-journal-entries/{recurringJournalEntry}/resume', [RecurringJournalEntryController::class, 'resume'])->name('recurring-journal-entries.resume');
         Route::get('ledger', [JournalController::class, 'ledger'])->name('ledger.index');
+
+        Route::resource('amortization-schedules', AmortizationScheduleController::class)->only(['index', 'create', 'store', 'show']);
+        Route::post('amortization-schedules/{amortizationSchedule}/post-due', [AmortizationScheduleController::class, 'postDue'])->name('amortization-schedules.post-due');
+        Route::post('amortization-schedules/{amortizationSchedule}/cancel', [AmortizationScheduleController::class, 'cancel'])->name('amortization-schedules.cancel');
 
         Route::resource('fx-revaluations', FxRevaluationController::class)->only(['index', 'create', 'store', 'show']);
 
