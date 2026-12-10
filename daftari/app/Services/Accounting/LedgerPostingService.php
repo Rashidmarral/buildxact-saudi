@@ -811,7 +811,7 @@ class LedgerPostingService
         $settlesInvoices = $voucher->invoice_id || $voucher->allocations()->exists();
 
         $counterpart = $voucher->counterAccount
-            ?? ($voucher->settles_opening_balance && $voucher->client
+            ?? (($voucher->settles_opening_balance || $voucher->is_customer_deposit) && $voucher->client
                 ? $voucher->client->glAccount()
                 : null)
             ?? ($settlesInvoices

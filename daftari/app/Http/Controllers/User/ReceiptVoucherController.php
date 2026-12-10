@@ -200,6 +200,16 @@ class ReceiptVoucherController extends Controller
             $data['invoice_id'] = null;
         }
 
+        $isDeposit = $request->boolean('is_customer_deposit');
+        if ($isDeposit) {
+            if ($data['party_type'] !== 'customer' || empty($data['client_id'])) {
+                return back()->withErrors(['is_customer_deposit' => __('A customer deposit must be received from a customer.')])->withInput();
+            }
+            if (! empty($data['invoice_id']) || ! empty($allocations) || ! empty($data['counter_account_id']) || $request->boolean('settles_opening_balance')) {
+                return back()->withErrors(['is_customer_deposit' => __('A customer deposit cannot also be linked to an invoice, settle an opening balance or use a custom account.')])->withInput();
+            }
+        }
+
         $settlesOpening = $request->boolean('settles_opening_balance');
         if ($settlesOpening) {
             $party = $data['party_type'] === 'customer' ? \App\Models\Client::find($data['client_id'] ?? 0) : null;
@@ -214,7 +224,7 @@ class ReceiptVoucherController extends Controller
         // until approvePending() explicitly runs it.
         $requiresApproval = $company->receiptVoucherRequiresApproval((float) $data['amount']);
 
-        $voucher = DB::transaction(function () use ($data, $allocations, $ledger, $company, $requiresApproval, $settlesOpening) {
+        $voucher = DB::transaction(function () use ($data, $allocations, $ledger, $company, $requiresApproval, $settlesOpening, $isDeposit) {
             $voucher = ReceiptVoucher::create([
                 'bank_account_id' => $data['bank_account_id'],
                 'project_id' => $data['project_id'] ?? null,
@@ -226,6 +236,7 @@ class ReceiptVoucherController extends Controller
                 'invoice_id' => $data['invoice_id'] ?? null,
                 'invoice_payment_id' => null,
                 'settles_opening_balance' => $settlesOpening,
+                'is_customer_deposit' => $isDeposit,
                 'created_by' => Auth::id(),
                 'voucher_number' => $company->nextReceiptNumber(),
                 'date' => $data['date'],

@@ -171,12 +171,13 @@ class ClientStatementController extends Controller
         // closing balance would never come down.
         if ($currency === $company->currency) {
             $openingReceipts = \App\Models\ReceiptVoucher::where('client_id', $client->id)
-                ->where('settles_opening_balance', true)->where('status', 'issued')->orderBy('date')->get();
+                ->where(fn ($q) => $q->where('settles_opening_balance', true)->orWhere('is_customer_deposit', true))
+                ->where('status', 'issued')->orderBy('date')->get();
 
             foreach ($openingReceipts as $voucher) {
                 $this->foldLine($voucher->date, 0.0, (float) $voucher->amount, $period, $openingBalance, $ledgerRows, [
                     'reference' => $voucher->voucher_number,
-                    'description' => __('Payment received against opening balance'),
+                    'description' => $voucher->is_customer_deposit ? __('Customer deposit received') : __('Payment received against opening balance'),
                 ]);
 
                 if ($voucher->date->gte($period['from']) && $voucher->date->lte($period['to'])) {
@@ -184,7 +185,7 @@ class ClientStatementController extends Controller
                         'reference' => $voucher->voucher_number,
                         'date' => $voucher->date,
                         'method' => $voucher->method,
-                        'invoice_number' => __('Opening balance'),
+                        'invoice_number' => $voucher->is_customer_deposit ? __('Deposit') : __('Opening balance'),
                         'amount' => (float) $voucher->amount,
                     ]);
                 }

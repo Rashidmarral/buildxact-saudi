@@ -28,6 +28,12 @@
     </div>
 @endif
 
+@if (($deposits = $client->customerDepositsTotal()) > 0)
+    <div class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-3 text-sm text-emerald-800">
+        {{ __('Customer deposits held on account: :amount (not yet income — deducted from what this client owes).', ['amount' => number_format($deposits, 2)]) }}
+    </div>
+@endif
+
 @if ((float) $client->credit_limit > 0)
     @php
         $exposure = $client->receivableExposure();

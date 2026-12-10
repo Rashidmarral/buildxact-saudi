@@ -104,7 +104,7 @@ class Client extends Model
             ->get()
             ->sum(fn (Invoice $i) => $i->balanceDue() * ((float) $i->exchange_rate ?: 1.0));
 
-        return round($total + max(0.0, $this->openingBalanceOutstanding()), 2);
+        return round($total + max(0.0, $this->openingBalanceOutstanding()) - $this->customerDepositsTotal(), 2);
     }
 
     /**
@@ -144,6 +144,13 @@ class Client extends Model
         }
 
         return max(0.0, round($initial - $this->openingBalanceSettled(), 2));
+    }
+
+    /** Money received from this client on account that no invoice has claimed — a credit on their receivable, not income. */
+    public function customerDepositsTotal(): float
+    {
+        return round((float) ReceiptVoucher::withoutGlobalScopes()->where('client_id', $this->id)
+            ->where('is_customer_deposit', true)->whereIn('status', ['issued', 'pending_approval'])->sum('amount'), 2);
     }
 
     public function openingBalanceSettled(): float

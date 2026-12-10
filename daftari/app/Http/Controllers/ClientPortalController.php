@@ -124,10 +124,10 @@ class ClientPortalController extends Controller
             ]);
         }
 
-        foreach (\App\Models\ReceiptVoucher::withoutGlobalScopes()->where('client_id', $client->id)->where('settles_opening_balance', true)->where('status', 'issued')->get() as $voucher) {
+        foreach (\App\Models\ReceiptVoucher::withoutGlobalScopes()->where('client_id', $client->id)->where(fn ($q) => $q->where('settles_opening_balance', true)->orWhere('is_customer_deposit', true))->where('status', 'issued')->get() as $voucher) {
             $entries->push((object) [
                 'date' => $voucher->date,
-                'description' => __('Payment received against opening balance'),
+                'description' => $voucher->is_customer_deposit ? __('Customer deposit received') : __('Payment received against opening balance'),
                 'debit' => 0,
                 'credit' => (float) $voucher->amount,
             ]);

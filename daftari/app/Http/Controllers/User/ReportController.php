@@ -2513,7 +2513,9 @@ class ReportController extends Controller
                 'total' => (float) $invoices->sum(fn (Invoice $i) => $i->balanceDue()),
             ]);
 
-        return $this->withOpeningBalances($rows, Client::where('initial_balance', '!=', 0)->get())
+        $depositClientIds = \App\Models\ReceiptVoucher::where('is_customer_deposit', true)->whereIn('status', ['issued', 'pending_approval'])->pluck('client_id');
+
+        return $this->withOpeningBalances($rows, Client::where('initial_balance', '!=', 0)->orWhereIn('id', $depositClientIds)->get())
             ->sortByDesc('total')
             ->values();
     }
@@ -2533,6 +2535,16 @@ class ReportController extends Controller
             $amount = $party->openingBalanceOutstanding();
             $due = $party->initial_balance_date ?? $party->created_at;
             $buckets = $this->bucketBalances([$party], fn () => $due->copy(), fn () => $amount);
+
+            // Unapplied customer deposits sit on the receivable as a credit,
+            // so the aging has to carry them too or it stops agreeing with
+            // the control account. Shown in the current bucket.
+            if ($party instanceof Client && ($deposits = $party->customerDepositsTotal()) > 0) {
+                $depositBuckets = $this->bucketBalances([$party], fn () => now(), fn () => -$deposits);
+                $buckets = array_map(fn ($k) => $buckets[$k] + $depositBuckets[$k], array_combine(array_keys($buckets), array_keys($buckets)));
+                $amount -= $deposits;
+            }
+
             $existing = $rows->get($party->id);
 
             $rows->put($party->id, [
