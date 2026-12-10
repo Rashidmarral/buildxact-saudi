@@ -149,8 +149,12 @@ class Client extends Model
     /** Money received from this client on account that no invoice has claimed — a credit on their receivable, not income. */
     public function customerDepositsTotal(): float
     {
-        return round((float) ReceiptVoucher::withoutGlobalScopes()->where('client_id', $this->id)
-            ->where('is_customer_deposit', true)->whereIn('status', ['issued', 'pending_approval'])->sum('amount'), 2);
+        $vouchers = ReceiptVoucher::withoutGlobalScopes()->where('client_id', $this->id)
+            ->where('is_customer_deposit', true)->whereIn('status', ['issued', 'pending_approval']);
+        $applied = CustomerDepositApplication::withoutGlobalScopes()
+            ->whereIn('receipt_voucher_id', (clone $vouchers)->select('id'))->sum('amount');
+
+        return round((float) $vouchers->sum('amount') - (float) $applied, 2);
     }
 
     public function openingBalanceSettled(): float

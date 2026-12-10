@@ -596,6 +596,10 @@ class ReceiptVoucherController extends Controller
             return back()->with('status', __('This cheque has already cleared and moved real money out of the holding account — voiding it now would leave that reclass entry orphaned. Post a manual journal entry for a correction instead.'));
         }
 
+        if ($receiptVoucher->is_customer_deposit && $receiptVoucher->depositApplications()->exists()) {
+            return back()->with('status', __('Part of this deposit has already been applied to an invoice — remove those applications first.'));
+        }
+
         DB::transaction(function () use ($receiptVoucher, $ledger) {
             if ($receiptVoucher->invoice_payment_id && $receiptVoucher->invoice) {
                 $invoice = $receiptVoucher->invoice;

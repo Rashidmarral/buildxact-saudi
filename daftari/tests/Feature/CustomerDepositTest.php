@@ -7,6 +7,8 @@ use App\Models\AccountMapping;
 use App\Models\BankAccount;
 use App\Models\Client;
 use App\Models\Company;
+use App\Models\Invoice;
+use App\Models\InvoiceItem;
 use App\Models\JournalEntry;
 use App\Models\ReceiptVoucher;
 use App\Models\User;
@@ -74,5 +76,67 @@ class CustomerDepositTest extends TestCase
         $this->assertSame(500.0, $client->fresh()->receivableExposure());
         $this->get(route('app.client-statements.show', $client))->assertOk()->assertSee('Customer deposit');
         $this->get(route('app.reports.aging', ['type' => 'receivable']))->assertOk();
+    }
+
+    private function sentInvoice(Company $company, Client $client, float $price): Invoice
+    {
+        $invoice = Invoice::create(['company_id' => $company->id, 'client_id' => $client->id, 'invoice_number' => 'INV-D-'.uniqid(), 'type' => 'standard', 'status' => 'sent', 'issue_date' => now(), 'due_date' => now()->addDays(30), 'currency' => 'SAR', 'exchange_rate' => 1, 'amount_paid' => 0]);
+        $line = new InvoiceItem(['invoice_id' => $invoice->id, 'description' => 'Work', 'quantity' => 1, 'unit_price' => $price, 'vat_rate' => 0, 'sort_order' => 0]);
+        $line->recalculate();
+        $line->save();
+        $invoice->recalculateTotals();
+
+        return $invoice->fresh();
+    }
+
+    public function test_applying_a_deposit_settles_the_invoice_without_new_journals_and_can_be_removed(): void
+    {
+        [$company, $owner, $client, $bank] = $this->setUpAll();
+        $this->actingAs($owner)->post(route('app.receipt-vouchers.store'), $this->payload($client, $bank, ['is_customer_deposit' => '1', 'amount' => 600]));
+        $voucher = ReceiptVoucher::firstOrFail();
+        $invoice = $this->sentInvoice($company, $client, 1000);
+        $journalsBefore = JournalEntry::count();
+
+        $this->post(route('app.invoices.deposits.store', $invoice), ['receipt_voucher_id' => $voucher->id, 'amount' => 400])->assertSessionHasNoErrors();
+
+        $this->assertSame(600.0, $invoice->fresh()->balanceDue());
+        $this->assertSame('partially_paid', $invoice->fresh()->status);
+        $this->assertSame(200.0, $voucher->fresh()->depositRemaining());
+        $this->assertSame(200.0, $client->fresh()->customerDepositsTotal());
+        $this->assertSame($journalsBefore, JournalEntry::count());
+
+        $this->post(route('app.invoices.deposits.store', $invoice), ['receipt_voucher_id' => $voucher->id, 'amount' => 300])->assertSessionHasErrors('deposit');
+
+        $this->post(route('app.invoices.deposits.store', $invoice), ['receipt_voucher_id' => $voucher->id, 'amount' => 200])->assertSessionHasNoErrors();
+        $this->assertSame(0.0, $client->fresh()->customerDepositsTotal());
+
+        $application = \App\Models\CustomerDepositApplication::first();
+        $this->delete(route('app.invoices.deposits.destroy', [$invoice, $application]))->assertSessionHasNoErrors();
+        $this->assertSame(800.0, $invoice->fresh()->balanceDue()); // the 400 application was the first row, so 600 - 200 returns to 800
+    }
+
+    public function test_full_application_marks_paid_and_a_used_deposit_cannot_be_voided(): void
+    {
+        [$company, $owner, $client, $bank] = $this->setUpAll();
+        $this->actingAs($owner)->post(route('app.receipt-vouchers.store'), $this->payload($client, $bank, ['is_customer_deposit' => '1', 'amount' => 1000]));
+        $voucher = ReceiptVoucher::firstOrFail();
+        $invoice = $this->sentInvoice($company, $client, 1000);
+
+        $this->post(route('app.invoices.deposits.store', $invoice), ['receipt_voucher_id' => $voucher->id, 'amount' => 1000])->assertSessionHasNoErrors();
+        $this->assertSame('paid', $invoice->fresh()->status);
+
+        $this->post(route('app.receipt-vouchers.void', $voucher));
+        $this->assertSame('issued', $voucher->fresh()->status);
+        $this->get(route('app.invoices.show', $invoice))->assertOk()->assertSee('Customer deposits');
+    }
+
+    public function test_another_clients_deposit_cannot_be_used(): void
+    {
+        [$company, $owner, $client, $bank] = $this->setUpAll();
+        $other = Client::create(['company_id' => $company->id, 'name' => 'Other']);
+        $this->actingAs($owner)->post(route('app.receipt-vouchers.store'), $this->payload($other, $bank, ['is_customer_deposit' => '1', 'amount' => 500]));
+        $invoice = $this->sentInvoice($company, $client, 1000);
+
+        $this->post(route('app.invoices.deposits.store', $invoice), ['receipt_voucher_id' => ReceiptVoucher::firstOrFail()->id, 'amount' => 100])->assertSessionHasErrors('deposit');
     }
 }

@@ -342,6 +342,7 @@
         </table>
     @endif
 
+    @include('user.invoices.partials.apply-deposit')
     @include('user.invoices.partials.write-off')
 
     @if ($availableAdvancePortions->isNotEmpty() && $invoice->balanceDue() > 0)

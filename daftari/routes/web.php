@@ -102,6 +102,7 @@ use App\Http\Controllers\User\IncomeController;
 use App\Http\Controllers\User\IncomeTaxController;
 use App\Http\Controllers\User\InventoryController;
 use App\Http\Controllers\User\InvoiceController;
+use App\Http\Controllers\User\CustomerDepositApplicationController;
 use App\Http\Controllers\User\InvoiceWriteOffController;
 use App\Http\Controllers\User\InvoiceTemplateController;
 use App\Http\Controllers\User\ItemController;
@@ -368,6 +369,8 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
         Route::post('invoices/{invoice}/approve', [InvoiceController::class, 'approve'])->name('invoices.approve');
         Route::post('invoices/{invoice}/reject', [InvoiceController::class, 'reject'])->name('invoices.reject');
         Route::post('invoices/{invoice}/cancel', [InvoiceController::class, 'cancel'])->name('invoices.cancel');
+        Route::post('invoices/{invoice}/deposits', [CustomerDepositApplicationController::class, 'store'])->name('invoices.deposits.store');
+        Route::delete('invoices/{invoice}/deposits/{application}', [CustomerDepositApplicationController::class, 'destroy'])->name('invoices.deposits.destroy');
         Route::post('invoices/{invoice}/write-offs', [InvoiceWriteOffController::class, 'store'])->name('invoices.write-offs.store');
         Route::post('invoices/{invoice}/write-offs/{writeOff}/reverse', [InvoiceWriteOffController::class, 'reverse'])->name('invoices.write-offs.reverse');
         Route::post('invoices/{invoice}/payments', [InvoiceController::class, 'storePayment'])->name('invoices.payments.store');

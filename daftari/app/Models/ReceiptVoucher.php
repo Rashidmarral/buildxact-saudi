@@ -112,4 +112,15 @@ class ReceiptVoucher extends Model
 
         return __('Invoice :number', ['number' => $this->invoice->invoice_number]).($items ? ' — '.$items : '');
     }
+
+    public function depositApplications(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(CustomerDepositApplication::class);
+    }
+
+    /** What is still unapplied on a customer deposit. */
+    public function depositRemaining(): float
+    {
+        return round((float) $this->amount - (float) $this->depositApplications()->sum('amount'), 2);
+    }
 }

@@ -400,6 +400,16 @@ class Invoice extends Model
         return round((float) $this->total - $this->creditedTotal(), 2);
     }
 
+    public function depositApplications(): HasMany
+    {
+        return $this->hasMany(CustomerDepositApplication::class);
+    }
+
+    public function depositAppliedTotal(): float
+    {
+        return (float) $this->depositApplications->sum('amount');
+    }
+
     public function advanceCreditApplications(): HasMany
     {
         return $this->hasMany(AdvanceCreditApplication::class);
@@ -565,7 +575,7 @@ class Invoice extends Model
      */
     public function balanceDue(): float
     {
-        return round((float) $this->total - (float) $this->amount_paid - $this->creditedTotal() - $this->writtenOffTotal() - $this->advanceCreditAppliedTotal() - $this->prepaymentAppliedTotal(), 2);
+        return round((float) $this->total - (float) $this->amount_paid - $this->creditedTotal() - $this->writtenOffTotal() - $this->depositAppliedTotal() - $this->advanceCreditAppliedTotal() - $this->prepaymentAppliedTotal(), 2);
     }
 
     public function isFullyPaid(): bool
