@@ -854,6 +854,14 @@ class InvoiceController extends Controller
             return back()->withErrors(['invoice' => __('This invoice has been cleared/reported to ZATCA and cannot be cancelled directly — issue a credit note instead, which correctly notifies ZATCA of the adjustment.')]);
         }
 
+        // Phase 1 issuance (QR on a tax invoice) has no ZATCA log to lock
+        // on, but an issued tax invoice still can't just vanish — the
+        // lawful correction is a credit note.
+        if ($invoice->company->zatca_integration_mode === \App\Models\Company::ZATCA_MODE_PHASE1
+            && $invoice->status !== 'pending_approval') {
+            return back()->withErrors(['invoice' => __('An issued tax invoice cannot be cancelled directly — issue a credit note instead.')]);
+        }
+
         if ($blocked = $this->blockedByMissingSeniorApproval()) {
             return $blocked;
         }

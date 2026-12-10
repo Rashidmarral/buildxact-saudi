@@ -36,7 +36,7 @@ class InvoiceApprovalChainAndSeniorVoidGuardTest extends TestCase
 
     private function makeCompany(): Company
     {
-        $company = Company::create(['name' => 'Chain Invoicing Co.', 'slug' => 'cic-'.uniqid(), 'status' => 'active', 'currency' => 'SAR']);
+        $company = Company::create(['name' => 'Chain Invoicing Co.', 'slug' => 'cic-'.uniqid(), 'status' => 'active', 'currency' => 'SAR', 'zatca_integration_mode' => 'disabled']);
         Account::seedSystemAccounts($company->id);
         AccountMapping::seedDefaults($company->id);
 

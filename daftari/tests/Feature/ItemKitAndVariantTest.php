@@ -30,7 +30,7 @@ class ItemKitAndVariantTest extends TestCase
 
     private function makeCompany(): Company
     {
-        $company = Company::create(['name' => 'Bundle Co.', 'slug' => 'bundle-'.uniqid()]);
+        $company = Company::create(['name' => 'Bundle Co.', 'slug' => 'bundle-'.uniqid(), 'zatca_integration_mode' => 'disabled']);
         Account::seedSystemAccounts($company->id);
         AccountMapping::seedDefaults($company->id);
 

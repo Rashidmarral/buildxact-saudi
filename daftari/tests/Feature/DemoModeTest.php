@@ -118,7 +118,7 @@ class DemoModeTest extends TestCase
 
     public function test_a_void_style_action_still_works_for_a_regular_company(): void
     {
-        $company = $this->makeCompany(['is_demo' => false]);
+        $company = $this->makeCompany(['is_demo' => false, 'zatca_integration_mode' => 'disabled']);
         $owner = $this->makeOwner($company);
         $client = Client::create(['company_id' => $company->id, 'name' => 'Real Client', 'vat_number' => '300012345600003']);
         $invoice = Invoice::create([
