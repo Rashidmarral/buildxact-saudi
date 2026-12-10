@@ -189,6 +189,25 @@ class LedgerPostingService
     }
 
     /**
+     * Bad-debt write-off: Dr the chosen expense account / Cr the client's
+     * receivable, for the written-off amount in base currency.
+     */
+    public function postInvoiceWriteOff(\App\Models\InvoiceWriteOff $writeOff): ?JournalEntry
+    {
+        $invoice = $writeOff->invoice()->with('client', 'company')->first();
+        $company = $invoice->company;
+        $ar = $this->receivableAccount($company, $invoice->client, $invoice->branch_id);
+        $this->requireAccounts(['ACCOUNTS_RECEIVABLE' => $ar], 'bad debt write-off');
+        $base = round((float) $writeOff->amount * ((float) $invoice->exchange_rate ?: 1.0), 2);
+        $memo = __('Bad debt write-off — invoice :number', ['number' => $invoice->invoice_number]);
+
+        return $this->post($company, 'invoice_write_off', $writeOff->id, $memo, $writeOff->written_off_on, [
+            ['account_id' => $writeOff->expense_account_id, 'debit' => $base, 'credit' => 0, 'memo' => $memo],
+            ['account_id' => $ar->id, 'debit' => 0, 'credit' => $base, 'memo' => $memo],
+        ]);
+    }
+
+    /**
      * Posts a mirrored reversing entry for a void/cancel action. Safe to
      * call even if nothing was posted originally (returns null).
      */

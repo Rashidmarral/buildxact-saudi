@@ -342,6 +342,8 @@
         </table>
     @endif
 
+    @include('user.invoices.partials.write-off')
+
     @if ($availableAdvancePortions->isNotEmpty() && $invoice->balanceDue() > 0)
         <form method="POST" action="{{ route('app.advance-credits.apply', $invoice) }}" class="flex flex-wrap items-end gap-3">
             @csrf

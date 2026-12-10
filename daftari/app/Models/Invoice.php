@@ -353,6 +353,17 @@ class Invoice extends Model
         return $this->items->sum(fn (InvoiceItem $item) => $item->remainingQuantity()) > 0.004;
     }
 
+    public function writeOffs(): HasMany
+    {
+        return $this->hasMany(InvoiceWriteOff::class);
+    }
+
+    /** Active bad-debt write-offs, in the invoice's own currency. */
+    public function writtenOffTotal(): float
+    {
+        return (float) $this->writeOffs->where('status', 'active')->sum('amount');
+    }
+
     public function creditNotes(): HasMany
     {
         return $this->hasMany(CreditNote::class);
@@ -554,7 +565,7 @@ class Invoice extends Model
      */
     public function balanceDue(): float
     {
-        return round((float) $this->total - (float) $this->amount_paid - $this->creditedTotal() - $this->advanceCreditAppliedTotal() - $this->prepaymentAppliedTotal(), 2);
+        return round((float) $this->total - (float) $this->amount_paid - $this->creditedTotal() - $this->writtenOffTotal() - $this->advanceCreditAppliedTotal() - $this->prepaymentAppliedTotal(), 2);
     }
 
     public function isFullyPaid(): bool
