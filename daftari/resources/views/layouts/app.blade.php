@@ -277,6 +277,7 @@
                     <div class="ms-6 mt-1 space-y-0.5 border-s border-white/5 ps-3">
                         @include('partials.nav-subitem', ['route' => 'app.reports.sales', 'label' => __('Sales Report')])
                         @include('partials.nav-subitem', ['route' => 'app.reports.purchase-sale-summary', 'label' => __('Purchase & Sale Summary')])
+                        @include('partials.nav-subitem', ['route' => 'app.reports.cash-forecast', 'label' => __('Cash Flow Forecast')])
                         @include('partials.nav-subitem', ['route' => 'app.consolidation.index', 'label' => __('Consolidation')])
                         @include('partials.nav-subitem', ['route' => 'app.reports.income-statement', 'label' => __('Income Statement (P&L)')])
                         @include('partials.nav-subitem', ['route' => 'app.reports.profit-loss', 'label' => __('Profit & Loss (Simple)')])

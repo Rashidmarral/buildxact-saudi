@@ -102,6 +102,7 @@ use App\Http\Controllers\User\IncomeController;
 use App\Http\Controllers\User\IncomeTaxController;
 use App\Http\Controllers\User\InventoryController;
 use App\Http\Controllers\User\InvoiceController;
+use App\Http\Controllers\User\CashFlowForecastController;
 use App\Http\Controllers\User\ConsolidationController;
 use App\Http\Controllers\User\CustomerDepositApplicationController;
 use App\Http\Controllers\User\InvoiceWriteOffController;
@@ -466,6 +467,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
     });
 
     Route::middleware('permission:reports')->prefix('reports')->name('reports.')->group(function () {
+        Route::get('cash-forecast', [CashFlowForecastController::class, 'index'])->name('cash-forecast');
         Route::get('vat', [ReportController::class, 'vat'])->name('vat')->middleware('feature:vat_return_report');
         Route::middleware('feature:vat_return_report')->prefix('vat-returns')->name('vat-returns.')->group(function () {
             Route::get('/', [VatReturnPeriodController::class, 'index'])->name('index');
