@@ -25,6 +25,7 @@ Schedule::command('zatca:sync-invoices --frequency=daily')->daily()->withoutOver
 Schedule::command('zatca:sync-invoices --frequency=weekly')->weekly()->withoutOverlapping();
 
 Schedule::command('invoices:send-overdue-reminders')->dailyAt('08:00')->withoutOverlapping();
+Schedule::command('invoices:apply-late-fees')->dailyAt('08:10')->withoutOverlapping();
 Schedule::command('quotations:expire')->dailyAt('00:15')->withoutOverlapping();
 Schedule::command('invoices:generate-recurring')->dailyAt('06:00')->withoutOverlapping();
 Schedule::command('expenses:generate-recurring')->dailyAt('06:15')->withoutOverlapping();

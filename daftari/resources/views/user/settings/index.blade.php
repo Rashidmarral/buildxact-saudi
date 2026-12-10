@@ -144,6 +144,17 @@
                     <input type="number" min="0" max="365" name="default_payment_terms_days" value="{{ old('default_payment_terms_days', $company->default_payment_terms_days) }}" placeholder="30" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
                     <p class="text-xs text-slate-400 mt-1">{{ __('Used to suggest a due date on new invoices — e.g. 30 for Net 30. A client can override this on their own record.') }}</p>
                 </div>
+                <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-3">
+                    <input type="hidden" name="late_fee_enabled" value="0">
+                    <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="late_fee_enabled" value="1" class="rounded border-slate-300" @checked(old('late_fee_enabled', $company->late_fee_enabled))> {{ __('Charge a late payment fee on overdue invoices') }}</label>
+                    <div class="grid sm:grid-cols-4 gap-3">
+                        <select name="late_fee_type" class="rounded-lg border border-slate-200"><option value="fixed" @selected(old('late_fee_type', $company->late_fee_type) === 'fixed')>{{ __('Fixed amount') }}</option><option value="percent" @selected(old('late_fee_type', $company->late_fee_type) === 'percent')>{{ __('% of balance') }}</option></select>
+                        <input type="number" step="0.01" min="0" name="late_fee_value" value="{{ old('late_fee_value', $company->late_fee_value) }}" placeholder="{{ __('Fee') }}" class="rounded-lg border border-slate-200">
+                        <input type="number" min="0" max="365" name="late_fee_grace_days" value="{{ old('late_fee_grace_days', $company->late_fee_grace_days) }}" placeholder="{{ __('Grace days') }}" class="rounded-lg border border-slate-200">
+                        <input type="number" step="0.01" min="0" max="100" name="late_fee_vat_rate" value="{{ old('late_fee_vat_rate', $company->late_fee_vat_rate) }}" placeholder="{{ __('VAT %') }}" class="rounded-lg border border-slate-200">
+                    </div>
+                    <p class="text-xs text-slate-400">{{ __('Once an invoice is overdue by the grace days, one DRAFT fee invoice is created for the client to review and send. Only one fee is ever raised per invoice.') }}</p>
+                </div>
                 <div>
                     <label class="block text-sm font-medium text-slate-700">{{ __('Primary customer type') }}</label>
                     <select name="primary_customer_type" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
