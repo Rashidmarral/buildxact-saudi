@@ -52,6 +52,7 @@ use App\Http\Controllers\Site\PartnerController as SitePartnerController;
 use App\Http\Controllers\Site\SetupPackageController;
 use App\Http\Controllers\Site\ToolsController;
 use App\Http\Controllers\User\AccountController;
+use App\Http\Controllers\User\JournalImportController;
 use App\Http\Controllers\User\AccountMergeController;
 use App\Http\Controllers\User\AccountingHealthController;
 use App\Http\Controllers\User\ActivityLogController as UserActivityLogController;
@@ -544,6 +545,9 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
 
         Route::prefix('journals')->name('journals.')->group(function () {
             Route::get('/', [JournalController::class, 'index'])->name('index');
+            Route::get('import', [JournalImportController::class, 'show'])->name('import');
+            Route::post('import', [JournalImportController::class, 'import'])->name('import.store');
+            Route::get('import/template', [JournalImportController::class, 'template'])->name('import.template');
             Route::get('manual/create', [ManualJournalEntryController::class, 'create'])->name('manual.create');
             Route::post('manual', [ManualJournalEntryController::class, 'store'])->name('manual.store');
             // Audit finding GL-6 — must come before the {journalEntry}

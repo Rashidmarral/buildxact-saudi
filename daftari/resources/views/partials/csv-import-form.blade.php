@@ -3,11 +3,11 @@
     @if (session('import_result'))
         @php $result = session('import_result'); @endphp
         <div class="mb-5 rounded-lg border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800">
-            {{ __(':imported of :total row(s) imported.', ['imported' => $result['imported'], 'total' => $result['total']]) }}
+            {{ __(':imported of :total :label imported.', ['imported' => $result['imported'], 'total' => $result['total'], 'label' => $result['label'] ?? __('row(s)')]) }}
         </div>
         @if (! empty($result['errors']))
             <div class="mb-5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
-                <p class="font-semibold mb-1">{{ __('Some rows were skipped:') }}</p>
+                <p class="font-semibold mb-1">{{ __('Please review:') }}</p>
                 <ul class="list-disc ps-4 space-y-0.5">
                     @foreach ($result['errors'] as $error)
                         <li>{{ $error }}</li>
