@@ -108,4 +108,35 @@ class BankRuleTest extends TestCase
         $this->delete(route('app.bank-rules.destroy', $rule));
         $this->assertSame(0, BankRule::count());
     }
+
+    public function test_a_statement_line_can_be_split_across_accounts(): void
+    {
+        [$company, , $bank, $recon, $fees] = $this->setUpAll();
+        $vat = Account::create(['company_id' => $company->id, 'code' => '6998', 'name' => 'Fee VAT', 'type' => 'expense', 'normal_balance' => 'debit', 'is_active' => true]);
+        $line = $this->line($recon, 'CHARGES', -115);
+
+        $this->get(route('app.bank-statement-lines.split', $line))->assertOk();
+        $this->post(route('app.bank-statement-lines.split.store', $line), ['splits' => [
+            ['account_id' => $fees->id, 'amount' => 100], ['account_id' => $vat->id, 'amount' => 15],
+        ]])->assertSessionHasNoErrors();
+
+        $entry = JournalEntry::where('source_type', 'manual')->firstOrFail();
+        $this->assertSame(115.0, $entry->totalDebit());
+        $this->assertSame(115.0, $entry->totalCredit());
+        $this->assertCount(3, $entry->lines);
+        $this->assertSame('journal_entry_line', $line->fresh()->matched_type);
+        $this->assertSame($bank->fresh()->glAccount()->id, $entry->lines->firstWhere('credit', '>', 0)->account_id);
+    }
+
+    public function test_split_must_total_the_line_amount(): void
+    {
+        [, , , $recon, $fees] = $this->setUpAll();
+        $line = $this->line($recon, 'CHARGES', -115);
+
+        $this->post(route('app.bank-statement-lines.split.store', $line), ['splits' => [
+            ['account_id' => $fees->id, 'amount' => 100], ['account_id' => $fees->id, 'amount' => 10],
+        ]])->assertSessionHasErrors('splits');
+        $this->assertSame(0, JournalEntry::where('source_type', 'manual')->count());
+        $this->assertNull($line->fresh()->matched_type);
+    }
 }

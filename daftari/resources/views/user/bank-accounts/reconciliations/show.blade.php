@@ -141,6 +141,7 @@
                                 @endunless
                             @elseif (! $isDone)
                                 <div class="flex flex-col items-end gap-1">
+                                    <a href="{{ route('app.bank-statement-lines.split', $line) }}" class="text-xs font-semibold text-brand-700 hover:underline">{{ __('Split / post to accounts') }}</a>
                                     <form method="POST" action="{{ route('app.bank-statement-lines.match', $line) }}" class="inline-flex flex-wrap items-center justify-end gap-1 max-w-[180px]">
                                         @csrf
                                         <select name="matched_id_composite" onchange="this.form.matched_type.value=this.value.split(':')[0]; this.form.matched_id.value=this.value.split(':')[1];" class="w-full max-w-[160px] rounded-lg border border-slate-200 text-xs focus:border-brand-500 focus:ring-brand-500">
