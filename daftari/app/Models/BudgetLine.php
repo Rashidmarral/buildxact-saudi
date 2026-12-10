@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class BudgetLine extends Model
 {
-    protected $fillable = ['budget_id', 'account_id', 'amount'];
+    protected $fillable = ['budget_id', 'account_id', 'amount', 'alert_level'];
 
     public function budget(): BelongsTo
     {
