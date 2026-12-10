@@ -82,6 +82,12 @@
             </div>
 
             <div>
+                <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Credit limit') }}</label>
+                <input type="number" step="0.01" min="0" name="credit_limit" value="{{ old('credit_limit', $supplier->credit_limit) }}" placeholder="{{ __('No limit') }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+                <p class="text-xs text-slate-500 mt-1">{{ __('The most this supplier lets you owe them. You are warned when a posted bill takes you over it.') }}</p>
+            </div>
+
+            <div>
                 <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Initial balance') }}</label>
                 <input type="number" step="0.01" name="initial_balance" value="{{ old('initial_balance', $supplier->initial_balance ?? 0) }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
                 <label class="block text-sm font-medium text-slate-700 mt-2">{{ __('Balance as of') }}</label>

@@ -18,7 +18,7 @@ class Supplier extends Model
 
     protected $fillable = [
         'company_id', 'supplier_code', 'type', 'name', 'name_ar', 'contact_name', 'vat_number',
-        'cr_number', 'initial_balance', 'initial_balance_date', 'email', 'phone', 'mobile', 'address_line_1',
+        'cr_number', 'initial_balance', 'initial_balance_date', 'credit_limit', 'email', 'phone', 'mobile', 'address_line_1',
         'address_line_2', 'district', 'city', 'postal_code', 'additional_number', 'short_address', 'state', 'country', 'notes',
         'is_resident', 'lead_source', 'next_follow_up_date', 'last_contacted_at', 'lock_date',
         // Not set from form input — only ever written by glAccount()
@@ -31,6 +31,7 @@ class Supplier extends Model
         return [
             'initial_balance' => 'decimal:2',
             'initial_balance_date' => 'date',
+            'credit_limit' => 'decimal:2',
             'is_resident' => 'boolean',
             'next_follow_up_date' => 'date',
             'last_contacted_at' => 'datetime',
@@ -71,6 +72,29 @@ class Supplier extends Model
      * payment vouchers flagged as settling it. A credit (negative) opening
      * balance is returned unchanged — only a positive one can be paid down.
      */
+    /** What we currently owe this supplier in base currency: posted bills' unpaid balances plus any unsettled opening balance. */
+    public function payableExposure(): float
+    {
+        $bills = Bill::withoutGlobalScopes()->where('supplier_id', $this->id)->where('status', 'posted')->get()
+            ->sum(fn (Bill $b) => $b->balanceDue() * ((float) $b->exchange_rate ?: 1.0));
+
+        return round($bills + max(0.0, $this->openingBalanceOutstanding()), 2);
+    }
+
+    /** A warning (never a block — the supplier's invoice is real either way) when we owe more than their credit limit. */
+    public function creditLimitWarning(): ?string
+    {
+        $limit = (float) $this->credit_limit;
+
+        if ($limit <= 0 || ($exposure = $this->payableExposure()) <= $limit + 0.004) {
+            return null;
+        }
+
+        return __('Heads up: we now owe :supplier :exposure, over their credit limit of :limit.', [
+            'supplier' => $this->name, 'exposure' => number_format($exposure, 2), 'limit' => number_format($limit, 2),
+        ]);
+    }
+
     public function openingBalanceOutstanding(): float
     {
         $initial = (float) $this->initial_balance;

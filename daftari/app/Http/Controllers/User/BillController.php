@@ -351,7 +351,7 @@ class BillController extends Controller
         $this->postAndReceiveStock($bill, $ledger);
         AuditLog::record('bill.post', $bill, __('Posted bill :number', ['number' => $bill->bill_number]));
 
-        return __('Bill created and posted.');
+        return trim(__('Bill created and posted.').' '.($bill->supplier->creditLimitWarning() ?? ''));
     }
 
     public function approvePending(Bill $bill, LedgerPostingService $ledger)
@@ -374,7 +374,7 @@ class BillController extends Controller
 
         AuditLog::record('bill.approve_pending', $bill, __('Approved and posted bill :number', ['number' => $bill->bill_number]));
 
-        return back()->with('status', __('Bill approved and posted.'));
+        return back()->with('status', trim(__('Bill approved and posted.').' '.($bill->supplier->creditLimitWarning() ?? '')));
     }
 
     public function rejectPending(Request $request, Bill $bill)
