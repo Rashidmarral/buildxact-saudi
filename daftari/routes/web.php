@@ -102,6 +102,7 @@ use App\Http\Controllers\User\IncomeController;
 use App\Http\Controllers\User\IncomeTaxController;
 use App\Http\Controllers\User\InventoryController;
 use App\Http\Controllers\User\InvoiceController;
+use App\Http\Controllers\User\ConsolidationController;
 use App\Http\Controllers\User\CustomerDepositApplicationController;
 use App\Http\Controllers\User\InvoiceWriteOffController;
 use App\Http\Controllers\User\InvoiceTemplateController;
@@ -513,6 +514,13 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
         Route::get('aging-details', [ReportController::class, 'agingDetails'])->name('aging-details');
         Route::get('employee-advances', [ReportController::class, 'employeeAdvances'])->name('employee-advances');
         Route::get('withholding-tax', [ReportController::class, 'whtReturn'])->name('wht-return');
+    });
+
+    Route::middleware('permission:reports')->prefix('consolidation')->name('consolidation.')->group(function () {
+        Route::get('/', [ConsolidationController::class, 'index'])->name('index');
+        Route::post('/', [ConsolidationController::class, 'store'])->name('store');
+        Route::post('join', [ConsolidationController::class, 'join'])->name('join');
+        Route::post('leave', [ConsolidationController::class, 'leave'])->name('leave');
     });
 
     Route::middleware('permission:reports')->get('documents', [DocumentArchiveController::class, 'index'])->name('documents.index');

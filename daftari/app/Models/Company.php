@@ -64,7 +64,7 @@ class Company extends Model
         'payment_voucher_approval_threshold', 'receipt_voucher_approval_threshold', 'bill_approval_threshold', 'invoice_dunning_enabled',
         'cost_center_required_on_sales', 'cost_center_required_on_expenses', 'cost_center_scope',
         'financial_statements_auto_email_enabled', 'financial_statements_last_sent_period',
-        'default_payment_terms_days',
+        'default_payment_terms_days', 'company_group_id',
         'late_fee_enabled', 'late_fee_type', 'late_fee_value', 'late_fee_grace_days', 'late_fee_vat_rate',
         'zatca_environment', 'zatca_sync_frequency', 'zatca_sync_b2b', 'zatca_sync_b2c', 'zatca_integration_mode',
         'zatca_onboarding_status', 'zatca_egs_serial', 'zatca_common_name', 'zatca_organization_unit_name',
