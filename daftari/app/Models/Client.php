@@ -30,7 +30,7 @@ class Client extends Model
     protected $fillable = [
         'company_id', 'client_code', 'type', 'name', 'name_ar', 'contact_name',
         'is_vat_registered', 'vat_number', 'cr_number', 'additional_id_type',
-        'additional_id_number', 'initial_balance', 'initial_balance_date', 'payment_terms_days', 'email', 'phone', 'mobile',
+        'additional_id_number', 'initial_balance', 'initial_balance_date', 'payment_terms_days', 'credit_limit', 'email', 'phone', 'mobile',
         'street_name', 'building_number', 'district', 'city', 'state', 'country',
         'postal_code', 'additional_number', 'short_address', 'notes',
         'lead_source', 'next_follow_up_date', 'last_contacted_at', 'pipeline_stage', 'lost_reason',
@@ -48,6 +48,7 @@ class Client extends Model
             'initial_balance' => 'decimal:2',
             'initial_balance_date' => 'date',
             'payment_terms_days' => 'integer',
+            'credit_limit' => 'decimal:2',
             'next_follow_up_date' => 'date',
             'last_contacted_at' => 'datetime',
             'credit_hold' => 'boolean',
@@ -88,6 +89,52 @@ class Client extends Model
      * receipt vouchers flagged as settling it. A credit (negative) opening
      * balance is returned unchanged — only a positive one can be paid down.
      */
+    /**
+     * What this client currently owes, in the company's base currency:
+     * the unpaid balance of every sent invoice plus any unsettled opening
+     * balance. Drafts, cancelled and not-yet-approved invoices are not
+     * receivables yet. $except leaves one invoice out (the one being
+     * checked, so it isn't counted twice).
+     */
+    public function receivableExposure(?Invoice $except = null): float
+    {
+        $total = $this->invoices()
+            ->whereNotIn('status', ['draft', 'cancelled', 'pending_approval'])
+            ->when($except, fn ($q) => $q->where('id', '!=', $except->id))
+            ->get()
+            ->sum(fn (Invoice $i) => $i->balanceDue() * ((float) $i->exchange_rate ?: 1.0));
+
+        return round($total + max(0.0, $this->openingBalanceOutstanding()), 2);
+    }
+
+    /**
+     * Why this client may not be sent $invoice, or null when it may: a
+     * manual credit hold, or a credit limit that sending it would breach.
+     */
+    public function creditBlockReason(Invoice $invoice): ?string
+    {
+        if ($this->credit_hold) {
+            return __('This client is on credit hold and cannot be sent new invoices (:reason). Release the hold on the client record first.', ['reason' => $this->credit_hold_reason ?: __('no reason given')]);
+        }
+
+        $limit = (float) $this->credit_limit;
+
+        if ($limit <= 0) {
+            return null;
+        }
+
+        $exposure = $this->receivableExposure($invoice);
+        $newBalance = round($exposure + $invoice->baseCurrencyTotal(), 2);
+
+        if ($newBalance <= $limit + 0.004) {
+            return null;
+        }
+
+        return __('Sending this invoice would take :client to :balance, over their credit limit of :limit (currently owes :exposure). Collect payment or raise the limit on the client record first.', [
+            'client' => $this->name, 'balance' => number_format($newBalance, 2), 'limit' => number_format($limit, 2), 'exposure' => number_format($exposure, 2),
+        ]);
+    }
+
     public function openingBalanceOutstanding(): float
     {
         $initial = (float) $this->initial_balance;

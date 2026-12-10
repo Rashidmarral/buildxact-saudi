@@ -274,8 +274,8 @@ class InvoiceController extends Controller
 
         Webhook::trigger($invoice->company_id, 'invoice.created', $this->webhookPayload($invoice));
 
-        if (($sendImmediately || $wantsPayment) && $invoice->client->credit_hold) {
-            return redirect()->route('app.invoices.show', $invoice)->withErrors(['invoice' => __('This client is on credit hold and cannot be sent new invoices (:reason). The invoice was saved as a draft — release the hold on the client record first.', ['reason' => $invoice->client->credit_hold_reason ?: __('no reason given')])]);
+        if (($sendImmediately || $wantsPayment) && ($creditBlock = $invoice->client->creditBlockReason($invoice))) {
+            return redirect()->route('app.invoices.show', $invoice)->withErrors(['invoice' => $creditBlock.' '.__('The invoice was saved as a draft.')]);
         }
 
         // Recording a payment requires the invoice to actually be sent
@@ -690,11 +690,9 @@ class InvoiceController extends Controller
      */
     private function blockedByCreditHold(Invoice $invoice): ?RedirectResponse
     {
-        if (! $invoice->client?->credit_hold) {
-            return null;
-        }
+        $reason = $invoice->client?->creditBlockReason($invoice);
 
-        return back()->withErrors(['invoice' => __('This client is on credit hold and cannot be sent new invoices (:reason). Release the hold on the client record first.', ['reason' => $invoice->client->credit_hold_reason ?: __('no reason given')])]);
+        return $reason ? back()->withErrors(['invoice' => $reason]) : null;
     }
 
     /**

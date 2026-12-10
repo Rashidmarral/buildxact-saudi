@@ -57,6 +57,12 @@
 @endif
 
 @unless ($isDone)
+    <div class="mb-4 flex flex-wrap items-center gap-3 text-sm">
+        <form method="POST" action="{{ route('app.bank-reconciliations.apply-rules', $reconciliation) }}">@csrf
+            <button class="rounded-lg border border-slate-200 bg-white px-4 py-2 font-semibold text-slate-700 hover:border-slate-300">{{ __('Apply bank rules') }}</button>
+        </form>
+        <a href="{{ route('app.bank-rules.index') }}" class="text-brand-700 hover:underline">{{ __('Manage bank rules') }}</a>
+    </div>
     <div class="bg-white rounded-xl border border-slate-100 p-6 mb-6">
         <h2 class="font-semibold text-slate-900 mb-1">{{ __('Import statement') }}</h2>
         <p class="text-xs text-slate-500 mb-1">{{ __('CSV with columns: date, description, reference (optional), amount. Positive amounts are deposits, negative are withdrawals.') }}</p>

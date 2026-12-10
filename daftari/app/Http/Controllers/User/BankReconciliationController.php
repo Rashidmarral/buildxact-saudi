@@ -133,6 +133,7 @@ class BankReconciliationController extends Controller
             : $this->runCsvImport($file, $mapRow, $createRow);
 
         $this->autoMatch($bankReconciliation);
+        app(\App\Services\Accounting\BankRuleApplier::class)->apply($bankReconciliation, autoOnly: true);
 
         return back()->with('status', __(':imported of :total statement lines imported.', ['imported' => $result['imported'], 'total' => $result['total']]))
             ->with('import_errors', $result['errors']);

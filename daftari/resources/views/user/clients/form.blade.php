@@ -116,6 +116,12 @@
             </div>
 
             <div>
+                <label class="block text-sm font-medium text-slate-700">{{ __('Credit limit') }}</label>
+                <input type="number" step="0.01" min="0" name="credit_limit" value="{{ old('credit_limit', $client->credit_limit) }}" placeholder="{{ __('No limit') }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+                <p class="text-xs text-slate-400 mt-1">{{ __('An invoice that would take this client\'s unpaid balance above the limit cannot be sent until they pay or the limit is raised.') }}</p>
+            </div>
+
+            <div>
                 <label class="block text-sm font-medium text-slate-700">{{ __('Payment terms (days)') }}</label>
                 <input type="number" min="0" max="365" name="payment_terms_days" value="{{ old('payment_terms_days', $client->payment_terms_days) }}" placeholder="{{ __('Use company default') }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
                 <p class="text-xs text-slate-400 mt-1">{{ __('Overrides the company default when suggesting a due date on new invoices for this client.') }}</p>

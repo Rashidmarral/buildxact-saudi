@@ -28,6 +28,15 @@
     </div>
 @endif
 
+@if ((float) $client->credit_limit > 0)
+    @php
+        $exposure = $client->receivableExposure();
+    @endphp
+    <div class="mb-6 rounded-xl border px-5 py-3 text-sm {{ $exposure > (float) $client->credit_limit ? 'border-red-200 bg-red-50 text-red-800' : 'border-slate-100 bg-white text-slate-600' }}">
+        {{ __('Credit limit :limit — currently owes :exposure (:available available).', ['limit' => number_format((float) $client->credit_limit, 2), 'exposure' => number_format($exposure, 2), 'available' => number_format(max(0, (float) $client->credit_limit - $exposure), 2)]) }}
+    </div>
+@endif
+
 <form method="GET" class="bg-white rounded-xl border border-slate-100 p-4 mb-6 flex flex-wrap items-end gap-3">
     <div>
         <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Period') }}</label>

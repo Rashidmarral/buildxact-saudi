@@ -376,6 +376,7 @@ class ClientController extends Controller
             'initial_balance' => ['nullable', 'numeric'],
             'initial_balance_date' => ['nullable', 'date'],
             'payment_terms_days' => ['nullable', 'integer', 'min:0', 'max:365'],
+            'credit_limit' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
             'email' => ['nullable', 'email', 'max:255'],
             'phone' => ['nullable', 'string', new SaudiPhoneNumber],
             'mobile' => ['nullable', 'string', new SaudiPhoneNumber],
