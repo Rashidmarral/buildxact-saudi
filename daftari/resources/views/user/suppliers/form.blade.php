@@ -84,6 +84,9 @@
             <div>
                 <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Initial balance') }}</label>
                 <input type="number" step="0.01" name="initial_balance" value="{{ old('initial_balance', $supplier->initial_balance ?? 0) }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+                <label class="block text-sm font-medium text-slate-700 mt-2">{{ __('Balance as of') }}</label>
+                <input type="date" name="initial_balance_date" value="{{ old('initial_balance_date', optional($supplier->initial_balance_date)->format('Y-m-d')) }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+                <p class="text-xs text-slate-500 mt-1">{{ __("Carried-forward balance (positive = you owe them). Posted to the ledger against Owner's Equity as of this date.") }}</p>
             </div>
 
             <div>

@@ -93,7 +93,7 @@ class OpeningBalanceController extends Controller
         ]);
 
         if ($controlAccountIds && $lines->whereIn('account_id', $controlAccountIds)->isNotEmpty()) {
-            return back()->withInput()->withErrors(['lines' => __('Accounts Receivable and Accounts Payable cannot be set here — this form only balances the General Ledger, and a balance entered directly here would never match the real customer/supplier totals this system tracks from actual invoices and bills. Record each customer or supplier\'s opening balance as a backdated invoice or bill instead.')]);
+            return back()->withInput()->withErrors(['lines' => __('Accounts Receivable and Accounts Payable cannot be set here — this form only balances the General Ledger, and a balance entered directly here would never match the real customer/supplier totals this system tracks from actual invoices and bills. Enter each customer or supplier\'s opening balance in their own "Initial balance" field instead — it posts to the ledger for you.')]);
         }
 
         $totalDebit = round($lines->sum('debit'), 2);

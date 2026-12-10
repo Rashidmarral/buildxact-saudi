@@ -458,6 +458,77 @@ class LedgerPostingService
         return $supplier?->glAccount() ?? $this->account($company, 'ACCOUNTS_PAYABLE', $branchId);
     }
 
+    /**
+     * Carries a customer's/supplier's "Initial balance" into the General
+     * Ledger. That field already fed the client statement and portal but
+     * never the books, so AR/AP control accounts silently disagreed with
+     * the per-party totals for any company onboarded mid-year.
+     *
+     * Positive = the customer owes us (debit their AR sub-account) or we
+     * owe the supplier (credit their AP sub-account); the other side goes
+     * to Owner's Equity (3000), same convention as OpeningBalanceController.
+     * Idempotent per party: an unchanged balance/date is a no-op, a changed
+     * one replaces the earlier posting (the deletion is audit-logged), and
+     * zero removes it. Throws PeriodLockedException rather than touching a
+     * closed period.
+     */
+    public function syncPartyOpeningBalance(Client|Supplier $party): ?JournalEntry
+    {
+        $company = $party->company ?? Company::findOrFail($party->company_id);
+        $isClient = $party instanceof Client;
+        $sourceType = $isClient ? 'client_opening_balance' : 'supplier_opening_balance';
+        $amount = round((float) $party->initial_balance, 2);
+        $date = ($party->initial_balance_date ?? $party->created_at ?? now())->copy()->startOfDay();
+
+        $existing = JournalEntry::where('company_id', $company->id)
+            ->where('source_type', $sourceType)->where('source_id', $party->id)->with('lines')->first();
+
+        if ($existing && $company->accounting_lock_date && $existing->entry_date->startOfDay()->lte($company->accounting_lock_date)
+            && (abs($amount) < 0.005 || ! $existing->entry_date->isSameDay($date) || abs((float) $existing->lines->sum('debit') - abs($amount)) > 0.005)) {
+            throw new PeriodLockedException(__('The books are locked through :date — this opening balance was posted inside a closed period and cannot be changed.', ['date' => $company->accounting_lock_date->format('Y-m-d')]));
+        }
+
+        if (abs($amount) < 0.005) {
+            if ($existing) {
+                $this->deletePosting($company, $sourceType, $party->id);
+            }
+
+            return null;
+        }
+
+        $equity = Account::where('company_id', $company->id)->where('code', '3000')->first();
+        if (! $equity) {
+            throw new InvalidArgumentException(__('No Owner\'s Equity account (3000) found to balance the opening balance against.'));
+        }
+
+        $partyAccount = $party->glAccount();
+        $abs = abs($amount);
+        // "Debit side" of the party account: a receivable balance is a debit,
+        // a payable balance a credit; a negative amount flips it.
+        $partyIsDebit = $isClient ? $amount > 0 : $amount < 0;
+        $lines = [
+            ['account_id' => $partyAccount->id, 'debit' => $partyIsDebit ? $abs : 0, 'credit' => $partyIsDebit ? 0 : $abs, 'memo' => __('Opening balance')],
+            ['account_id' => $equity->id, 'debit' => $partyIsDebit ? 0 : $abs, 'credit' => $partyIsDebit ? $abs : 0, 'memo' => __('Opening balance')],
+        ];
+
+        if ($existing && $existing->entry_date->isSameDay($date)) {
+            $same = collect($lines)->every(fn ($l) => $existing->lines->contains(
+                fn ($e) => $e->account_id === $l['account_id'] && abs((float) $e->debit - $l['debit']) < 0.005 && abs((float) $e->credit - $l['credit']) < 0.005
+            ));
+            if ($same) {
+                return $existing;
+            }
+        }
+
+        return DB::transaction(function () use ($existing, $company, $sourceType, $party, $date, $lines) {
+            if ($existing) {
+                $this->deletePosting($company, $sourceType, $party->id);
+            }
+
+            return $this->post($company, $sourceType, $party->id, __('Opening balance — :name', ['name' => $party->name]), $date, $lines);
+        });
+    }
+
     // ---- Sales cycle ----------------------------------------------------
 
     public function postInvoiceIssued(Invoice $invoice): ?JournalEntry

@@ -2500,7 +2500,7 @@ class ReportController extends Controller
     {
         $company = Auth::user()->company;
 
-        return Invoice::with('client')
+        $rows = Invoice::with('client')
             ->whereNotIn('status', ['draft', 'cancelled'])
             ->where('currency', $company->currency)
             ->whereHas('client')
@@ -2511,9 +2511,38 @@ class ReportController extends Controller
                 'party' => $invoices->first()->client,
                 'buckets' => $this->bucketBalances($invoices, fn (Invoice $i) => $i->due_date ?? $i->issue_date, fn (Invoice $i) => $i->balanceDue()),
                 'total' => (float) $invoices->sum(fn (Invoice $i) => $i->balanceDue()),
-            ])
+            ]);
+
+        return $this->withOpeningBalances($rows, Client::where('initial_balance', '!=', 0)->get())
             ->sortByDesc('total')
             ->values();
+    }
+
+    /**
+     * Folds each party's carried-forward "Initial balance" (see
+     * LedgerPostingService::syncPartyOpeningBalance) into an aging
+     * summary, aged from its "as of" date, so the report agrees with the
+     * AR/AP control account it is posted to. Positive always means the
+     * normal direction (customer owes us / we owe the supplier).
+     */
+    private function withOpeningBalances($rows, $parties)
+    {
+        $rows = $rows->keyBy(fn (array $row) => $row['party']->id);
+
+        foreach ($parties as $party) {
+            $amount = (float) $party->initial_balance;
+            $due = $party->initial_balance_date ?? $party->created_at;
+            $buckets = $this->bucketBalances([$party], fn () => $due->copy(), fn () => $amount);
+            $existing = $rows->get($party->id);
+
+            $rows->put($party->id, [
+                'party' => $party,
+                'buckets' => $existing ? array_map(fn ($k) => $existing['buckets'][$k] + $buckets[$k], array_combine(array_keys($buckets), array_keys($buckets))) : $buckets,
+                'total' => ($existing['total'] ?? 0.0) + $amount,
+            ]);
+        }
+
+        return $rows->filter(fn (array $row) => abs($row['total']) > 0.004);
     }
 
     /**
@@ -2526,7 +2555,7 @@ class ReportController extends Controller
     {
         $company = Auth::user()->company;
 
-        return Bill::with('supplier')
+        $rows = Bill::with('supplier')
             ->whereNotIn('status', ['draft', 'void'])
             ->where('currency', $company->currency)
             ->whereHas('supplier')
@@ -2537,7 +2566,9 @@ class ReportController extends Controller
                 'party' => $bills->first()->supplier,
                 'buckets' => $this->bucketBalances($bills, fn (Bill $b) => $b->due_date ?? $b->bill_date, fn (Bill $b) => $b->balanceDue()),
                 'total' => (float) $bills->sum(fn (Bill $b) => $b->balanceDue()),
-            ])
+            ]);
+
+        return $this->withOpeningBalances($rows, Supplier::where('initial_balance', '!=', 0)->get())
             ->sortByDesc('total')
             ->values();
     }

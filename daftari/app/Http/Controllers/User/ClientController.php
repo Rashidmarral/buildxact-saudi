@@ -207,6 +207,7 @@ class ClientController extends Controller
             $client = Client::create($data);
             $this->syncContacts($client, $contacts);
             $client->syncCustomFieldValues($customFields);
+            $this->syncOpeningBalance($client);
 
             return $client;
         });
@@ -246,6 +247,7 @@ class ClientController extends Controller
             $client->contacts()->delete();
             $this->syncContacts($client, $contacts);
             $client->syncCustomFieldValues($customFields);
+            $this->syncOpeningBalance($client->refresh());
         });
 
         AuditLog::record('client.update', $client, __('Updated client :name', ['name' => $client->name]));
@@ -370,6 +372,7 @@ class ClientController extends Controller
             'additional_id_type' => ['nullable', 'in:national_id,iqama,passport,gcc_id'],
             'additional_id_number' => ['nullable', 'string', 'max:50'],
             'initial_balance' => ['nullable', 'numeric'],
+            'initial_balance_date' => ['nullable', 'date'],
             'payment_terms_days' => ['nullable', 'integer', 'min:0', 'max:365'],
             'email' => ['nullable', 'email', 'max:255'],
             'phone' => ['nullable', 'string', new SaudiPhoneNumber],
@@ -424,6 +427,19 @@ class ClientController extends Controller
 
         if ($errors) {
             throw \Illuminate\Validation\ValidationException::withMessages($errors);
+        }
+    }
+
+    /**
+     * Posts/refreshes the party's opening balance in the ledger, turning a
+     * locked-period or missing-equity failure into a form error.
+     */
+    private function syncOpeningBalance(Client $party): void
+    {
+        try {
+            app(\App\Services\Accounting\LedgerPostingService::class)->syncPartyOpeningBalance($party);
+        } catch (\App\Exceptions\PeriodLockedException|\InvalidArgumentException $e) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['initial_balance' => $e->getMessage()]);
         }
     }
 }

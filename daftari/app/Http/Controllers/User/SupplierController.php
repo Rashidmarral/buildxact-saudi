@@ -13,6 +13,7 @@ use App\Rules\SaudiPhoneNumber;
 use App\Rules\SaudiVatNumber;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 class SupplierController extends Controller
@@ -110,8 +111,13 @@ class SupplierController extends Controller
         $customFields = $data['custom_fields'] ?? [];
         unset($data['custom_fields']);
 
-        $supplier = Supplier::create($data);
-        $supplier->syncCustomFieldValues($customFields);
+        $supplier = DB::transaction(function () use ($data, $customFields) {
+            $supplier = Supplier::create($data);
+            $supplier->syncCustomFieldValues($customFields);
+            $this->syncOpeningBalance($supplier);
+
+            return $supplier;
+        });
 
         AuditLog::record('supplier.create', $supplier, __('Created supplier :name', ['name' => $supplier->name]));
 
@@ -135,8 +141,11 @@ class SupplierController extends Controller
         $customFields = $data['custom_fields'] ?? [];
         unset($data['custom_fields']);
 
-        $supplier->update($data);
-        $supplier->syncCustomFieldValues($customFields);
+        DB::transaction(function () use ($supplier, $data, $customFields) {
+            $supplier->update($data);
+            $supplier->syncCustomFieldValues($customFields);
+            $this->syncOpeningBalance($supplier->refresh());
+        });
 
         AuditLog::record('supplier.update', $supplier, __('Updated supplier :name', ['name' => $supplier->name]));
 
@@ -243,6 +252,7 @@ class SupplierController extends Controller
             'vat_number' => ['nullable', 'string', new SaudiVatNumber],
             'cr_number' => ['nullable', 'string', new SaudiCrNumber],
             'initial_balance' => ['nullable', 'numeric'],
+            'initial_balance_date' => ['nullable', 'date'],
             'email' => ['nullable', 'email', 'max:255'],
             'phone' => ['nullable', 'string', new SaudiPhoneNumber],
             'mobile' => ['nullable', 'string', new SaudiPhoneNumber],
@@ -293,6 +303,19 @@ class SupplierController extends Controller
 
         if ($errors) {
             throw \Illuminate\Validation\ValidationException::withMessages($errors);
+        }
+    }
+
+    /**
+     * Posts/refreshes the party's opening balance in the ledger, turning a
+     * locked-period or missing-equity failure into a form error.
+     */
+    private function syncOpeningBalance(Supplier $party): void
+    {
+        try {
+            app(\App\Services\Accounting\LedgerPostingService::class)->syncPartyOpeningBalance($party);
+        } catch (\App\Exceptions\PeriodLockedException|\InvalidArgumentException $e) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['initial_balance' => $e->getMessage()]);
         }
     }
 }
