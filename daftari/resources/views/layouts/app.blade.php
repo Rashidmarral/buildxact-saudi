@@ -118,6 +118,7 @@
                     </summary>
                     <div class="ms-6 mt-1 space-y-0.5 border-s border-white/5 ps-3">
                         @include('partials.nav-subitem', ['route' => 'app.bills.index', 'label' => __('Bills')])
+                        @include('partials.nav-subitem', ['route' => 'app.recurring-bills.index', 'label' => __('Recurring Bills')])
                         @include('partials.nav-subitem', ['route' => 'app.purchase-requisitions.index', 'label' => __('Purchase requisitions')])
                         @include('partials.nav-subitem', ['route' => 'app.purchase-orders.index', 'label' => __('Purchase orders')])
                         @include('partials.nav-subitem', ['route' => 'app.reorder-suggestions.index', 'label' => __('Reorder suggestions')])

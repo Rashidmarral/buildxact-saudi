@@ -156,6 +156,7 @@ use App\Http\Controllers\User\ReceiptVoucherController;
 use App\Http\Controllers\User\RecurringExpenseController;
 use App\Http\Controllers\User\RecurringInvoiceController;
 use App\Http\Controllers\User\AmortizationScheduleController;
+use App\Http\Controllers\User\RecurringBillController;
 use App\Http\Controllers\User\RecurringJournalEntryController;
 use App\Http\Controllers\User\ReorderSuggestionController;
 use App\Http\Controllers\User\RepairShop\RepairJobController;
@@ -717,6 +718,9 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
         Route::post('suppliers-import', [SupplierController::class, 'import'])->name('suppliers.import.store');
         Route::get('suppliers-import/template', [SupplierController::class, 'importTemplate'])->name('suppliers.import.template');
 
+        Route::resource('recurring-bills', RecurringBillController::class)->only(['index', 'create', 'store', 'destroy']);
+        Route::post('recurring-bills/{recurringBill}/pause', [RecurringBillController::class, 'pause'])->name('recurring-bills.pause');
+        Route::post('recurring-bills/{recurringBill}/resume', [RecurringBillController::class, 'resume'])->name('recurring-bills.resume');
         Route::resource('bills', BillController::class)->only(['index', 'create', 'store', 'show']);
         Route::post('bills/bulk-export', [BillController::class, 'bulkExport'])->name('bills.bulk-export');
         Route::post('bills/bulk-void', [BillController::class, 'bulkVoid'])->name('bills.bulk-void');
