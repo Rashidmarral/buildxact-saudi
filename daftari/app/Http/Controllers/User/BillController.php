@@ -565,6 +565,17 @@ class BillController extends Controller
 
             $baseQuantity = $line->item->baseQuantityFor((float) $line->quantity, $line->unit_id);
 
+            // Weighted-average costing: blend this receipt's cost into the
+            // item's purchase price BEFORE adding the stock, weighting by
+            // what was already on hand across all warehouses. (Voiding a
+            // bill reverses the quantity only — an average is not unwound.)
+            if ($direction === 1 && $bill->company->inventory_costing_method === 'weighted_average' && $baseQuantity > 0) {
+                $onHand = max(0.0, (float) ItemStock::where('item_id', $line->item_id)->sum('quantity'));
+                $receivedCost = (float) $line->quantity * (float) $line->unit_price;
+                $oldValue = $onHand * (float) ($line->item->purchase_price ?? 0);
+                $line->item->update(['purchase_price' => round(($oldValue + $receivedCost) / ($onHand + $baseQuantity), 2)]);
+            }
+
             $stock->increment('quantity', $baseQuantity * $direction);
         }
     }

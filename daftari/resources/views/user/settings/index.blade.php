@@ -145,6 +145,14 @@
                     <p class="text-xs text-slate-400 mt-1">{{ __('Used to suggest a due date on new invoices — e.g. 30 for Net 30. A client can override this on their own record.') }}</p>
                 </div>
                 <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-2">
+                    <label class="block text-sm font-medium text-slate-700">{{ __('Inventory costing method') }}</label>
+                    <select name="inventory_costing_method" class="rounded-lg border border-slate-200">
+                        <option value="standard" @selected(old('inventory_costing_method', $company->inventory_costing_method) === 'standard')>{{ __('Standard cost (the item\'s purchase price — you update it)') }}</option>
+                        <option value="weighted_average" @selected(old('inventory_costing_method', $company->inventory_costing_method) === 'weighted_average')>{{ __('Weighted average (updates automatically when a bill receives stock)') }}</option>
+                    </select>
+                    <p class="text-xs text-slate-400">{{ __('With weighted average, each posted bill that receives stock blends its cost into the item\'s purchase price using the quantity already on hand, so cost of goods sold and stock value follow real purchase prices. It applies to bills posted from now on; it does not restate past sales.') }}</p>
+                </div>
+                <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-2">
                     <label class="block text-sm font-medium text-slate-700">{{ __('Cash rounding tolerance (SAR)') }}</label>
                     <input type="number" step="0.01" min="0" max="5" name="rounding_tolerance" value="{{ old('rounding_tolerance', $company->rounding_tolerance) }}" class="w-32 rounded-lg border border-slate-200">
                     <p class="text-xs text-slate-400">{{ __('0 = off. When a customer pays slightly less than an invoice (e.g. 99.95 on 100.00), an invoice whose remaining balance is within this amount gets a one-click "Settle rounding difference" button that books the small difference to expenses and clears the invoice balance.') }}</p>
