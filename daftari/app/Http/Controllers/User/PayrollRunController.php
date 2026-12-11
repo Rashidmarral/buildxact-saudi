@@ -90,7 +90,13 @@ class PayrollRunController extends Controller
             foreach ($employees as $employee) {
                 $gosi = $gosiCalculator->calculate($employee);
                 $gross = $employee->grossSalary();
-                $net = round($gross - $gosi['employee_contribution'], 2);
+                // Loan instalments are withheld automatically — capped so a
+                // loan deduction can never take net pay below zero.
+                $loanDeduction = min(
+                    round($employee->activeLoans()->get()->sum(fn (\App\Models\EmployeeLoan $l) => $l->nextDeduction()), 2),
+                    max(0.0, round($gross - $gosi['employee_contribution'], 2))
+                );
+                $net = round($gross - $gosi['employee_contribution'] - $loanDeduction, 2);
 
                 PayrollRunItem::create([
                     'payroll_run_id' => $run->id,
@@ -103,6 +109,7 @@ class PayrollRunController extends Controller
                     'gosi_employee_contribution' => $gosi['employee_contribution'],
                     'gosi_employer_contribution' => $gosi['employer_contribution'],
                     'other_deductions' => 0,
+                    'loan_deduction' => $loanDeduction,
                     'net_salary' => $net,
                     'days_worked' => 30,
                 ]);
@@ -144,10 +151,17 @@ class PayrollRunController extends Controller
 
         $data = $request->validate([
             'other_deductions' => ['required', 'numeric', 'min:0'],
+            'loan_deduction' => ['nullable', 'numeric', 'min:0'],
             'days_worked' => ['required', 'integer', 'min:0', 'max:31'],
         ]);
 
-        $data['net_salary'] = round((float) $item->gross_salary - (float) $item->gosi_employee_contribution - $data['other_deductions'], 2);
+        $data['loan_deduction'] = round((float) ($data['loan_deduction'] ?? $item->loan_deduction), 2);
+        $loanCap = round($item->employee->activeLoans()->get()->sum(fn (\App\Models\EmployeeLoan $l) => $l->remaining()), 2);
+        if ($data['loan_deduction'] > $loanCap + 0.004) {
+            return back()->withErrors(['loan_deduction' => __('The loan deduction cannot exceed what the employee still owes (:left).', ['left' => number_format($loanCap, 2)])]);
+        }
+
+        $data['net_salary'] = round((float) $item->gross_salary - (float) $item->gosi_employee_contribution - $data['other_deductions'] - $data['loan_deduction'], 2);
 
         if ($data['net_salary'] < 0) {
             return back()->withErrors(['other_deductions' => __('Deductions cannot exceed gross salary.')]);
@@ -187,6 +201,7 @@ class PayrollRunController extends Controller
             ]);
 
             $ledger->postPayrollRun($payrollRun);
+            $this->recordLoanRepayments($payrollRun);
         });
 
         AuditLog::record('payroll_run.approve', $payrollRun, __('Approved payroll run :number', ['number' => $payrollRun->run_number]));
@@ -241,6 +256,7 @@ class PayrollRunController extends Controller
             }
 
             $payrollRun->update(['status' => 'cancelled']);
+            $this->undoLoanRepayments($payrollRun);
         });
 
         AuditLog::record('payroll_run.cancel', $payrollRun, __('Cancelled payroll run :number', ['number' => $payrollRun->run_number]));
@@ -278,5 +294,39 @@ class PayrollRunController extends Controller
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'attachment; filename="Payslip-'.$item->employee->employee_number.'-'.$payrollRun->run_number.'.pdf"',
         ]);
+    }
+
+    /** Spread each employee's withheld loan deduction over their active loans, oldest first. */
+    private function recordLoanRepayments(PayrollRun $payrollRun): void
+    {
+        foreach ($payrollRun->items()->where('loan_deduction', '>', 0)->get() as $item) {
+            $left = (float) $item->loan_deduction;
+
+            foreach ($item->employee->activeLoans()->orderBy('issued_on')->orderBy('id')->get() as $loan) {
+                if ($left <= 0.004) {
+                    break;
+                }
+                $take = round(min($left, $loan->remaining()), 2);
+                if ($take <= 0) {
+                    continue;
+                }
+                $loan->repayments()->create(['payroll_run_id' => $payrollRun->id, 'amount' => $take, 'repaid_on' => $payrollRun->pay_date]);
+                $left = round($left - $take, 2);
+
+                if ($loan->remaining() <= 0.004) {
+                    $loan->update(['status' => 'settled']);
+                }
+            }
+        }
+    }
+
+    /** A cancelled run takes back its repayments, reopening any loan it had settled. */
+    private function undoLoanRepayments(PayrollRun $payrollRun): void
+    {
+        $loanIds = \App\Models\EmployeeLoanRepayment::where('payroll_run_id', $payrollRun->id)->pluck('employee_loan_id')->unique();
+        \App\Models\EmployeeLoanRepayment::where('payroll_run_id', $payrollRun->id)->delete();
+
+        \App\Models\EmployeeLoan::withoutGlobalScopes()->whereIn('id', $loanIds)->where('status', 'settled')->get()
+            ->each(fn (\App\Models\EmployeeLoan $loan) => $loan->remaining() > 0.004 ? $loan->update(['status' => 'active']) : null);
     }
 }

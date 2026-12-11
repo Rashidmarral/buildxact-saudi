@@ -55,6 +55,7 @@
         <tbody>
             <tr><td>{{ __('GOSI (employee share)') }}</td><td class="amount">{{ number_format($item->gosi_employee_contribution, 2) }}</td></tr>
             <tr><td>{{ __('Other deductions') }}</td><td class="amount">{{ number_format($item->other_deductions, 2) }}</td></tr>
+            @if ((float) $item->loan_deduction > 0)<tr><td>{{ __('Loan instalment') }}</td><td class="amount">{{ number_format($item->loan_deduction, 2) }}</td></tr>@endif
             <tr class="total-row"><td>{{ __('Net salary') }}</td><td class="amount">{{ number_format($item->net_salary, 2) }}</td></tr>
         </tbody>
     </table>

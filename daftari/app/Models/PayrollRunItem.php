@@ -14,7 +14,7 @@ class PayrollRunItem extends Model
         'company_id', 'payroll_run_id', 'employee_id',
         'basic_salary', 'housing_allowance', 'transport_allowance', 'other_allowance',
         'gross_salary', 'gosi_employee_contribution', 'gosi_employer_contribution',
-        'other_deductions', 'net_salary', 'days_worked', 'notes',
+        'other_deductions', 'loan_deduction', 'net_salary', 'days_worked', 'notes',
     ];
 
     protected function casts(): array
@@ -28,6 +28,7 @@ class PayrollRunItem extends Model
             'gosi_employee_contribution' => 'decimal:2',
             'gosi_employer_contribution' => 'decimal:2',
             'other_deductions' => 'decimal:2',
+            'loan_deduction' => 'decimal:2',
             'net_salary' => 'decimal:2',
         ];
     }

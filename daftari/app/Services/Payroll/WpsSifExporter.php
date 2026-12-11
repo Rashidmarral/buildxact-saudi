@@ -83,7 +83,7 @@ class WpsSifExporter
             number_format((float) $item->basic_salary, 2, '.', ''),
             number_format((float) $item->housing_allowance, 2, '.', ''),
             number_format((float) ($item->transport_allowance + $item->other_allowance), 2, '.', ''),
-            number_format((float) ($item->gosi_employee_contribution + $item->other_deductions), 2, '.', ''),
+            number_format((float) ($item->gosi_employee_contribution + $item->other_deductions + $item->loan_deduction), 2, '.', ''),
             number_format((float) $item->net_salary, 2, '.', ''),
             (string) $item->days_worked,
         ];

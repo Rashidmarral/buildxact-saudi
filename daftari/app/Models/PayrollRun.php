@@ -13,7 +13,7 @@ class PayrollRun extends Model
 
     protected $fillable = [
         'company_id', 'run_number', 'period_month', 'period_year', 'pay_date', 'bank_account_id', 'status',
-        'total_gross', 'total_gosi_employee', 'total_gosi_employer', 'total_other_deductions', 'total_net',
+        'total_gross', 'total_gosi_employee', 'total_gosi_employer', 'total_other_deductions', 'total_loan_deductions', 'total_net',
         'notes', 'created_by', 'approved_by', 'approved_at', 'paid_at',
     ];
 
@@ -25,6 +25,7 @@ class PayrollRun extends Model
             'total_gosi_employee' => 'decimal:2',
             'total_gosi_employer' => 'decimal:2',
             'total_other_deductions' => 'decimal:2',
+            'total_loan_deductions' => 'decimal:2',
             'total_net' => 'decimal:2',
             'approved_at' => 'datetime',
             'paid_at' => 'datetime',
@@ -59,6 +60,7 @@ class PayrollRun extends Model
         $this->total_gosi_employee = $items->sum('gosi_employee_contribution');
         $this->total_gosi_employer = $items->sum('gosi_employer_contribution');
         $this->total_other_deductions = $items->sum('other_deductions');
+        $this->total_loan_deductions = $items->sum('loan_deduction');
         $this->total_net = $items->sum('net_salary');
 
         $this->save();

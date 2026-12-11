@@ -1364,6 +1364,14 @@ class LedgerPostingService
             $lines[] = ['account_id' => $deductionsPayable->id, 'credit' => $payrollRun->total_other_deductions];
         }
 
+        // Loan instalments withheld from pay repay the "due from employees"
+        // asset created when the loan was handed out.
+        if ((float) $payrollRun->total_loan_deductions > 0) {
+            $advances = $this->account($company, 'EMPLOYEE_ADVANCES');
+            $this->requireAccounts(['EMPLOYEE_ADVANCES' => $advances], 'payroll run loan deductions');
+            $lines[] = ['account_id' => $advances->id, 'credit' => $payrollRun->total_loan_deductions];
+        }
+
         return $this->post($company, 'payroll_run', $payrollRun->id, __('Payroll run :number', ['number' => $payrollRun->run_number]), $payrollRun->pay_date, $lines);
     }
 

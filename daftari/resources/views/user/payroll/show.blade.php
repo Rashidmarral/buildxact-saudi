@@ -92,11 +92,14 @@
                             <form method="POST" action="{{ route('app.payroll.items.update', [$payrollRun, $item]) }}" class="flex items-center justify-end gap-2">
                                 @csrf
                                 <input type="number" step="0.01" min="0" name="other_deductions" value="{{ $item->other_deductions }}" class="w-24 rounded-lg border border-slate-200 text-sm text-end focus:border-brand-500 focus:ring-brand-500">
+                                @if ((float) $item->loan_deduction > 0 || $item->employee->activeLoans()->exists())
+                                    <input type="number" step="0.01" min="0" name="loan_deduction" value="{{ $item->loan_deduction }}" title="{{ __('Loan instalment') }}" class="w-20 rounded-lg border border-amber-200 text-sm text-end">
+                                @endif
                                 <input type="hidden" name="days_worked" value="{{ $item->days_worked }}">
                                 <button type="submit" class="text-xs text-brand-700 hover:underline">{{ __('Save') }}</button>
                             </form>
                         @else
-                            <span class="tabular-nums">{{ number_format($item->other_deductions, 2) }}</span>
+                            <span class="tabular-nums">{{ number_format($item->other_deductions, 2) }}@if ((float) $item->loan_deduction > 0) <span class="text-amber-600">+ {{ number_format($item->loan_deduction, 2) }} {{ __('loan') }}</span>@endif</span>
                         @endif
                     </td>
                     <td class="px-4 py-3 text-end font-semibold text-slate-900 tabular-nums">{{ number_format($item->net_salary, 2) }}</td>

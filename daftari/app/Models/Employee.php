@@ -43,6 +43,16 @@ class Employee extends Model
         return $this->belongsTo(Branch::class);
     }
 
+    public function loans(): HasMany
+    {
+        return $this->hasMany(EmployeeLoan::class);
+    }
+
+    public function activeLoans(): HasMany
+    {
+        return $this->hasMany(EmployeeLoan::class)->where('status', 'active');
+    }
+
     public function payrollRunItems(): HasMany
     {
         return $this->hasMany(PayrollRunItem::class);

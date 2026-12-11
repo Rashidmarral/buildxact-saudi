@@ -805,6 +805,9 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
 
         Route::resource('payroll', PayrollRunController::class)->only(['index', 'create', 'store', 'show'])->parameters(['payroll' => 'payrollRun']);
         Route::post('payroll/{payrollRun}/items/{item}', [PayrollRunController::class, 'updateItem'])->name('payroll.items.update');
+        Route::get('employee-loans', [\App\Http\Controllers\User\EmployeeLoanController::class, 'index'])->name('employee-loans.index');
+        Route::post('employee-loans', [\App\Http\Controllers\User\EmployeeLoanController::class, 'store'])->name('employee-loans.store');
+        Route::post('employee-loans/{employeeLoan}/cancel', [\App\Http\Controllers\User\EmployeeLoanController::class, 'cancel'])->name('employee-loans.cancel');
         Route::post('payroll/{payrollRun}/approve', [PayrollRunController::class, 'approve'])->name('payroll.approve');
         Route::post('payroll/{payrollRun}/mark-paid', [PayrollRunController::class, 'markPaid'])->name('payroll.mark-paid');
         Route::post('payroll/{payrollRun}/cancel', [PayrollRunController::class, 'cancel'])->name('payroll.cancel');
