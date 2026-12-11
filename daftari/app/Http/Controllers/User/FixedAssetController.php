@@ -206,6 +206,28 @@ class FixedAssetController extends Controller
         return redirect()->route('app.fixed-assets.show', $fixedAsset)->with('status', __('Asset marked as disposed.'));
     }
 
+    public function impair(Request $request, FixedAsset $fixedAsset, FixedAssetLifecycleService $lifecycle)
+    {
+        abort_unless($fixedAsset->status === 'active', 404);
+
+        $data = $request->validate([
+            'impairment_amount' => ['required', 'numeric', 'min:0.01'],
+            'impairment_date' => ['required', 'date'],
+            'impairment_reason' => ['required', 'string', 'max:200'],
+            'loss_account_id' => ['nullable', Rule::exists('accounts', 'id')->where('company_id', Auth::user()->company_id)->where('type', 'expense')],
+        ]);
+
+        $error = $lifecycle->impair($fixedAsset, (float) $data['impairment_amount'], new \DateTime($data['impairment_date']), $data['loss_account_id'] ?? null, $data['impairment_reason']);
+
+        if ($error) {
+            return back()->withErrors(['impairment' => $error])->withInput();
+        }
+
+        AuditLog::record('fixed_asset.impair', $fixedAsset, __('Impaired fixed asset :code by :amount', ['code' => $fixedAsset->asset_code, 'amount' => number_format((float) $data['impairment_amount'], 2)]));
+
+        return redirect()->route('app.fixed-assets.show', $fixedAsset)->with('status', __('Asset written down.'));
+    }
+
     public function undispose(FixedAsset $fixedAsset, FixedAssetLifecycleService $lifecycle)
     {
         abort_unless($fixedAsset->status === 'disposed', 404);

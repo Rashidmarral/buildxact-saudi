@@ -141,6 +141,18 @@
 
         @if ($asset->status === 'active')
             <div class="bg-white rounded-xl border border-slate-100 p-6">
+                <h2 class="text-sm font-semibold text-slate-900 mb-1">{{ __('Write down (impairment)') }}</h2>
+                <p class="text-xs text-slate-400 mb-3">{{ __('Reduce the carrying value for damage or lost value without disposing of the asset. Depreciation continues on what is left.') }}@if ((float) $asset->impairment_total > 0) {{ __('Written down so far: :amount.', ['amount' => \App\Support\Money::format($asset->impairment_total)]) }}@endif</p>
+                @error('impairment')<p class="text-xs text-red-600 mb-2">{{ $message }}</p>@enderror
+                <form method="POST" action="{{ route('app.fixed-assets.impair', $asset) }}" data-confirm="{{ __('Post this write-down?') }}" class="space-y-3">
+                    @csrf
+                    <input type="date" name="impairment_date" value="{{ now()->toDateString() }}" required class="w-full rounded-lg border border-slate-200 text-sm">
+                    <input type="number" step="0.01" min="0.01" name="impairment_amount" placeholder="{{ __('Write-down amount') }}" required class="w-full rounded-lg border border-slate-200 text-sm">
+                    <input type="text" name="impairment_reason" maxlength="200" placeholder="{{ __('Reason (e.g. water damage)') }}" required class="w-full rounded-lg border border-slate-200 text-sm">
+                    <button class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">{{ __('Write down') }}</button>
+                </form>
+            </div>
+            <div class="bg-white rounded-xl border border-slate-100 p-6">
                 <h2 class="text-sm font-semibold text-slate-900 mb-3">{{ __('Dispose asset') }}</h2>
                 <form method="POST" action="{{ route('app.fixed-assets.dispose', $asset) }}" data-confirm="{{ __('Dispose this asset?') }}" class="space-y-3">
                     @csrf

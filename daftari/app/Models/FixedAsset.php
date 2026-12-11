@@ -35,7 +35,7 @@ class FixedAsset extends Model
         'company_id', 'created_by', 'account_id', 'bank_account_id', 'branch_id', 'linked_bill_item_id',
         'asset_code', 'name', 'serial_number', 'category', 'fixed_asset_category_id',
         'acquisition_date', 'acquisition_cost', 'salvage_value', 'useful_life_years',
-        'depreciation_method', 'accumulated_depreciation', 'status', 'disposed_at', 'disposal_proceeds', 'notes',
+        'depreciation_method', 'accumulated_depreciation', 'impairment_total', 'post_impairment_monthly', 'status', 'disposed_at', 'disposal_proceeds', 'notes',
     ];
 
     protected function casts(): array
@@ -46,6 +46,8 @@ class FixedAsset extends Model
             'acquisition_cost' => 'decimal:2',
             'salvage_value' => 'decimal:2',
             'accumulated_depreciation' => 'decimal:2',
+            'impairment_total' => 'decimal:2',
+            'post_impairment_monthly' => 'decimal:2',
             'disposal_proceeds' => 'decimal:2',
         ];
     }
@@ -131,6 +133,12 @@ class FixedAsset extends Model
     {
         if ($this->depreciation_method === 'declining_balance') {
             return $this->decliningBalanceMonthlyDepreciation();
+        }
+
+        // After an impairment the remaining depreciable amount is spread over
+        // the remaining life — fixed at that moment (see impair()).
+        if ($this->post_impairment_monthly !== null) {
+            return (float) $this->post_impairment_monthly;
         }
 
         $months = max(1, $this->useful_life_years * 12);

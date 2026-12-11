@@ -103,6 +103,10 @@ class FixedAssetLifecycleService
      */
     private function restate(FixedAsset $asset, array $data): ?string
     {
+        if ((float) $asset->impairment_total > 0) {
+            return __('This asset has been impaired, so its cost, life and method can no longer be restated here. Dispose it and register a corrected asset if the figures were wrong.');
+        }
+
         if (isset($data['acquisition_date']) && ! $asset->acquisition_date->isSameDay(\Carbon\Carbon::parse($data['acquisition_date']))) {
             return __('The acquisition date cannot be changed once depreciation has been posted — only cost, salvage value, useful life, method and descriptive details can.');
         }
@@ -170,6 +174,74 @@ class FixedAssetLifecycleService
             });
         } catch (\App\Exceptions\PeriodLockedException) {
             return __('Today falls in a locked accounting period, so the correcting entry cannot be posted. Unlock the period or ask an accountant to adjust it.');
+        }
+
+        return null;
+    }
+
+    /**
+     * Writes an asset down to a lower carrying value without disposing of it
+     * (damage, obsolescence, a fall in recoverable value). One journal dated
+     * $date: debit the chosen loss account, credit Accumulated Depreciation.
+     * Depreciation then continues on what is left, spread over the remaining
+     * life. Cannot take the net book value below zero.
+     */
+    public function impair(FixedAsset $asset, float $amount, \DateTimeInterface $date, ?int $lossAccountId, string $reason): ?string
+    {
+        if ($asset->status !== 'active') {
+            return __('Only an active asset can be impaired.');
+        }
+
+        $amount = round($amount, 2);
+        if ($amount <= 0.004) {
+            return __('Enter the amount to write the asset down by.');
+        }
+        if ($amount > $asset->netBookValue() + 0.004) {
+            return __('The write-down (:amount) cannot exceed the asset\'s net book value (:nbv).', ['amount' => number_format($amount, 2), 'nbv' => number_format($asset->netBookValue(), 2)]);
+        }
+
+        $company = $asset->company;
+        $loss = $lossAccountId ? Account::where('company_id', $company->id)->where('type', 'expense')->where('is_active', true)->find($lossAccountId) : AccountMapping::resolve($company->id, 'DEFAULT_OPERATING_EXPENSES');
+        $accumulated = AccountMapping::resolve($company->id, 'ACCUMULATED_DEPRECIATION_DEFAULT');
+
+        if (! $loss || ! $accumulated) {
+            return __('Cannot impair this asset: choose an expense account for the loss and make sure the Accumulated Depreciation mapping is configured.');
+        }
+
+        $monthsPosted = \App\Models\JournalEntry::where('company_id', $company->id)
+            ->where('source_type', 'fixed_asset_depreciation')
+            ->whereBetween('source_id', [$asset->id * 1_000_000, ($asset->id + 1) * 1_000_000 - 1])
+            ->count();
+        $remainingMonths = max(1, $asset->useful_life_years * 12 - $monthsPosted);
+
+        try {
+            DB::transaction(function () use ($asset, $amount, $date, $loss, $accumulated, $reason, $company, $remainingMonths) {
+                $sequence = \App\Models\JournalEntry::where('company_id', $company->id)
+                    ->where('source_type', 'fixed_asset_impairment')
+                    ->whereBetween('source_id', [$asset->id * 1_000, $asset->id * 1_000 + 999])
+                    ->count() + 1;
+
+                $this->ledger->post(
+                    $company,
+                    'fixed_asset_impairment',
+                    $asset->id * 1_000 + $sequence,
+                    __('Impairment — :name (:code): :reason', ['name' => $asset->name, 'code' => $asset->asset_code, 'reason' => $reason]),
+                    $date,
+                    [
+                        ['account_id' => $loss->id, 'debit' => $amount],
+                        ['account_id' => $accumulated->id, 'credit' => $amount],
+                    ]
+                );
+
+                $asset->accumulated_depreciation = round((float) $asset->accumulated_depreciation + $amount, 2);
+                $asset->impairment_total = round((float) $asset->impairment_total + $amount, 2);
+                if ($asset->depreciation_method !== 'declining_balance') {
+                    $asset->post_impairment_monthly = round($asset->remainingDepreciable() / $remainingMonths, 2);
+                }
+                $asset->save();
+            });
+        } catch (\App\Exceptions\PeriodLockedException) {
+            return __('That date falls in a locked accounting period, so the write-down cannot be posted.');
         }
 
         return null;
