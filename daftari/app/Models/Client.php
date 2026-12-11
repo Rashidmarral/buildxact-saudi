@@ -30,7 +30,7 @@ class Client extends Model
     protected $fillable = [
         'company_id', 'client_code', 'type', 'name', 'name_ar', 'contact_name',
         'is_vat_registered', 'vat_number', 'cr_number', 'additional_id_type',
-        'additional_id_number', 'initial_balance', 'initial_balance_date', 'payment_terms_days', 'credit_limit', 'email', 'phone', 'mobile',
+        'additional_id_number', 'initial_balance', 'initial_balance_date', 'payment_terms_days', 'credit_limit', 'price_list_id', 'email', 'phone', 'mobile',
         'street_name', 'building_number', 'district', 'city', 'state', 'country',
         'postal_code', 'additional_number', 'short_address', 'notes',
         'lead_source', 'next_follow_up_date', 'last_contacted_at', 'pipeline_stage', 'lost_reason',

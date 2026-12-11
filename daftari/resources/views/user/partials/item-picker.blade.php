@@ -118,6 +118,16 @@ function itemCellHtml(i, data) {
     `;
 }
 
+// Client price lists: [clientId => [itemId => price]] — only sales documents pass this in.
+window.PRICE_MAP = @json($priceMap ?? (object) []);
+
+function defaultPriceFor(item) {
+    const client = document.getElementById('pv-client');
+    const list = client ? window.PRICE_MAP[client.value] : null;
+
+    return list && list[item.id] !== undefined ? list[item.id] : item.unit_price;
+}
+
 function wireItemPicker(tr, data) {
     const input = tr.querySelector('[data-role="item-search"]');
     const hiddenId = tr.querySelector('[data-role="item_id"]');
@@ -131,7 +141,7 @@ function wireItemPicker(tr, data) {
         hiddenId.value = item.id;
         input.value = item.name;
         tr.querySelector('[data-role="description"]').value = item.name;
-        tr.querySelector('[data-role="unit_price"]').value = item.unit_price;
+        tr.querySelector('[data-role="unit_price"]').value = defaultPriceFor(item);
         tr.querySelector('[data-role="vat_rate"]').value = item.vat_rate;
         populateUnitOptions(tr, item.id, null);
         updateClearVisibility();

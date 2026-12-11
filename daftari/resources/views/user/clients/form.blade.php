@@ -115,6 +115,18 @@
                 <p class="text-xs text-slate-500 mt-1">{{ __("Carried-forward balance (positive = they owe you). Posted to the ledger against Owner's Equity as of this date.") }}</p>
             </div>
 
+            @php($priceLists = \App\Models\PriceList::where('is_active', true)->orderBy('name')->get())
+            @if ($priceLists->isNotEmpty())
+                <div>
+                    <label class="block text-sm font-medium text-slate-700">{{ __('Price list') }}</label>
+                    <select name="price_list_id" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+                        <option value="">{{ __('Standard prices') }}</option>
+                        @foreach ($priceLists as $pl)<option value="{{ $pl->id }}" @selected((string) old('price_list_id', $client->price_list_id) === (string) $pl->id)>{{ $pl->name }}</option>@endforeach
+                    </select>
+                    <p class="text-xs text-slate-400 mt-1">{{ __('Item prices on this client\'s invoices and quotations default to this list.') }}</p>
+                </div>
+            @endif
+
             <div>
                 <label class="block text-sm font-medium text-slate-700">{{ __('Credit limit') }}</label>
                 <input type="number" step="0.01" min="0" name="credit_limit" value="{{ old('credit_limit', $client->credit_limit) }}" placeholder="{{ __('No limit') }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">

@@ -405,7 +405,7 @@ function fmt(n) {
     return CURRENCY_SYMBOL + ' ' + (Math.round(n * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-@include('user.partials.item-picker')
+@include('user.partials.item-picker', ['priceMap' => \App\Models\PriceList::clientPriceMap()])
 
 function addRow(data) {
     data = data || { item_id: '', description: '', quantity: 1, unit_price: 0, vat_rate: {{ \App\Models\TaxRate::defaultRate(auth()->user()->company_id) }} };
@@ -544,7 +544,7 @@ document.getElementById('scan-line-barcode').addEventListener('click', () => {
             return;
         }
 
-        addRow({ item_id: item.id, description: item.name, quantity: 1, unit_price: item.unit_price, vat_rate: item.vat_rate });
+        addRow({ item_id: item.id, description: item.name, quantity: 1, unit_price: (typeof defaultPriceFor === 'function' ? defaultPriceFor(item) : item.unit_price), vat_rate: item.vat_rate });
     }, @json(__('Scan barcode')), @json(__('Point the camera at the item\'s barcode to add it as a line.')));
 });
 document.getElementById('discount_value').addEventListener('input', recalc);
