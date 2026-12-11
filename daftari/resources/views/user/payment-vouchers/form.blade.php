@@ -160,6 +160,12 @@
                         <span>{{ __('Apply to the supplier\'s opening balance (carried-forward balance)') }}<span class="block text-xs text-slate-400">{{ __('Customer/supplier vouchers only — not combined with an invoice, bill or custom account.') }}</span></span>
                     </label>
                 </div>
+                <div class="sm:col-span-2">
+                    <label class="flex items-start gap-2 text-sm text-slate-700">
+                        <input type="checkbox" name="is_supplier_advance" value="1" @checked(old('is_supplier_advance')) class="mt-0.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500">
+                        <span>{{ __('Supplier advance / prepayment (not an expense yet)') }}<span class="block text-xs text-slate-400">{{ __('Suppliers only, with no bill. Held as a debit on the supplier\'s account and shown on their statement instead of being booked to Operating Expenses. When their bill arrives, link this payment to it from the bill page.') }}</span></span>
+                    </label>
+                </div>
                 @if (app(\App\Services\Features\FeatureAccessService::class)->enabled(auth()->user()->company, 'project_cash_flow'))
                     <div>
                         <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Project (optional)') }}</label>

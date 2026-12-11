@@ -72,13 +72,22 @@ class Supplier extends Model
      * payment vouchers flagged as settling it. A credit (negative) opening
      * balance is returned unchanged — only a positive one can be paid down.
      */
+    /** Money paid to this supplier on account that no bill has claimed yet — a debit on their payable, not an expense. */
+    public function advancesUnapplied(): float
+    {
+        return round((float) PaymentVoucher::withoutGlobalScopes()->where('supplier_id', $this->id)
+            ->where('is_supplier_advance', true)->whereIn('status', ['issued', 'pending_approval'])
+            ->withSum('billPaymentAllocations as allocated_amount', 'amount')->get()
+            ->sum(fn (PaymentVoucher $v) => max(0.0, (float) $v->amount - (float) ($v->allocated_amount ?? 0))), 2);
+    }
+
     /** What we currently owe this supplier in base currency: posted bills' unpaid balances plus any unsettled opening balance. */
     public function payableExposure(): float
     {
         $bills = Bill::withoutGlobalScopes()->where('supplier_id', $this->id)->where('status', 'posted')->get()
             ->sum(fn (Bill $b) => $b->balanceDue() * ((float) $b->exchange_rate ?: 1.0));
 
-        return round($bills + max(0.0, $this->openingBalanceOutstanding()), 2);
+        return round($bills + max(0.0, $this->openingBalanceOutstanding()) - $this->advancesUnapplied(), 2);
     }
 
     /** A warning (never a block — the supplier's invoice is real either way) when we owe more than their credit limit. */

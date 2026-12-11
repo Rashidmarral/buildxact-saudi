@@ -1251,7 +1251,7 @@ class LedgerPostingService
     private function paymentVoucherCounterpart(Company $company, PaymentVoucher $voucher): ?Account
     {
         return $voucher->counterAccount
-            ?? ($voucher->settles_opening_balance && $voucher->supplier
+            ?? (($voucher->settles_opening_balance || $voucher->is_supplier_advance) && $voucher->supplier
                 ? $voucher->supplier->glAccount()
                 : null)
             ?? ($voucher->bill_id

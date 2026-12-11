@@ -2539,6 +2539,12 @@ class ReportController extends Controller
             // Unapplied customer deposits sit on the receivable as a credit,
             // so the aging has to carry them too or it stops agreeing with
             // the control account. Shown in the current bucket.
+            if ($party instanceof Supplier && ($advances = $party->advancesUnapplied()) > 0) {
+                $advanceBuckets = $this->bucketBalances([$party], fn () => now(), fn () => -$advances);
+                $buckets = array_map(fn ($k) => $buckets[$k] + $advanceBuckets[$k], array_combine(array_keys($buckets), array_keys($buckets)));
+                $amount -= $advances;
+            }
+
             if ($party instanceof Client && ($deposits = $party->customerDepositsTotal()) > 0) {
                 $depositBuckets = $this->bucketBalances([$party], fn () => now(), fn () => -$deposits);
                 $buckets = array_map(fn ($k) => $buckets[$k] + $depositBuckets[$k], array_combine(array_keys($buckets), array_keys($buckets)));
@@ -2580,7 +2586,9 @@ class ReportController extends Controller
                 'total' => (float) $bills->sum(fn (Bill $b) => $b->balanceDue()),
             ]);
 
-        return $this->withOpeningBalances($rows, Supplier::where('initial_balance', '!=', 0)->get())
+        $advanceSupplierIds = \App\Models\PaymentVoucher::where('is_supplier_advance', true)->whereIn('status', ['issued', 'pending_approval'])->pluck('supplier_id');
+
+        return $this->withOpeningBalances($rows, Supplier::where('initial_balance', '!=', 0)->orWhereIn('id', $advanceSupplierIds)->get())
             ->sortByDesc('total')
             ->values();
     }
@@ -2841,6 +2849,18 @@ class ReportController extends Controller
                 $openingBalance -= $payment->amount;
             } elseif ($payment->paid_at->lte($period['to'])) {
                 $lines->push((object) ['date' => $payment->paid_at, 'description' => $this->paymentDescription(__('Payment made'), $payment->bill?->bill_number, $payment->reference), 'debit' => $payment->amount, 'credit' => 0]);
+            }
+        }
+
+        foreach (\App\Models\PaymentVoucher::withoutGlobalScopes()->where('supplier_id', $supplier->id)->where('is_supplier_advance', true)->where('status', 'issued')->withSum('billPaymentAllocations as allocated_amount', 'amount')->get() as $voucher) {
+            $open = round((float) $voucher->amount - (float) ($voucher->allocated_amount ?? 0), 2);
+            if ($open <= 0.004 || ($currency && $currency !== $supplier->company->currency)) {
+                continue;
+            }
+            if ($voucher->date->lt($period['from'])) {
+                $openingBalance -= $open;
+            } elseif ($voucher->date->lte($period['to'])) {
+                $lines->push((object) ['date' => $voucher->date, 'description' => __('Advance paid :number', ['number' => $voucher->voucher_number]), 'debit' => $open, 'credit' => 0]);
             }
         }
 
