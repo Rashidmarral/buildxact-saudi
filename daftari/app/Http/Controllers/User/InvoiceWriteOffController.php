@@ -49,6 +49,41 @@ class InvoiceWriteOffController extends Controller
         return back()->with('status', __('Balance written off.'));
     }
 
+    /** One-click settlement of a tiny leftover (cash rounding) within the company's tolerance. */
+    public function roundOff(Request $request, Invoice $invoice, LedgerPostingService $ledger): RedirectResponse
+    {
+        abort_unless(in_array($invoice->status, ['sent', 'partially_paid', 'overdue'], true), 422, __('Only a sent invoice with an outstanding balance can be settled.'));
+
+        $company = Auth::user()->company;
+        $tolerance = (float) $company->rounding_tolerance;
+        $balance = round($invoice->balanceDue(), 2);
+
+        if ($tolerance <= 0 || $balance <= 0.004 || $balance > $tolerance + 0.004) {
+            return back()->withErrors(['write_off' => __('This balance is not within the rounding tolerance set in Settings.')]);
+        }
+
+        $expense = \App\Models\AccountMapping::resolve($company->id, 'DEFAULT_OPERATING_EXPENSES');
+        if (! $expense) {
+            return back()->withErrors(['write_off' => __('No default operating expenses account is mapped.')]);
+        }
+
+        try {
+            DB::transaction(function () use ($invoice, $balance, $expense, $ledger) {
+                $writeOff = InvoiceWriteOff::create([
+                    'invoice_id' => $invoice->id, 'expense_account_id' => $expense->id, 'created_by' => Auth::id(), 'amount' => $balance,
+                    'written_off_on' => now()->toDateString(), 'reason' => __('Rounding difference'), 'is_rounding' => true,
+                ]);
+                $ledger->postInvoiceWriteOff($writeOff);
+            });
+        } catch (PeriodLockedException|InvalidArgumentException $e) {
+            return back()->withErrors(['write_off' => $e->getMessage()]);
+        }
+
+        AuditLog::record('invoice.round_off', $invoice, __('Settled a rounding difference of :amount on invoice :number', ['amount' => number_format($balance, 2), 'number' => $invoice->invoice_number]));
+
+        return back()->with('status', __('Rounding difference settled.'));
+    }
+
     /** Undo a write-off (e.g. the client paid after all): posts the mirror entry and restores the balance. */
     public function reverse(Invoice $invoice, InvoiceWriteOff $writeOff, LedgerPostingService $ledger): RedirectResponse
     {

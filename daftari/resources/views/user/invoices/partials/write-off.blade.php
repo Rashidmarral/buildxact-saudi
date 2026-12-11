@@ -4,6 +4,18 @@
         ? \App\Models\Account::where('type', 'expense')->where('is_active', true)->orderBy('code')->get()
         : collect();
 @endphp
+@php
+    $roundTol = (float) auth()->user()->company->rounding_tolerance;
+    $canRoundOff = $roundTol > 0 && in_array($invoice->status, ['sent', 'partially_paid', 'overdue'], true) && $invoice->balanceDue() > 0.004 && $invoice->balanceDue() <= $roundTol + 0.004;
+@endphp
+@if ($canRoundOff)
+    <div class="mt-6 rounded-lg border border-amber-200 bg-amber-50 p-4 flex flex-wrap items-center justify-between gap-3">
+        <p class="text-sm text-amber-800">{{ __('Only :amount is left on this invoice — within your cash rounding tolerance.', ['amount' => number_format($invoice->balanceDue(), 2)]) }}</p>
+        <form method="POST" action="{{ route('app.invoices.round-off', $invoice) }}" data-confirm="{{ __('Settle the remaining rounding difference? It is booked to expenses and the balance is cleared.') }}">@csrf
+            <button class="rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700">{{ __('Settle rounding difference') }}</button>
+        </form>
+    </div>
+@endif
 @if ($activeWriteOffs->isNotEmpty() || $writeOffAccounts->isNotEmpty())
     <div class="mt-6 rounded-lg border border-slate-100 p-4">
         <h4 class="text-sm font-semibold text-slate-800">{{ __('Bad debt write-off') }}</h4>

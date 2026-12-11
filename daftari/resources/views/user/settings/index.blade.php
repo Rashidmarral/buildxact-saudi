@@ -145,6 +145,11 @@
                     <p class="text-xs text-slate-400 mt-1">{{ __('Used to suggest a due date on new invoices — e.g. 30 for Net 30. A client can override this on their own record.') }}</p>
                 </div>
                 <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-2">
+                    <label class="block text-sm font-medium text-slate-700">{{ __('Cash rounding tolerance (SAR)') }}</label>
+                    <input type="number" step="0.01" min="0" max="5" name="rounding_tolerance" value="{{ old('rounding_tolerance', $company->rounding_tolerance) }}" class="w-32 rounded-lg border border-slate-200">
+                    <p class="text-xs text-slate-400">{{ __('0 = off. When a customer pays slightly less than an invoice (e.g. 99.95 on 100.00), an invoice whose remaining balance is within this amount gets a one-click "Settle rounding difference" button that books the small difference to expenses and clears the invoice balance.') }}</p>
+                </div>
+                <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-2">
                     <input type="hidden" name="price_lists_enabled" value="0">
                     <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="price_lists_enabled" value="1" class="rounded border-slate-300" @checked(old('price_lists_enabled', $company->price_lists_enabled))> {{ __('Use customer price lists (wholesale, VIP, ...)') }}</label>
                     <p class="text-xs text-slate-400">{{ __('Off by default. When on, an Items › Price Lists page appears, clients can be assigned a list, and invoices and quotations default to that list\'s price for the client. Leave it off to always use standard item prices.') }}</p>

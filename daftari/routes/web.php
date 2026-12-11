@@ -382,6 +382,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
         Route::post('invoices/{invoice}/deposits', [CustomerDepositApplicationController::class, 'store'])->name('invoices.deposits.store');
         Route::delete('invoices/{invoice}/deposits/{application}', [CustomerDepositApplicationController::class, 'destroy'])->name('invoices.deposits.destroy');
         Route::post('invoices/{invoice}/write-offs', [InvoiceWriteOffController::class, 'store'])->name('invoices.write-offs.store');
+        Route::post('invoices/{invoice}/round-off', [InvoiceWriteOffController::class, 'roundOff'])->name('invoices.round-off');
         Route::post('invoices/{invoice}/write-offs/{writeOff}/reverse', [InvoiceWriteOffController::class, 'reverse'])->name('invoices.write-offs.reverse');
         Route::post('invoices/{invoice}/payments', [InvoiceController::class, 'storePayment'])->name('invoices.payments.store');
         Route::put('invoices/{invoice}/payments/{payment}', [InvoiceController::class, 'updatePayment'])->name('invoices.payments.update');

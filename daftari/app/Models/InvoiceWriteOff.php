@@ -15,11 +15,11 @@ class InvoiceWriteOff extends Model
 {
     use BelongsToCompany;
 
-    protected $fillable = ['company_id', 'invoice_id', 'expense_account_id', 'created_by', 'amount', 'written_off_on', 'reason', 'status', 'reversed_at'];
+    protected $fillable = ['company_id', 'invoice_id', 'expense_account_id', 'created_by', 'amount', 'written_off_on', 'reason', 'is_rounding', 'status', 'reversed_at'];
 
     protected function casts(): array
     {
-        return ['amount' => 'decimal:2', 'written_off_on' => 'date', 'reversed_at' => 'datetime'];
+        return ['amount' => 'decimal:2', 'written_off_on' => 'date', 'reversed_at' => 'datetime', 'is_rounding' => 'boolean'];
     }
 
     public function invoice(): BelongsTo
