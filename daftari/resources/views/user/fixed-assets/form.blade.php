@@ -29,6 +29,9 @@
         @csrf
         @if ($editing)
             @method('PUT')
+            @if ((float) $asset->accumulated_depreciation > 0)
+                <div class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">{{ __('Depreciation has already been posted for this asset. Saving a corrected cost, salvage value, life or method posts ONE correcting journal dated today (the cost difference plus the depreciation catch-up for the months already run) — past entries are not edited. The acquisition date is locked.') }}</div>
+            @endif
         @endif
         @if ($asset->linked_bill_item_id)
             <input type="hidden" name="linked_bill_item_id" value="{{ $asset->linked_bill_item_id }}">
@@ -75,7 +78,7 @@
             <div class="grid sm:grid-cols-2 gap-4">
                 <div>
                     <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Acquisition date') }}</label>
-                    <input type="date" name="acquisition_date" value="{{ old('acquisition_date', $asset->acquisition_date) }}" required class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+                    <input type="date" name="acquisition_date" value="{{ old('acquisition_date', $asset->acquisition_date) }}" required @readonly($editing && (float) $asset->accumulated_depreciation > 0) class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
                     @error('acquisition_date')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
                 <div>

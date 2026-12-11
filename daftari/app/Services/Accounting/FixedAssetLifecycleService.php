@@ -66,12 +66,12 @@ class FixedAssetLifecycleService
             return __('This asset has already been disposed and cannot be amended.');
         }
 
-        if ((float) $fixedAsset->accumulated_depreciation > 0) {
-            return __('Depreciation has already been posted against this asset, so its acquisition facts can no longer be changed here — dispose it and register a corrected asset instead.');
-        }
-
         if ($fixedAsset->linked_bill_item_id) {
             return __('This asset is linked to a Bill, which already posted its acquisition cost — correct the Bill instead and its figures will carry over once posted again.');
+        }
+
+        if ((float) $fixedAsset->accumulated_depreciation > 0) {
+            return $this->restate($fixedAsset, $data);
         }
 
         $company = $fixedAsset->company;
@@ -82,6 +82,95 @@ class FixedAssetLifecycleService
             $fixedAsset->update($data);
             $this->postAcquisitionJournal($company, $fixedAsset->refresh(), 'fixed_asset', __('Acquired :name (:code)', ['name' => $fixedAsset->name, 'code' => $fixedAsset->asset_code]));
         });
+
+        return null;
+    }
+
+    /**
+     * Corrects an asset that already has depreciation posted (e.g. the
+     * cost was keyed wrongly). History is never edited: ONE correcting
+     * journal is posted, dated today, that
+     *   1. moves the Fixed Assets account (and the original paying
+     *      account — bank/cash, or Accounts Payable) by the cost
+     *      difference, and
+     *   2. catches accumulated depreciation up to what the months
+     *      already depreciated would have been at the corrected cost /
+     *      salvage / life / method (a positive difference is extra
+     *      expense, a negative one a depreciation credit-back).
+     * Depreciation then continues normally on the corrected figures.
+     * The acquisition date can't change here — that would reshuffle which
+     * months were depreciated.
+     */
+    private function restate(FixedAsset $asset, array $data): ?string
+    {
+        if (isset($data['acquisition_date']) && ! $asset->acquisition_date->isSameDay(\Carbon\Carbon::parse($data['acquisition_date']))) {
+            return __('The acquisition date cannot be changed once depreciation has been posted — only cost, salvage value, useful life, method and descriptive details can.');
+        }
+
+        $company = $asset->company;
+        $fixedAssetsAccount = (isset($data['account_id']) ? Account::find($data['account_id']) : null)
+            ?? $asset->account
+            ?? AccountMapping::resolve($company->id, 'FIXED_ASSETS_DEFAULT');
+        $depreciationAccount = AccountMapping::resolve($company->id, 'DEPRECIATION_EXPENSE_DEFAULT');
+        $accumulatedAccount = AccountMapping::resolve($company->id, 'ACCUMULATED_DEPRECIATION_DEFAULT');
+        $creditAccount = $asset->bankAccount
+            ? AccountMapping::resolve($company->id, $asset->bankAccount->type === 'cash' ? 'DEFAULT_CASH' : 'DEFAULT_BANK')
+            : AccountMapping::resolve($company->id, 'ACCOUNTS_PAYABLE');
+
+        if (! $fixedAssetsAccount || ! $depreciationAccount || ! $accumulatedAccount || ! $creditAccount) {
+            return __('Cannot restate this asset: the Fixed Assets, Depreciation Expense, Accumulated Depreciation and payables/bank account mappings must all be configured.');
+        }
+
+        $oldCost = (float) $asset->acquisition_cost;
+        $oldAccumulated = (float) $asset->accumulated_depreciation;
+        $monthsPosted = \App\Models\JournalEntry::where('company_id', $company->id)
+            ->where('source_type', 'fixed_asset_depreciation')
+            ->whereBetween('source_id', [$asset->id * 1_000_000, ($asset->id + 1) * 1_000_000 - 1])
+            ->count();
+
+        $changes = ['name', 'serial_number', 'fixed_asset_category_id', 'branch_id', 'notes', 'acquisition_cost', 'salvage_value', 'useful_life_years', 'depreciation_method'];
+        $preview = $asset->replicate();
+        $preview->id = $asset->id;
+        $preview->fill(array_intersect_key($data, array_flip($changes)));
+
+        $newCost = (float) $preview->acquisition_cost;
+        $newAccumulated = $monthsPosted > 0 ? $preview->expectedAccumulatedDepreciation($monthsPosted) : $oldAccumulated;
+        $costDelta = round($newCost - $oldCost, 2);
+        $depDelta = round($newAccumulated - $oldAccumulated, 2);
+
+        $lines = [];
+        if (abs($costDelta) > 0.004) {
+            $lines[] = ['account_id' => $fixedAssetsAccount->id, ($costDelta > 0 ? 'debit' : 'credit') => abs($costDelta)];
+            $lines[] = ['account_id' => $creditAccount->id, ($costDelta > 0 ? 'credit' : 'debit') => abs($costDelta)];
+        }
+        if (abs($depDelta) > 0.004) {
+            $lines[] = ['account_id' => $depreciationAccount->id, ($depDelta > 0 ? 'debit' : 'credit') => abs($depDelta)];
+            $lines[] = ['account_id' => $accumulatedAccount->id, ($depDelta > 0 ? 'credit' : 'debit') => abs($depDelta)];
+        }
+
+        try {
+            DB::transaction(function () use ($asset, $data, $changes, $company, $lines, $newAccumulated) {
+                if ($lines) {
+                    $sequence = \App\Models\JournalEntry::where('company_id', $company->id)
+                        ->where('source_type', 'fixed_asset_restatement')
+                        ->whereBetween('source_id', [$asset->id * 1_000, $asset->id * 1_000 + 999])
+                        ->count() + 1;
+
+                    $this->ledger->post(
+                        $company,
+                        'fixed_asset_restatement',
+                        $asset->id * 1_000 + $sequence,
+                        __('Cost correction — :name (:code)', ['name' => $asset->name, 'code' => $asset->asset_code]),
+                        now(),
+                        $lines
+                    );
+                }
+
+                $asset->update(array_intersect_key($data, array_flip($changes)) + ['accumulated_depreciation' => $newAccumulated]);
+            });
+        } catch (\App\Exceptions\PeriodLockedException) {
+            return __('Today falls in a locked accounting period, so the correcting entry cannot be posted. Unlock the period or ask an accountant to adjust it.');
+        }
 
         return null;
     }

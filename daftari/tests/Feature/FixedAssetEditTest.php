@@ -61,7 +61,7 @@ class FixedAssetEditTest extends TestCase
         $this->assertEquals(185000.00, (float) $entries->first()->lines()->sum('debit'));
     }
 
-    public function test_editing_is_refused_once_depreciation_has_been_posted(): void
+    public function test_acquisition_date_change_is_refused_once_depreciation_has_been_posted(): void
     {
         $owner = $this->makeOwner();
         $asset = FixedAsset::create([
@@ -71,7 +71,7 @@ class FixedAssetEditTest extends TestCase
         ]);
 
         $response = $this->actingAs($owner)->put(route('app.fixed-assets.update', $asset), [
-            'name' => 'Delivery Van', 'acquisition_date' => now()->subYear()->toDateString(),
+            'name' => 'Delivery Van', 'acquisition_date' => now()->subYears(2)->toDateString(),
             'acquisition_cost' => 60000, 'useful_life_years' => 5,
         ]);
 
@@ -96,7 +96,7 @@ class FixedAssetEditTest extends TestCase
         $response->assertSessionHasErrors('asset');
     }
 
-    public function test_edit_link_is_hidden_once_depreciation_has_posted(): void
+    public function test_edit_link_stays_available_after_depreciation_for_cost_corrections(): void
     {
         $owner = $this->makeOwner();
         $asset = FixedAsset::create([
@@ -108,6 +108,6 @@ class FixedAssetEditTest extends TestCase
         $response = $this->actingAs($owner)->get(route('app.fixed-assets.show', $asset));
 
         $response->assertOk();
-        $response->assertDontSee(route('app.fixed-assets.edit', $asset), false);
+        $response->assertSee(route('app.fixed-assets.edit', $asset), false);
     }
 }
