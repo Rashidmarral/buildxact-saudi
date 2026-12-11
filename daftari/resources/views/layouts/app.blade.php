@@ -137,7 +137,7 @@
 
                 @include('partials.nav-item', ['route' => 'app.incomes.index', 'label' => __('Income'), 'icon' => 'income'])
 
-                @php($cashActive = request()->routeIs('app.bank-accounts.*') || request()->routeIs('app.bank-account-types.*') || request()->routeIs('app.receipt-vouchers.*') || request()->routeIs('app.payment-vouchers.*'))
+                @php($cashActive = request()->routeIs('app.bank-accounts.*') || request()->routeIs('app.bank-account-types.*') || request()->routeIs('app.receipt-vouchers.*') || request()->routeIs('app.payment-vouchers.*') || request()->routeIs('app.payment-runs.*') || request()->routeIs('app.petty-cash.*'))
                 <details class="group" @if($cashActive) open @endif>
                     <summary class="flex cursor-pointer list-none items-center gap-3 rounded-xl px-3 py-2.5 transition-colors {{ $cashActive ? 'text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white' }}">
                         <span class="shrink-0 text-slate-500">@include('partials.icon', ['name' => 'bank', 'class' => 'h-[18px] w-[18px]'])</span>
@@ -151,6 +151,7 @@
                         @include('partials.nav-subitem', ['route' => 'app.receipt-vouchers.index', 'label' => __('Receipt Vouchers (money in)')])
                         @include('partials.nav-subitem', ['route' => 'app.payment-vouchers.index', 'label' => __('Payment Vouchers (money out)')])
                         @include('partials.nav-subitem', ['route' => 'app.payment-runs.index', 'label' => __('Payment Run')])
+                        @include('partials.nav-subitem', ['route' => 'app.petty-cash.index', 'label' => __('Petty Cash')])
                     </div>
                 </details>
                 @include('partials.nav-item', ['route' => 'app.machinery.letters.index', 'label' => __('Letters & Agreements'), 'icon' => 'legal'])
