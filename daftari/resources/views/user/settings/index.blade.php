@@ -144,6 +144,11 @@
                     <input type="number" min="0" max="365" name="default_payment_terms_days" value="{{ old('default_payment_terms_days', $company->default_payment_terms_days) }}" placeholder="30" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
                     <p class="text-xs text-slate-400 mt-1">{{ __('Used to suggest a due date on new invoices — e.g. 30 for Net 30. A client can override this on their own record.') }}</p>
                 </div>
+                <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-2">
+                    <input type="hidden" name="price_lists_enabled" value="0">
+                    <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="price_lists_enabled" value="1" class="rounded border-slate-300" @checked(old('price_lists_enabled', $company->price_lists_enabled))> {{ __('Use customer price lists (wholesale, VIP, ...)') }}</label>
+                    <p class="text-xs text-slate-400">{{ __('Off by default. When on, an Items › Price Lists page appears, clients can be assigned a list, and invoices and quotations default to that list\'s price for the client. Leave it off to always use standard item prices.') }}</p>
+                </div>
                 <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-3">
                     <input type="hidden" name="late_fee_enabled" value="0">
                     <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="late_fee_enabled" value="1" class="rounded border-slate-300" @checked(old('late_fee_enabled', $company->late_fee_enabled))> {{ __('Charge a late payment fee on overdue invoices') }}</label>

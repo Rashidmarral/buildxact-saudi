@@ -16,7 +16,7 @@ class PriceListTest extends TestCase
 
     private function setUpAll(): array
     {
-        $company = Company::create(['name' => 'PL Co.', 'slug' => 'pl-'.uniqid(), 'status' => 'active', 'currency' => 'SAR']);
+        $company = Company::create(['name' => 'PL Co.', 'slug' => 'pl-'.uniqid(), 'status' => 'active', 'currency' => 'SAR', 'price_lists_enabled' => true]);
         $owner = User::factory()->create(['role' => 'owner', 'company_id' => $company->id, 'status' => 'active']);
         $a = Item::create(['company_id' => $company->id, 'name' => 'Widget', 'unit_price' => 100, 'vat_rate' => 15, 'is_active' => true, 'type' => 'product']);
         $b = Item::create(['company_id' => $company->id, 'name' => 'Gadget', 'unit_price' => 50, 'vat_rate' => 15, 'is_active' => true, 'type' => 'product']);
@@ -80,5 +80,35 @@ class PriceListTest extends TestCase
 
         $this->actingAs($owner)->delete(route('app.price-lists.destroy', $list))->assertRedirect(route('app.price-lists.index'));
         $this->assertNull($client->fresh()->price_list_id);
+    }
+
+    public function test_feature_is_off_by_default_and_nothing_applies(): void
+    {
+        [$company, $owner, $a] = $this->setUpAll();
+        $company->update(['price_lists_enabled' => false]);
+        $list = PriceList::create(['company_id' => $company->id, 'name' => 'VIP']);
+        $list->prices()->create(['item_id' => $a->id, 'price' => 70]);
+        Client::create(['company_id' => $company->id, 'name' => 'VIP Co', 'price_list_id' => $list->id]);
+
+        $this->actingAs($owner->fresh());
+        $this->assertSame([], PriceList::clientPriceMap());
+        $this->get(route('app.price-lists.index'))->assertRedirect(route('app.settings.index'));
+        $this->post(route('app.price-lists.store'), ['name' => 'X'])->assertRedirect(route('app.settings.index'));
+        $this->assertSame(1, PriceList::count());
+        $this->get(route('app.clients.create'))->assertOk()->assertDontSee('price_list_id', false);
+        $this->get(route('app.invoices.create'))->assertOk()->assertSee('window.PRICE_MAP = []', false);
+    }
+
+    public function test_company_can_switch_it_on_from_settings(): void
+    {
+        [$company, $owner] = $this->setUpAll();
+        $company->update(['price_lists_enabled' => false]);
+
+        $this->actingAs($owner->fresh())->get(route('app.settings.index'))->assertOk()->assertSee('price_lists_enabled', false);
+        $this->get(route('app.price-lists.index'))->assertRedirect();
+
+        $this->put(route('app.settings.update'), ['name' => $company->name, 'invoice_prefix' => 'INV', 'primary_customer_type' => 'b2b', 'negative_number_format' => 'minus', 'rounding_mode' => 'half_up', 'price_lists_enabled' => '1'])->assertSessionHasNoErrors();
+        $this->assertTrue($company->fresh()->price_lists_enabled);
+        $this->get(route('app.price-lists.index'))->assertOk();
     }
 }

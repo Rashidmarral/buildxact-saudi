@@ -102,6 +102,7 @@ class SettingsController extends Controller
             'email' => ['nullable', 'email', 'max:255'],
             'invoice_prefix' => ['required', 'string', 'max:10'],
             'default_payment_terms_days' => ['nullable', 'integer', 'min:0', 'max:365'],
+            'price_lists_enabled' => ['nullable', 'boolean'],
             'late_fee_enabled' => ['nullable', 'boolean'],
             'late_fee_type' => ['nullable', 'in:fixed,percent'],
             'late_fee_value' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
@@ -149,7 +150,7 @@ class SettingsController extends Controller
             $data['stamp_path'] = $request->file('stamp')->store('stamps', 'public');
         }
 
-        foreach (['late_fee_value' => 0, 'late_fee_grace_days' => 0, 'late_fee_vat_rate' => 15, 'late_fee_enabled' => false, 'late_fee_type' => 'fixed'] as $key => $default) {
+        foreach (['late_fee_value' => 0, 'late_fee_grace_days' => 0, 'late_fee_vat_rate' => 15, 'late_fee_enabled' => false, 'late_fee_type' => 'fixed', 'price_lists_enabled' => false] as $key => $default) {
             if (array_key_exists($key, $data) && $data[$key] === null) {
                 $data[$key] = $default;
             }

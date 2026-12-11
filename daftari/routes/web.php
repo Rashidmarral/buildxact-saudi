@@ -359,7 +359,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
     Route::get('items-import', [ItemController::class, 'showImport'])->name('items.import')->middleware('permission:items');
     Route::post('items-import', [ItemController::class, 'import'])->name('items.import.store')->middleware('permission:items');
     Route::get('items-import/template', [ItemController::class, 'importTemplate'])->name('items.import.template')->middleware('permission:items');
-    Route::resource('price-lists', PriceListController::class)->only(['index', 'store', 'edit', 'update', 'destroy'])->middleware('permission:items');
+    Route::resource('price-lists', PriceListController::class)->only(['index', 'store', 'edit', 'update', 'destroy'])->middleware(['permission:items', 'price_lists_enabled']);
     Route::resource('units', UnitController::class)->only(['index', 'store', 'update', 'destroy'])->middleware('permission:items');
     Route::resource('tax-rates', TaxRateController::class)->only(['index', 'store', 'update', 'destroy'])->middleware('permission:settings');
     Route::post('tax-rates-vat-recovery', [TaxRateController::class, 'updateRecovery'])->name('tax-rates.vat-recovery')->middleware('permission:settings');

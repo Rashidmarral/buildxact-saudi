@@ -115,7 +115,7 @@
                 <p class="text-xs text-slate-500 mt-1">{{ __("Carried-forward balance (positive = they owe you). Posted to the ledger against Owner's Equity as of this date.") }}</p>
             </div>
 
-            @php($priceLists = \App\Models\PriceList::where('is_active', true)->orderBy('name')->get())
+            @php($priceLists = auth()->user()->company?->price_lists_enabled ? \App\Models\PriceList::where('is_active', true)->orderBy('name')->get() : collect())
             @if ($priceLists->isNotEmpty())
                 <div>
                     <label class="block text-sm font-medium text-slate-700">{{ __('Price list') }}</label>

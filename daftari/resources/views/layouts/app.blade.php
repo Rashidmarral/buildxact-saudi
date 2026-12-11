@@ -99,7 +99,9 @@
                     </summary>
                     <div class="ms-6 mt-1 space-y-0.5 border-s border-white/5 ps-3">
                         @include('partials.nav-subitem', ['route' => 'app.items.index', 'label' => __('Items')])
+                        @if (auth()->user()->company?->price_lists_enabled)
                         @include('partials.nav-subitem', ['route' => 'app.price-lists.index', 'label' => __('Price Lists')])
+                        @endif
                         @include('partials.nav-subitem', ['route' => 'app.units.index', 'label' => __('Units')])
                         @include('partials.nav-subitem', ['route' => 'app.warehouses.index', 'label' => __('Warehouses')])
                         @include('partials.nav-subitem', ['route' => 'app.stock-adjustments.index', 'label' => __('Inventory adjustments')])

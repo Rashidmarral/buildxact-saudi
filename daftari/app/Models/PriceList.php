@@ -38,6 +38,10 @@ class PriceList extends Model
      */
     public static function clientPriceMap(): array
     {
+        if (! auth()->user()?->company?->price_lists_enabled) {
+            return [];
+        }
+
         $lists = static::where('is_active', true)->with('prices')->get()->keyBy('id');
         $map = [];
 
