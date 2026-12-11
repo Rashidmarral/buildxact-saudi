@@ -72,6 +72,19 @@ class Supplier extends Model
      * payment vouchers flagged as settling it. A credit (negative) opening
      * balance is returned unchanged — only a positive one can be paid down.
      */
+    public function ratings(): HasMany
+    {
+        return $this->hasMany(SupplierRating::class);
+    }
+
+    /** Average of all ratings across the four criteria (1–5), null when never rated. */
+    public function averageRating(): ?float
+    {
+        $r = $this->relationLoaded('ratings') ? $this->ratings : $this->ratings()->get();
+
+        return $r->isEmpty() ? null : round($r->avg(fn (SupplierRating $x) => $x->average()), 1);
+    }
+
     /** Money paid to this supplier on account that no bill has claimed yet — a debit on their payable, not an expense. */
     public function advancesUnapplied(): float
     {

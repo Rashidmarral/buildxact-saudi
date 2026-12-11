@@ -305,4 +305,28 @@
     bindToggle('include-address', 'section-address');
 })();
 </script>
+@if (isset($supplier) && $supplier->exists)
+    @php($ratings = $supplier->ratings()->with('rater')->latest('rated_on')->latest('id')->take(10)->get())
+    <div class="mt-8 bg-white rounded-xl border border-slate-100 p-6 max-w-3xl">
+        <h2 class="text-sm font-semibold text-slate-900 mb-1">{{ __('Supplier rating') }}</h2>
+        <p class="text-xs text-slate-400 mb-4">{{ __('Score this supplier from 1 (poor) to 5 (excellent) after a delivery or a period of dealing with them. The average appears on the suppliers list.') }}@if ($supplier->averageRating() !== null) {{ __('Current average: :avg / 5.', ['avg' => number_format($supplier->averageRating(), 1)]) }}@endif</p>
+        @if ($errors->has('rating'))<p class="text-sm text-red-600 mb-2">{{ $errors->first('rating') }}</p>@endif
+        <form method="POST" action="{{ route('app.suppliers.ratings.store', $supplier) }}" class="grid grid-cols-2 sm:grid-cols-5 gap-3 items-end">
+            @csrf
+            @foreach (['quality' => __('Quality'), 'delivery' => __('Delivery'), 'price' => __('Price'), 'service' => __('Service')] as $key => $label)
+                <div><label class="block text-xs font-semibold uppercase text-slate-500">{{ $label }}</label>
+                    <select name="{{ $key }}" required class="mt-1 w-full rounded-lg border border-slate-200">@foreach ([5, 4, 3, 2, 1] as $n)<option value="{{ $n }}">{{ $n }}</option>@endforeach</select></div>
+            @endforeach
+            <div class="col-span-2 sm:col-span-5"><input name="comment" maxlength="500" placeholder="{{ __('Comment (optional)') }}" class="w-full rounded-lg border border-slate-200"></div>
+            <button class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Add rating') }}</button>
+        </form>
+        @if ($ratings->isNotEmpty())
+            <table class="w-full text-sm mt-5"><thead><tr class="text-left text-slate-500"><th class="py-1">{{ __('Date') }}</th><th>{{ __('Quality') }}</th><th>{{ __('Delivery') }}</th><th>{{ __('Price') }}</th><th>{{ __('Service') }}</th><th>{{ __('Avg') }}</th><th>{{ __('Comment') }}</th><th></th></tr></thead><tbody>
+            @foreach ($ratings as $r)
+                <tr class="border-t border-slate-50"><td class="py-1">{{ $r->rated_on->format('Y-m-d') }}</td><td>{{ $r->quality }}</td><td>{{ $r->delivery }}</td><td>{{ $r->price }}</td><td>{{ $r->service }}</td><td class="font-medium">{{ number_format($r->average(), 1) }}</td><td class="text-slate-500">{{ $r->comment }}</td>
+                    <td><form method="POST" action="{{ route('app.suppliers.ratings.destroy', [$supplier, $r]) }}" data-confirm="{{ __('Delete this rating?') }}">@csrf @method('DELETE')<button class="text-xs text-red-600">✕</button></form></td></tr>
+            @endforeach</tbody></table>
+        @endif
+    </div>
+@endif
 @endsection

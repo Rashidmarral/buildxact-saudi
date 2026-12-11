@@ -727,6 +727,8 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
     Route::middleware('permission:purchases')->group(function () {
         Route::resource('suppliers', SupplierController::class)->except(['show']);
         Route::get('suppliers/{supplier}/outstanding-bills', [SupplierController::class, 'outstandingBills'])->name('suppliers.outstanding-bills');
+        Route::post('suppliers/{supplier}/ratings', [\App\Http\Controllers\User\SupplierRatingController::class, 'store'])->name('suppliers.ratings.store');
+        Route::delete('suppliers/{supplier}/ratings/{rating}', [\App\Http\Controllers\User\SupplierRatingController::class, 'destroy'])->name('suppliers.ratings.destroy');
         Route::post('suppliers/{supplier}/log-contact', [SupplierController::class, 'logContact'])->name('suppliers.log-contact');
         Route::get('suppliers/{supplier}/bills', [SupplierController::class, 'bills'])->name('suppliers.bills');
         Route::post('suppliers/{supplier}/close-period', [PartyPeriodClosureController::class, 'closeSupplier'])->name('suppliers.close-period');

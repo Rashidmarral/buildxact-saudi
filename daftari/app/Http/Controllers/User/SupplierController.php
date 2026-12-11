@@ -40,7 +40,7 @@ class SupplierController extends Controller
             );
         }
 
-        $suppliers = $query->paginate($this->resolvePerPage($request))->withQueryString();
+        $suppliers = $query->with('ratings')->paginate($this->resolvePerPage($request))->withQueryString();
 
         return view('user.suppliers.index', compact('suppliers'));
     }

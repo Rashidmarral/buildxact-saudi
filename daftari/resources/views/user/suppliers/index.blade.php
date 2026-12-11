@@ -25,6 +25,7 @@
                     <th class="px-6 py-3 font-medium">{{ __('VAT number') }}</th>
                     <th class="px-6 py-3 font-medium">{{ __('Email') }}</th>
                     <th class="px-6 py-3 font-medium">{{ __('Phone') }}</th>
+                    <th class="px-6 py-3 font-medium">{{ __('Rating') }}</th>
                     <th class="px-6 py-3 font-medium">{{ __('Next follow-up') }}</th>
                     <th class="px-6 py-3"></th>
                 </tr>
@@ -37,6 +38,7 @@
                         <td class="px-6 py-3 text-slate-500">{{ $supplier->vat_number ?: '—' }}</td>
                         <td class="px-6 py-3 text-slate-500">{{ $supplier->email ?: '—' }}</td>
                         <td class="px-6 py-3 text-slate-500">{{ $supplier->phone ?: '—' }}</td>
+                        <td class="px-6 py-3 text-slate-500">@php($avg = $supplier->averageRating()){{ $avg !== null ? '★ '.number_format($avg, 1) : '—' }}</td>
                         <td class="px-6 py-3">
                             @if ($supplier->next_follow_up_date)
                                 <span class="{{ $supplier->next_follow_up_date->isPast() ? 'text-red-600 font-medium' : 'text-slate-500' }}">{{ $supplier->next_follow_up_date->format('Y-m-d') }}</span>
