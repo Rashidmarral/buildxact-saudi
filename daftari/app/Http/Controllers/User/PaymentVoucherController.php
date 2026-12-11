@@ -289,7 +289,7 @@ class PaymentVoucherController extends Controller
      * threshold-gated voucher gets exactly the same treatment once
      * approved as an immediate one gets today, just deferred.
      */
-    private function settleBillAndPost(PaymentVoucher $voucher, LedgerPostingService $ledger): void
+    public function settleBillAndPost(PaymentVoucher $voucher, LedgerPostingService $ledger): void
     {
         if ($voucher->bill_id && ! $voucher->bill_payment_id) {
             $bill = Bill::findOrFail($voucher->bill_id);

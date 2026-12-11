@@ -673,6 +673,8 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
         Route::get('receipt-vouchers/{receiptVoucher}/pdf', [ReceiptVoucherController::class, 'downloadPdf'])->middleware('throttle:pdf')->name('receipt-vouchers.pdf');
         Route::post('receipt-vouchers/{receiptVoucher}/attachments', [ReceiptVoucherController::class, 'storeAttachment'])->name('receipt-vouchers.attachments.store');
         Route::delete('receipt-vouchers/{receiptVoucher}/attachments/{attachment}', [ReceiptVoucherController::class, 'destroyAttachment'])->name('receipt-vouchers.attachments.destroy');
+        Route::get('payment-runs', [\App\Http\Controllers\User\PaymentRunController::class, 'index'])->name('payment-runs.index');
+        Route::post('payment-runs', [\App\Http\Controllers\User\PaymentRunController::class, 'store'])->name('payment-runs.store');
         Route::get('payment-vouchers/summary/pdf', [PaymentVoucherController::class, 'summaryPdf'])->middleware('throttle:pdf')->name('payment-vouchers.summary-pdf');
         Route::resource('payment-vouchers', PaymentVoucherController::class)->only(['index', 'create', 'store', 'show', 'edit', 'update', 'destroy']);
         Route::post('payment-vouchers/{paymentVoucher}/approve', [PaymentVoucherController::class, 'approvePending'])->name('payment-vouchers.approve');

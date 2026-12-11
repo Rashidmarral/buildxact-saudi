@@ -149,6 +149,7 @@
                         @include('partials.nav-subitem', ['route' => 'app.bank-account-types.index', 'label' => __('Account Types')])
                         @include('partials.nav-subitem', ['route' => 'app.receipt-vouchers.index', 'label' => __('Receipt Vouchers (money in)')])
                         @include('partials.nav-subitem', ['route' => 'app.payment-vouchers.index', 'label' => __('Payment Vouchers (money out)')])
+                        @include('partials.nav-subitem', ['route' => 'app.payment-runs.index', 'label' => __('Payment Run')])
                     </div>
                 </details>
                 @include('partials.nav-item', ['route' => 'app.machinery.letters.index', 'label' => __('Letters & Agreements'), 'icon' => 'legal'])
