@@ -45,6 +45,10 @@
                 @csrf
                 <button type="submit" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Convert to invoice') }}</button>
             </form>
+            <form method="POST" action="{{ route('app.quotations.sales-order', $quotation) }}">
+                @csrf
+                <button type="submit" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">{{ __('Create sales order') }}</button>
+            </form>
         @endif
         @if ($quotation->status === 'converted' && ! $quotation->is_staged && $quotation->convertedInvoice)
             <a href="{{ route('app.invoices.show', $quotation->convertedInvoice) }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('View invoice') }}</a>

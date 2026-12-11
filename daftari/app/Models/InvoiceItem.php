@@ -11,7 +11,7 @@ class InvoiceItem extends Model
 {
     protected $fillable = [
         'invoice_id', 'item_id', 'unit_id', 'description', 'name_ar', 'item_description', 'quantity', 'unit_price',
-        'unit_cost', 'vat_rate', 'tax_rate_id', 'vat_amount', 'line_total', 'sort_order',
+        'unit_cost', 'sales_order_item_id', 'vat_rate', 'tax_rate_id', 'vat_amount', 'line_total', 'sort_order',
     ];
 
     public function invoice(): BelongsTo

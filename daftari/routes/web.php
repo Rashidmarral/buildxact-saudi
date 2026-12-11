@@ -366,6 +366,11 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
     Route::resource('wht-rates', WhtRateController::class)->only(['index', 'store', 'update', 'destroy'])->middleware('permission:settings');
 
     Route::middleware('permission:invoices')->group(function () {
+        Route::resource('sales-orders', \App\Http\Controllers\User\SalesOrderController::class)->parameters(['sales-orders' => 'salesOrder']);
+        Route::post('sales-orders/{salesOrder}/confirm', [\App\Http\Controllers\User\SalesOrderController::class, 'confirm'])->name('sales-orders.confirm');
+        Route::post('sales-orders/{salesOrder}/cancel', [\App\Http\Controllers\User\SalesOrderController::class, 'cancel'])->name('sales-orders.cancel');
+        Route::post('sales-orders/{salesOrder}/invoice', [\App\Http\Controllers\User\SalesOrderController::class, 'invoice'])->name('sales-orders.invoice');
+        Route::post('quotations/{quotation}/sales-order', [\App\Http\Controllers\User\SalesOrderController::class, 'fromQuotation'])->name('quotations.sales-order');
         Route::resource('invoices', InvoiceController::class);
         Route::post('invoices/bulk-export', [InvoiceController::class, 'bulkExport'])->name('invoices.bulk-export');
         Route::post('invoices/bulk-destroy', [InvoiceController::class, 'bulkDestroy'])->name('invoices.bulk-destroy');

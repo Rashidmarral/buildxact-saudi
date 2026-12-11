@@ -68,7 +68,7 @@
                 @endphp
                 @include('partials.nav-item', ['route' => 'app.dashboard', 'label' => __('Dashboard'), 'icon' => 'dashboard'])
 
-                @php($salesActive = request()->routeIs('app.quotations.*') || request()->routeIs('app.invoices.*') || request()->routeIs('app.recurring-invoices.*') || request()->routeIs('app.credit-notes.*') || request()->routeIs('app.debit-notes.*') || request()->routeIs('app.prepayment-invoices.*') || request()->routeIs('app.delivery-notes.*') || request()->routeIs('app.clients.*') || request()->routeIs('app.salespersons.*'))
+                @php($salesActive = request()->routeIs('app.quotations.*') || request()->routeIs('app.sales-orders.*') || request()->routeIs('app.invoices.*') || request()->routeIs('app.recurring-invoices.*') || request()->routeIs('app.credit-notes.*') || request()->routeIs('app.debit-notes.*') || request()->routeIs('app.prepayment-invoices.*') || request()->routeIs('app.delivery-notes.*') || request()->routeIs('app.clients.*') || request()->routeIs('app.salespersons.*'))
                 <details class="group" @if($salesActive) open @endif>
                     <summary class="flex cursor-pointer list-none items-center gap-3 rounded-xl px-3 py-2.5 transition-colors {{ $salesActive ? 'text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white' }}">
                         <span class="shrink-0 text-slate-500">@include('partials.icon', ['name' => 'sales', 'class' => 'h-[18px] w-[18px]'])</span>
@@ -77,6 +77,7 @@
                     </summary>
                     <div class="ms-6 mt-1 space-y-0.5 border-s border-white/5 ps-3">
                         @include('partials.nav-subitem', ['route' => 'app.quotations.index', 'label' => __('Quotations & Proforma Invoices')])
+                        @include('partials.nav-subitem', ['route' => 'app.sales-orders.index', 'label' => __('Sales Orders')])
                         @include('partials.nav-subitem', ['route' => 'app.invoices.index', 'label' => __('Invoices')])
                         @include('partials.nav-subitem', ['route' => 'app.recurring-invoices.index', 'label' => __('Recurring Invoices')])
                         @include('partials.nav-subitem', ['route' => 'app.credit-notes.index', 'label' => __('Credit notes')])
