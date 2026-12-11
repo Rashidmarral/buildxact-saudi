@@ -223,6 +223,16 @@ class PaymentVoucherController extends Controller
             }
         }
 
+        $isRefund = $request->boolean('is_customer_refund');
+        if ($isRefund) {
+            if ($data['party_type'] !== 'customer' || empty($data['client_id'])) {
+                return back()->withErrors(['is_customer_refund' => __('A customer refund must be paid to a customer.')])->withInput();
+            }
+            if (! empty($data['bill_id']) || ! empty($data['expense_id']) || ! empty($data['counter_account_id']) || $settlesOpening || $isAdvance) {
+                return back()->withErrors(['is_customer_refund' => __('A customer refund cannot also be linked to a bill or expense, settle an opening balance, be a supplier advance or use a custom account.')])->withInput();
+            }
+        }
+
         // Audit finding CASH-06: at/above the threshold, nothing here
         // happens yet — no bill payment, no WHT withholding, no GL
         // posting — until approvePending() explicitly runs it. Computed
@@ -230,7 +240,7 @@ class PaymentVoucherController extends Controller
         // through creating the voucher row.
         $requiresApproval = $company->paymentVoucherRequiresApproval((float) $data['amount']);
 
-        $voucher = DB::transaction(function () use ($data, $ledger, $company, $requiresApproval, $settlesOpening, $isAdvance) {
+        $voucher = DB::transaction(function () use ($data, $ledger, $company, $requiresApproval, $settlesOpening, $isAdvance, $isRefund) {
             $voucher = PaymentVoucher::create([
                 'bank_account_id' => $data['bank_account_id'],
                 'project_id' => $data['project_id'] ?? null,
@@ -244,6 +254,7 @@ class PaymentVoucherController extends Controller
                 'bill_payment_id' => null,
                 'settles_opening_balance' => $settlesOpening,
                 'is_supplier_advance' => $isAdvance,
+                'is_customer_refund' => $isRefund,
                 'created_by' => Auth::id(),
                 'voucher_number' => $company->nextPaymentVoucherNumber(),
                 'date' => $data['date'],

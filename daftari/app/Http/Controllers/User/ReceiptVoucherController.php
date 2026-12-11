@@ -210,6 +210,16 @@ class ReceiptVoucherController extends Controller
             }
         }
 
+        $isSupplierRefund = $request->boolean('is_supplier_refund');
+        if ($isSupplierRefund) {
+            if ($data['party_type'] !== 'supplier' || empty($data['supplier_id'])) {
+                return back()->withErrors(['is_supplier_refund' => __('A supplier refund must be received from a supplier.')])->withInput();
+            }
+            if (! empty($data['invoice_id']) || ! empty($allocations) || ! empty($data['counter_account_id']) || $request->boolean('settles_opening_balance') || $isDeposit) {
+                return back()->withErrors(['is_supplier_refund' => __('A supplier refund cannot also be linked to an invoice, settle an opening balance, be a deposit or use a custom account.')])->withInput();
+            }
+        }
+
         $settlesOpening = $request->boolean('settles_opening_balance');
         if ($settlesOpening) {
             $party = $data['party_type'] === 'customer' ? \App\Models\Client::find($data['client_id'] ?? 0) : null;
@@ -224,7 +234,7 @@ class ReceiptVoucherController extends Controller
         // until approvePending() explicitly runs it.
         $requiresApproval = $company->receiptVoucherRequiresApproval((float) $data['amount']);
 
-        $voucher = DB::transaction(function () use ($data, $allocations, $ledger, $company, $requiresApproval, $settlesOpening, $isDeposit) {
+        $voucher = DB::transaction(function () use ($data, $allocations, $ledger, $company, $requiresApproval, $settlesOpening, $isDeposit, $isSupplierRefund) {
             $voucher = ReceiptVoucher::create([
                 'bank_account_id' => $data['bank_account_id'],
                 'project_id' => $data['project_id'] ?? null,
@@ -237,6 +247,7 @@ class ReceiptVoucherController extends Controller
                 'invoice_payment_id' => null,
                 'settles_opening_balance' => $settlesOpening,
                 'is_customer_deposit' => $isDeposit,
+                'is_supplier_refund' => $isSupplierRefund,
                 'created_by' => Auth::id(),
                 'voucher_number' => $company->nextReceiptNumber(),
                 'date' => $data['date'],

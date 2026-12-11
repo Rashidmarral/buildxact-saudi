@@ -192,6 +192,16 @@ class ClientStatementController extends Controller
             }
         }
 
+        // Money we paid back to the customer (a refund) raises what they owe.
+        if ($currency === $company->currency && ! $project) {
+            foreach (\App\Models\PaymentVoucher::where('client_id', $client->id)->where('is_customer_refund', true)->where('status', 'issued')->orderBy('date')->get() as $voucher) {
+                $this->foldLine($voucher->date, (float) $voucher->amount, 0.0, $period, $openingBalance, $ledgerRows, [
+                    'reference' => $voucher->voucher_number,
+                    'description' => __('Refund paid'),
+                ]);
+            }
+        }
+
         foreach ($invoices as $invoice) {
             $this->foldLine($invoice->issue_date, $invoice->total, 0.0, $period, $openingBalance, $ledgerRows, [
                 'reference' => $invoice->invoice_number,

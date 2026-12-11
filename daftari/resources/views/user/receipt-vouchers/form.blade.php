@@ -171,6 +171,12 @@
                 </div>
                 <div class="sm:col-span-2">
                     <label class="flex items-start gap-2 text-sm text-slate-700">
+                        <input type="checkbox" name="is_supplier_refund" value="1" @checked(old('is_supplier_refund')) class="mt-0.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500">
+                        <span>{{ __('Supplier refund (money received back from a supplier)') }}<span class="block text-xs text-slate-400">{{ __('Suppliers only. Credits the supplier\'s payable — offsetting a purchase return or overpayment — instead of being booked as Other Income.') }}</span></span>
+                    </label>
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="flex items-start gap-2 text-sm text-slate-700">
                         <input type="checkbox" name="is_customer_deposit" value="1" @checked(old('is_customer_deposit')) class="mt-0.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500">
                         <span>{{ __('Customer deposit / advance payment (not income yet)') }}<span class="block text-xs text-slate-400">{{ __('Customers only, with no invoice. Held as a credit on the customer\'s account and shown on their statement instead of being booked to Other Income.') }}</span></span>
                     </label>

@@ -811,6 +811,7 @@ class LedgerPostingService
         $settlesInvoices = $voucher->invoice_id || $voucher->allocations()->exists();
 
         $counterpart = $voucher->counterAccount
+            ?? ($voucher->is_supplier_refund && $voucher->supplier ? $voucher->supplier->glAccount() : null)
             ?? (($voucher->settles_opening_balance || $voucher->is_customer_deposit) && $voucher->client
                 ? $voucher->client->glAccount()
                 : null)
@@ -1251,6 +1252,7 @@ class LedgerPostingService
     private function paymentVoucherCounterpart(Company $company, PaymentVoucher $voucher): ?Account
     {
         return $voucher->counterAccount
+            ?? ($voucher->is_customer_refund && $voucher->client ? $voucher->client->glAccount() : null)
             ?? (($voucher->settles_opening_balance || $voucher->is_supplier_advance) && $voucher->supplier
                 ? $voucher->supplier->glAccount()
                 : null)

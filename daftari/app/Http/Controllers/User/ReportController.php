@@ -2852,6 +2852,17 @@ class ReportController extends Controller
             }
         }
 
+        foreach (\App\Models\ReceiptVoucher::withoutGlobalScopes()->where('supplier_id', $supplier->id)->where('is_supplier_refund', true)->where('status', 'issued')->get() as $voucher) {
+            if ($currency && $currency !== $supplier->company->currency) {
+                continue;
+            }
+            if ($voucher->date->lt($period['from'])) {
+                $openingBalance += (float) $voucher->amount;
+            } elseif ($voucher->date->lte($period['to'])) {
+                $lines->push((object) ['date' => $voucher->date, 'description' => __('Refund received :number', ['number' => $voucher->voucher_number]), 'debit' => 0, 'credit' => (float) $voucher->amount]);
+            }
+        }
+
         foreach (\App\Models\PaymentVoucher::withoutGlobalScopes()->where('supplier_id', $supplier->id)->where('is_supplier_advance', true)->where('status', 'issued')->withSum('billPaymentAllocations as allocated_amount', 'amount')->get() as $voucher) {
             $open = round((float) $voucher->amount - (float) ($voucher->allocated_amount ?? 0), 2);
             if ($open <= 0.004 || ($currency && $currency !== $supplier->company->currency)) {
