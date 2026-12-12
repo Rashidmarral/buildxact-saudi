@@ -33,6 +33,7 @@ use App\Models\Supplier;
 use App\Models\User;
 use App\Models\Warehouse;
 use App\Services\Accounting\VatApportionmentService;
+use App\Services\Accounting\VatReturnBoxesService;
 use App\Services\MpdfRenderer;
 use App\Services\Reports\AccountStatementExcelExporter;
 use App\Services\Reports\AgingExcelExporter;
@@ -129,11 +130,29 @@ class ReportController extends Controller
         $prepaymentVatDueThisPeriod = (float) $prepaymentRows->sum('vat_amount');
 
         $outputTaxFromInvoices = (float) $salesRows->sum(fn (Invoice $i) => $i->baseCurrencyVatTotal());
-        $outputTax = round($outputTaxFromInvoices + $prepaymentVatDueThisPeriod - $advanceCreditVatAlreadyReported - $prepaymentVatAppliedThisPeriod, 2);
-        $inputTaxPurchases = (float) $purchaseRows->sum(fn (Bill $b) => $b->baseCurrencyVatTotal());
+        // Credit/debit notes move VAT_OUTPUT in the ledger, so they belong
+        // in the return; reverse-charge VAT is declared as output tax and
+        // claimed as input tax; customs import VAT is input tax.
+        // The boxes are company-wide, so they (and the note/import/reverse
+        // charge adjustments) only apply when no sales filter narrows the
+        // report to one client, warehouse or salesperson.
+        $salesFiltered = $request->filled('warehouse_id') || $request->filled('client_id') || $request->filled('salesperson_id');
+        $boxes = app(VatReturnBoxesService::class)->calculate($company, $period['from'], $period['to']);
+        $creditNoteVat = $salesFiltered ? 0.0 : $boxes['totals']['credit_note_vat'];
+        $debitNoteVat = $salesFiltered ? 0.0 : $boxes['totals']['debit_note_vat'];
+        $importVat = $boxes['totals']['import_vat'];
+        $reverseChargeVat = $salesFiltered ? 0.0 : $boxes['totals']['reverse_charge_vat'];
+
+        $outputTax = round($outputTaxFromInvoices + $prepaymentVatDueThisPeriod - $advanceCreditVatAlreadyReported - $prepaymentVatAppliedThisPeriod - $creditNoteVat + $debitNoteVat + $reverseChargeVat, 2);
+        $inputTaxPurchases = (float) $purchaseRows->sum(fn (Bill $b) => $b->baseCurrencyVatTotal()) + $importVat + $reverseChargeVat;
         $expenseTax = (float) $expenseRows->sum('vat_amount');
 
         $summary = [
+            'boxes' => $salesFiltered ? null : $boxes,
+            'creditNoteVat' => $creditNoteVat,
+            'debitNoteVat' => $debitNoteVat,
+            'importVat' => $importVat,
+            'reverseChargeVat' => $reverseChargeVat,
             'outputTax' => $outputTax,
             'outputTaxFromInvoices' => $outputTaxFromInvoices,
             'prepaymentRows' => $prepaymentRows,

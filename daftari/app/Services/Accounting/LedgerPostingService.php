@@ -932,6 +932,26 @@ class LedgerPostingService
         $lines[] = ['account_id' => $vatInput->id, 'debit' => $vatTotal];
         $lines[] = ['account_id' => $ap->id, 'credit' => $total];
 
+        // Reverse charge: the supplier charged no Saudi VAT, so the buyer
+        // self-assesses it — output tax and input tax of the same amount
+        // in the same entry (nets to zero when fully recoverable). Being
+        // part of the bill's own entry, voiding the bill reverses it too.
+        $reverseChargeVat = 0.0;
+        if ($bill->reverse_charge) {
+            $vatOutput = $this->account($company, 'VAT_OUTPUT', $branchId);
+            $this->requireAccounts(['VAT_OUTPUT' => $vatOutput], 'bill (reverse charge)');
+            $reverseChargeVat = round($net * 0.15, 2);
+
+            if ($reverseChargeVat > 0.004) {
+                $lines[] = ['account_id' => $vatInput->id, 'debit' => $reverseChargeVat, 'memo' => __('Reverse charge input VAT')];
+                $lines[] = ['account_id' => $vatOutput->id, 'credit' => $reverseChargeVat, 'memo' => __('Reverse charge output VAT')];
+            }
+        }
+
+        if ($bill->reverse_charge && abs((float) $bill->reverse_charge_vat - $reverseChargeVat) > 0.004) {
+            $bill->forceFill(['reverse_charge_vat' => $reverseChargeVat])->saveQuietly();
+        }
+
         $entry = $this->post($company, 'bill', $bill->id, __('Bill :number posted', ['number' => $bill->bill_number]), $bill->bill_date, $lines);
 
         if ($entry) {

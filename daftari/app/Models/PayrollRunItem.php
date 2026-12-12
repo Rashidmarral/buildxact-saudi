@@ -15,6 +15,7 @@ class PayrollRunItem extends Model
         'basic_salary', 'housing_allowance', 'transport_allowance', 'other_allowance',
         'gross_salary', 'gosi_employee_contribution', 'gosi_employer_contribution',
         'other_deductions', 'loan_deduction', 'net_salary', 'days_worked', 'notes',
+        'overtime_hours', 'overtime_pay', 'absence_days', 'absence_deduction',
     ];
 
     protected function casts(): array
@@ -30,6 +31,10 @@ class PayrollRunItem extends Model
             'other_deductions' => 'decimal:2',
             'loan_deduction' => 'decimal:2',
             'net_salary' => 'decimal:2',
+            'overtime_hours' => 'decimal:2',
+            'overtime_pay' => 'decimal:2',
+            'absence_days' => 'decimal:2',
+            'absence_deduction' => 'decimal:2',
         ];
     }
 

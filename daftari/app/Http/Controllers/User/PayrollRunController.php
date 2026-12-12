@@ -87,9 +87,23 @@ class PayrollRunController extends Controller
                 'created_by' => Auth::id(),
             ]);
 
+            $attendance = \App\Models\AttendanceEntry::where('period_month', $data['period_month'])
+                ->where('period_year', $data['period_year'])->get()->keyBy('employee_id');
+            $multiplier = (float) ($company->overtime_multiplier ?: 1.5);
+
             foreach ($employees as $employee) {
                 $gosi = $gosiCalculator->calculate($employee);
-                $gross = $employee->grossSalary();
+                $fullGross = $employee->grossSalary();
+
+                // Unpaid absence is deducted at 1/30 of the full monthly pay
+                // per day; overtime is paid at the hourly basic rate
+                // (basic / 30 days / 8 hours) times the company multiplier.
+                $entry = $attendance->get($employee->id);
+                $absenceDays = $entry ? min((float) $entry->absence_days, 30.0) : 0.0;
+                $overtimeHours = $entry ? (float) $entry->overtime_hours : 0.0;
+                $absenceDeduction = min($fullGross, round($fullGross / 30 * $absenceDays, 2));
+                $overtimePay = round((float) $employee->basic_salary / 30 / 8 * $overtimeHours * $multiplier, 2);
+                $gross = round($fullGross - $absenceDeduction + $overtimePay, 2);
                 // Loan instalments are withheld automatically — capped so a
                 // loan deduction can never take net pay below zero.
                 $loanDeduction = min(
@@ -111,7 +125,11 @@ class PayrollRunController extends Controller
                     'other_deductions' => 0,
                     'loan_deduction' => $loanDeduction,
                     'net_salary' => $net,
-                    'days_worked' => 30,
+                    'days_worked' => max(0, 30 - (int) ceil($absenceDays)),
+                    'overtime_hours' => $overtimeHours,
+                    'overtime_pay' => $overtimePay,
+                    'absence_days' => $absenceDays,
+                    'absence_deduction' => $absenceDeduction,
                 ]);
             }
 

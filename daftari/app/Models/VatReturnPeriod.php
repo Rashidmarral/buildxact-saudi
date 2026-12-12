@@ -13,7 +13,7 @@ class VatReturnPeriod extends Model
 
     protected $fillable = [
         'company_id', 'created_by', 'period_start', 'period_end',
-        'output_tax', 'input_tax_purchases', 'expense_tax', 'net_recoverable_input_tax',
+        'output_tax', 'input_tax_purchases', 'expense_tax', 'import_vat', 'reverse_charge_vat', 'boxes', 'net_recoverable_input_tax',
         'credit_brought_forward', 'amount_payable', 'credit_carried_forward',
         'cash_credit_brought_forward', 'cash_credit_carried_forward', 'notes',
     ];
@@ -26,6 +26,9 @@ class VatReturnPeriod extends Model
             'output_tax' => 'decimal:2',
             'input_tax_purchases' => 'decimal:2',
             'expense_tax' => 'decimal:2',
+            'import_vat' => 'decimal:2',
+            'reverse_charge_vat' => 'decimal:2',
+            'boxes' => 'array',
             'net_recoverable_input_tax' => 'decimal:2',
             'credit_brought_forward' => 'decimal:2',
             'amount_payable' => 'decimal:2',

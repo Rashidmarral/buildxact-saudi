@@ -98,6 +98,16 @@ $company = auth()->user()->company;
             <input type="number" step="0.000001" min="0.000001" name="exchange_rate" id="exchange_rate" value="{{ old('exchange_rate', $bill->exchange_rate ?? 1) }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
             <p class="text-xs text-slate-400 mt-1">{{ __('Amounts below stay in the selected currency. Your ledger converts them to :currency using this rate.', ['currency' => $company->currency]) }}</p>
         </div>
+        <div class="md:col-span-2">
+            <label class="inline-flex items-start gap-2 text-sm text-slate-700">
+                <input type="hidden" name="reverse_charge" value="0">
+                <input type="checkbox" name="reverse_charge" value="1" class="mt-0.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500" @checked(old('reverse_charge'))>
+                <span>
+                    <span class="font-medium">{{ __('Reverse charge (services from a non-resident supplier)') }}</span>
+                    <span class="block text-xs text-slate-400">{{ __('The supplier charges no Saudi VAT, so you account for 15% yourself: it is declared as output tax and claimed back as input tax on the same return.') }}</span>
+                </span>
+            </label>
+        </div>
         @if ($whtRates->isNotEmpty())
             <div id="wht-rate-wrap" class="hidden">
                 <label class="block text-sm font-medium text-slate-700">{{ __('Withholding tax category') }}</label>

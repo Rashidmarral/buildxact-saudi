@@ -24,7 +24,7 @@ class Bill extends Model
         'company_id', 'supplier_id', 'project_id', 'branch_id', 'warehouse_id', 'purchase_order_id', 'created_by', 'bill_number',
         'supplier_reference', 'status', 'bill_date', 'due_date', 'subtotal',
         'discount_total', 'discount_type', 'discount_value', 'vat_total', 'total', 'amount_paid', 'currency', 'exchange_rate', 'notes',
-        'stock_received', 'wht_rate_id', 'wht_amount', 'wht_withheld',
+        'stock_received', 'reverse_charge', 'reverse_charge_vat', 'wht_rate_id', 'wht_amount', 'wht_withheld',
         'approved_by', 'approved_at', 'rejection_reason',
     ];
 
@@ -34,6 +34,8 @@ class Bill extends Model
             'bill_date' => 'date',
             'due_date' => 'date',
             'stock_received' => 'boolean',
+            'reverse_charge' => 'boolean',
+            'reverse_charge_vat' => 'decimal:2',
             'wht_amount' => 'decimal:2',
             'wht_withheld' => 'boolean',
             'approved_at' => 'datetime',

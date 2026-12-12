@@ -15,6 +15,7 @@ use App\Models\VatReturnPeriod;
 use App\Models\VatReturnPeriodPayment;
 use App\Services\Accounting\LedgerPostingService;
 use App\Services\Accounting\VatApportionmentService;
+use App\Services\Accounting\VatReturnBoxesService;
 use App\Services\MpdfRenderer;
 use App\Support\Money;
 use App\Support\VatPeriods;
@@ -202,6 +203,9 @@ class VatReturnPeriodController extends Controller
             'output_tax' => $summary['outputTax'],
             'input_tax_purchases' => $summary['inputTaxPurchases'],
             'expense_tax' => $summary['expenseTax'],
+            'import_vat' => $summary['importVat'],
+            'reverse_charge_vat' => $summary['reverseChargeVat'],
+            'boxes' => $summary['boxes'],
             'net_recoverable_input_tax' => $summary['netRecoverableInputTax'],
             'credit_brought_forward' => $creditBroughtForward,
             'amount_payable' => $amountPayable,
@@ -502,8 +506,11 @@ class VatReturnPeriodController extends Controller
         // (this is the persisted VAT Return filing figure, so a
         // foreign-currency document silently blended in here would
         // misstate the actual tax owed, not just a report display).
-        $outputTax = (float) $salesRows->sum(fn (Invoice $i) => $i->baseCurrencyVatTotal());
-        $inputTaxPurchases = (float) $purchaseRows->sum(fn (Bill $b) => $b->baseCurrencyVatTotal());
+        $boxes = app(VatReturnBoxesService::class)->calculate($company, $periodStart, $periodEnd);
+        $totals = $boxes['totals'];
+
+        $outputTax = round((float) $salesRows->sum(fn (Invoice $i) => $i->baseCurrencyVatTotal()) - $totals['credit_note_vat'] + $totals['debit_note_vat'] + $totals['reverse_charge_vat'], 2);
+        $inputTaxPurchases = round((float) $purchaseRows->sum(fn (Bill $b) => $b->baseCurrencyVatTotal()) + $totals['import_vat'] + $totals['reverse_charge_vat'], 2);
         $expenseTax = (float) $expenseRows->sum('vat_amount');
 
         $apportionment = app(VatApportionmentService::class)->calculate($company, $salesRows, $inputTaxPurchases + $expenseTax);
@@ -513,6 +520,9 @@ class VatReturnPeriodController extends Controller
             'inputTaxPurchases' => $inputTaxPurchases,
             'expenseTax' => $expenseTax,
             'netRecoverableInputTax' => $apportionment['netRecoverableInputTax'],
+            'importVat' => $totals['import_vat'],
+            'reverseChargeVat' => $totals['reverse_charge_vat'],
+            'boxes' => $boxes,
         ] + $apportionment;
     }
 }

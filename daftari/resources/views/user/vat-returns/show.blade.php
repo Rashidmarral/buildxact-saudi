@@ -69,6 +69,10 @@
             </div>
         @endif
 
+        @if ($period->boxes)
+            @include('user.reports.partials.vat-boxes', ['boxes' => $period->boxes])
+        @endif
+
         <p class="text-xs text-slate-400 border-t border-slate-100 pt-4">{{ __('Recorded by :name on :date.', ['name' => $period->creator?->name ?: '—', 'date' => $period->created_at->format('Y-m-d')]) }}</p>
     </div>
 

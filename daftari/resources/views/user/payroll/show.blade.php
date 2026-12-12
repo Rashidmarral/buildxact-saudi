@@ -85,7 +85,7 @@
                     </td>
                     <td class="px-4 py-3 text-end tabular-nums">{{ number_format($item->basic_salary, 2) }}</td>
                     <td class="px-4 py-3 text-end tabular-nums">{{ number_format($item->housing_allowance + $item->transport_allowance + $item->other_allowance, 2) }}</td>
-                    <td class="px-4 py-3 text-end tabular-nums">{{ number_format($item->gross_salary, 2) }}</td>
+                    <td class="px-4 py-3 text-end tabular-nums">{{ number_format($item->gross_salary, 2) }}@if ((float) $item->overtime_pay > 0)<span class="block text-xs text-emerald-600">+ {{ number_format($item->overtime_pay, 2) }} {{ __('overtime') }}</span>@endif @if ((float) $item->absence_deduction > 0)<span class="block text-xs text-red-500">- {{ number_format($item->absence_deduction, 2) }} {{ __('absence') }}</span>@endif</td>
                     <td class="px-4 py-3 text-end tabular-nums">{{ number_format($item->gosi_employee_contribution, 2) }}</td>
                     <td class="px-4 py-3 text-end">
                         @if ($payrollRun->status === 'draft')

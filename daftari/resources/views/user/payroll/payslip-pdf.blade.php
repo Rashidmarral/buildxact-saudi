@@ -41,6 +41,8 @@
             <tr><td>{{ __('Housing allowance') }}</td><td class="amount">{{ number_format($item->housing_allowance, 2) }}</td></tr>
             <tr><td>{{ __('Transport allowance') }}</td><td class="amount">{{ number_format($item->transport_allowance, 2) }}</td></tr>
             <tr><td>{{ __('Other allowance') }}</td><td class="amount">{{ number_format($item->other_allowance, 2) }}</td></tr>
+            @if ((float) $item->overtime_pay > 0)<tr><td>{{ __('Overtime (:hours h)', ['hours' => rtrim(rtrim(number_format((float) $item->overtime_hours, 2), '0'), '.')]) }}</td><td class="amount">{{ number_format($item->overtime_pay, 2) }}</td></tr>@endif
+            @if ((float) $item->absence_deduction > 0)<tr><td>{{ __('Unpaid absence (:days days)', ['days' => rtrim(rtrim(number_format((float) $item->absence_days, 2), '0'), '.')]) }}</td><td class="amount">-{{ number_format($item->absence_deduction, 2) }}</td></tr>@endif
             <tr class="total-row"><td>{{ __('Gross salary') }}</td><td class="amount">{{ number_format($item->gross_salary, 2) }}</td></tr>
         </tbody>
     </table>

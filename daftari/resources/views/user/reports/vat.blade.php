@@ -111,6 +111,10 @@
     </div>
 </div>
 
+@if ($boxes)
+    @include('user.reports.partials.vat-boxes', ['boxes' => $boxes])
+@endif
+
 @if ($vatApportionmentEnabled)
     <div class="bg-white rounded-xl border border-amber-200 p-5 mb-6">
         <p class="text-xs font-semibold uppercase text-amber-700">{{ __('Input VAT apportionment (partial exemption)') }}</p>
