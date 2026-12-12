@@ -1,0 +1,193 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Concerns\BelongsToCompany;
+use App\Models\Concerns\ComputesDiscount;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
+
+class Bill extends Model
+{
+    use BelongsToCompany, ComputesDiscount;
+
+    /** Routes by the document's own number, not the internal id — see Invoice::getRouteKeyName(). */
+    public function getRouteKeyName(): string
+    {
+        return 'bill_number';
+    }
+
+    protected $fillable = [
+        'company_id', 'supplier_id', 'project_id', 'branch_id', 'warehouse_id', 'purchase_order_id', 'created_by', 'bill_number',
+        'supplier_reference', 'status', 'bill_date', 'due_date', 'subtotal',
+        'discount_total', 'discount_type', 'discount_value', 'vat_total', 'total', 'amount_paid', 'currency', 'exchange_rate', 'notes',
+        'stock_received', 'reverse_charge', 'reverse_charge_vat', 'wht_rate_id', 'wht_amount', 'wht_withheld',
+        'approved_by', 'approved_at', 'rejection_reason',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'bill_date' => 'date',
+            'due_date' => 'date',
+            'stock_received' => 'boolean',
+            'reverse_charge' => 'boolean',
+            'reverse_charge_vat' => 'decimal:2',
+            'wht_amount' => 'decimal:2',
+            'wht_withheld' => 'boolean',
+            'approved_at' => 'datetime',
+        ];
+    }
+
+    public function supplier(): BelongsTo
+    {
+        return $this->belongsTo(Supplier::class);
+    }
+
+    public function approver(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class);
+    }
+
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class);
+    }
+
+    public function warehouse(): BelongsTo
+    {
+        return $this->belongsTo(Warehouse::class);
+    }
+
+    public function purchaseOrder(): BelongsTo
+    {
+        return $this->belongsTo(PurchaseOrder::class);
+    }
+
+    public function whtRate(): BelongsTo
+    {
+        return $this->belongsTo(WhtRate::class);
+    }
+
+    public function items(): HasMany
+    {
+        return $this->hasMany(BillItem::class);
+    }
+
+    public function billPayments(): HasMany
+    {
+        return $this->hasMany(BillPayment::class);
+    }
+
+    /**
+     * Payment Vouchers linked to this bill after the fact — see
+     * BillController::linkPayment()/BillPaymentAllocation.
+     */
+    public function paymentAllocations(): HasMany
+    {
+        return $this->hasMany(BillPaymentAllocation::class);
+    }
+
+    public function customsDeclarations(): BelongsToMany
+    {
+        return $this->belongsToMany(CustomsDeclaration::class, 'customs_declaration_bill');
+    }
+
+    public function attachments(): MorphMany
+    {
+        return $this->morphMany(Attachment::class, 'attachable');
+    }
+
+    public function purchaseReturns(): HasMany
+    {
+        return $this->hasMany(PurchaseReturn::class);
+    }
+
+    public function subcontractorDeductions(): HasMany
+    {
+        return $this->hasMany(SubcontractorDeduction::class);
+    }
+
+    public function returnedTotal(): float
+    {
+        return (float) $this->purchaseReturns()->where('status', 'issued')->sum('total');
+    }
+
+    public function remainingReturnableTotal(): float
+    {
+        return round((float) $this->total - $this->returnedTotal(), 2);
+    }
+
+    public function recalculateTotals(): void
+    {
+        $items = $this->items;
+
+        $this->subtotal = $items->sum(fn ($item) => $item->quantity * $item->unit_price);
+        $this->discount_total = $this->computeDiscountTotal($this->subtotal);
+        $this->vat_total = $this->discountedVatTotal($this->subtotal, $items->sum('vat_amount'), $this->discount_total);
+        $this->total = $this->subtotal - $this->discount_total + $this->vat_total;
+
+        $this->save();
+    }
+
+    public function balanceDue(): float
+    {
+        return round((float) $this->total - (float) $this->amount_paid, 2);
+    }
+
+    public function isFullyPaid(): bool
+    {
+        return $this->balanceDue() <= 0;
+    }
+
+    /**
+     * Same reasoning and formula as Invoice::baseCurrencySubtotal() —
+     * see its comment. subtotal/vat_total/total are in this bill's own
+     * currency; LedgerPostingService converts through exchange_rate the
+     * same way before anything reaches a journal line.
+     */
+    public function baseCurrencySubtotal(): float
+    {
+        return round((float) $this->subtotal * ((float) $this->exchange_rate ?: 1.0), 2);
+    }
+
+    public function baseCurrencyVatTotal(): float
+    {
+        return round((float) $this->vat_total * ((float) $this->exchange_rate ?: 1.0), 2);
+    }
+
+    public function baseCurrencyTotal(): float
+    {
+        return round((float) $this->total * ((float) $this->exchange_rate ?: 1.0), 2);
+    }
+
+    /**
+     * "Add a default 'Unpaid' status for new... bills (currently only
+     * 'Paid' and 'Partially Paid' exist)" — unlike Invoice, a Bill's own
+     * `status` column never tracked payment progress at all (draft/
+     * pending_approval/posted/void only); amount_paid/balanceDue() were
+     * shown as bare numbers with no status label. Null for a draft/void/
+     * pending-approval bill — there's no real payable to speak of until
+     * it's actually posted.
+     */
+    public function paymentStatus(): ?string
+    {
+        if ($this->status !== 'posted') {
+            return null;
+        }
+
+        return match (true) {
+            (float) $this->amount_paid <= 0.004 => 'unpaid',
+            $this->isFullyPaid() => 'paid',
+            default => 'partially_paid',
+        };
+    }
+}
