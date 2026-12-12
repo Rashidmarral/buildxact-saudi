@@ -8,7 +8,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class QuotationItem extends Model
 {
+    use \App\Models\Concerns\HasLineDiscount;
+
     protected $fillable = [
+        'list_price', 'discount_type', 'discount_value',
         'quotation_id', 'item_id', 'unit_id', 'description', 'name_ar', 'item_description', 'quantity', 'unit_price', 'cost_price',
         'vat_rate', 'vat_amount', 'line_total', 'sort_order',
     ];

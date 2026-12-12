@@ -9,7 +9,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class InvoiceItem extends Model
 {
+    use \App\Models\Concerns\HasLineDiscount;
+
     protected $fillable = [
+        'list_price', 'discount_type', 'discount_value',
         'invoice_id', 'item_id', 'unit_id', 'description', 'name_ar', 'item_description', 'quantity', 'unit_price',
         'unit_cost', 'sales_order_item_id', 'vat_rate', 'tax_rate_id', 'vat_amount', 'line_total', 'sort_order',
     ];

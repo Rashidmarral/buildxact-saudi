@@ -366,6 +366,9 @@ class QuotationController extends Controller
                 'description' => $item->description,
                 'quantity' => $item->quantity,
                 'unit_price' => $item->unit_price,
+                'list_price' => $item->list_price,
+                'discount_type' => $item->discount_type,
+                'discount_value' => $item->discount_value,
                 'cost_price' => $item->cost_price,
                 'vat_rate' => $item->vat_rate,
             ])->all();
@@ -510,6 +513,9 @@ class QuotationController extends Controller
                     'item_description' => $qItem->item_description,
                     'quantity' => $qItem->quantity,
                     'unit_price' => $qItem->unit_price,
+                    'list_price' => $qItem->list_price,
+                    'discount_type' => $qItem->discount_type,
+                    'discount_value' => $qItem->discount_value,
                     'vat_rate' => $qItem->vat_rate,
                     'vat_amount' => $qItem->vat_amount,
                     'line_total' => $qItem->line_total,
@@ -815,6 +821,9 @@ class QuotationController extends Controller
                 'item_description' => $item?->description,
                 'quantity' => $row['quantity'],
                 'unit_price' => $row['unit_price'],
+                'list_price' => $row['list_price'] ?? null,
+                'discount_type' => $row['discount_type'] ?? null,
+                'discount_value' => $row['discount_value'] ?? null,
                 'cost_price' => $row['cost_price'] ?? null,
                 'vat_rate' => $row['vat_rate'] ?? TaxRate::defaultRate($quotation->company_id),
                 'sort_order' => $sort,
@@ -876,7 +885,7 @@ class QuotationController extends Controller
     {
         $companyId = Auth::user()->company_id;
 
-        return $request->validate([
+        $data = $request->validate([
             'client_id' => ['required', Rule::exists('clients', 'id')->where('company_id', $companyId)],
             'project_id' => ['nullable', Rule::exists('projects', 'id')->where('company_id', $companyId)],
             'bank_account_id' => ['nullable', Rule::exists('bank_accounts', 'id')->where('company_id', $companyId)],
@@ -894,6 +903,8 @@ class QuotationController extends Controller
             'items.*.description' => ['required', 'string', 'max:255'],
             'items.*.quantity' => ['required', 'numeric', 'min:0.01'],
             'items.*.unit_price' => ['required', 'numeric', 'min:0'],
+            'items.*.discount_type' => ['nullable', 'in:fixed,percent'],
+            'items.*.discount_value' => ['nullable', 'numeric', 'min:0'],
             'items.*.cost_price' => ['nullable', 'numeric', 'min:0'],
             'items.*.vat_rate' => ['required', 'numeric', 'min:0', 'max:100'],
             // A dedicated bilingual Terms & Conditions page, separate
@@ -912,6 +923,10 @@ class QuotationController extends Controller
             'terms_sections.*.paragraphs.*.body_en' => ['nullable', 'string', 'max:10000'],
             'terms_sections.*.paragraphs.*.body_ar' => ['nullable', 'string', 'max:10000'],
         ]);
+
+        $data['items'] = \App\Support\LineDiscount::normalizeRows($data['items'] ?? []);
+
+        return $data;
     }
 
     /**

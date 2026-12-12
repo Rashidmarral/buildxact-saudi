@@ -622,6 +622,9 @@ class InvoiceController extends Controller
                 'description' => $item->description,
                 'quantity' => $item->quantity,
                 'unit_price' => $item->unit_price,
+                'list_price' => $item->list_price,
+                'discount_type' => $item->discount_type,
+                'discount_value' => $item->discount_value,
                 'vat_rate' => $item->vat_rate,
                 'tax_rate_id' => $item->tax_rate_id,
             ])->all();
@@ -1319,6 +1322,9 @@ class InvoiceController extends Controller
                 'item_description' => $item?->description,
                 'quantity' => $row['quantity'],
                 'unit_price' => $row['unit_price'],
+                'list_price' => $row['list_price'] ?? null,
+                'discount_type' => $row['discount_type'] ?? null,
+                'discount_value' => $row['discount_value'] ?? null,
                 // Audit finding INV-04: freeze this item's cost as of right
                 // now, the same way name_ar/item_description above are
                 // frozen — so a profitability report for this sale later
@@ -1338,7 +1344,7 @@ class InvoiceController extends Controller
     {
         $companyId = Auth::user()->company_id;
 
-        return $request->validate([
+        $data = $request->validate([
             'client_id' => ['required', Rule::exists('clients', 'id')->where('company_id', $companyId)],
             'bank_account_id' => ['nullable', Rule::exists('bank_accounts', 'id')->where('company_id', $companyId)],
             'warehouse_id' => ['nullable', Rule::exists('warehouses', 'id')->where('company_id', $companyId)],
@@ -1389,11 +1395,17 @@ class InvoiceController extends Controller
             'items.*.description' => ['required', 'string', 'max:255'],
             'items.*.quantity' => ['required', 'numeric', 'min:0.01'],
             'items.*.unit_price' => ['required', 'numeric', 'min:0'],
+            'items.*.discount_type' => ['nullable', 'in:fixed,percent'],
+            'items.*.discount_value' => ['nullable', 'numeric', 'min:0'],
             // Security audit finding M-02: when a tax_rate_id is present,
             // the numeric vat_rate submitted alongside it must actually
             // match that tax rate's real percentage.
             'items.*.vat_rate' => ['required', 'numeric', 'min:0', 'max:100', new VatRateMatchesLinkedTaxRate],
             'items.*.tax_rate_id' => ['nullable', Rule::exists('tax_rates', 'id')->where('company_id', $companyId)],
         ]);
+
+        $data['items'] = \App\Support\LineDiscount::normalizeRows($data['items'] ?? []);
+
+        return $data;
     }
 }

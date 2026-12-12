@@ -238,7 +238,7 @@
                         @if ($showItemDescription && !empty($line->item_description))<div class="muted">{{ $line->item_description }}</div>@endif
                     </td>
                     <td class="text-end" style="padding: 2px 6px; vertical-align: top; border-right: 0.5pt solid #e2e8f0;">{{ rtrim(rtrim(number_format($line->quantity, 2), '0'), '.') }} @if ($showUnitLabels)<span class="muted">{{ ($line->unit?->symbol ?: $line->unit?->nameFor(app()->getLocale())) ?? $line->item?->unit }}</span>@endif</td>
-                    <td class="text-end" style="padding: 2px 6px; vertical-align: top; @if ($showVatColumn) border-right: 0.5pt solid #e2e8f0; @endif">{{ number_format($line->unit_price, 2) }}</td>
+                    <td class="text-end" style="padding: 2px 6px; vertical-align: top; @if ($showVatColumn) border-right: 0.5pt solid #e2e8f0; @endif">@include('documents.print.partials.line-price', ['line' => $line])</td>
                     @if ($showVatColumn)
                         <td class="text-end" style="padding: 2px 6px; vertical-align: top; border-right: 0.5pt solid #e2e8f0;">{{ number_format($line->quantity * $line->unit_price, 2) }}</td>
                         <td class="text-end" style="padding: 2px 6px; vertical-align: top;">{{ number_format($line->vat_amount, 2) }}<br><span class="muted">{{ rtrim(rtrim(number_format($line->vat_rate, 2), '0'), '.') }}%</span></td>
@@ -338,7 +338,7 @@
                         @if ($showItemDescription && !empty($line->item_description))<div class="muted">{{ $line->item_description }}</div>@endif
                     </td>
                     <td class="text-end" style="border: 0.5pt solid #cbd5e1; padding: 5px; vertical-align: top;">{{ rtrim(rtrim(number_format($line->quantity, 2), '0'), '.') }} @if ($showUnitLabels){{ ($line->unit?->symbol ?: $line->unit?->nameFor(app()->getLocale())) ?? $line->item?->unit }}@endif</td>
-                    <td class="text-end" style="border: 0.5pt solid #cbd5e1; padding: 5px; vertical-align: top;">{{ number_format($line->unit_price, 2) }}</td>
+                    <td class="text-end" style="border: 0.5pt solid #cbd5e1; padding: 5px; vertical-align: top;">@include('documents.print.partials.line-price', ['line' => $line])</td>
                     <td class="text-end" style="border: 0.5pt solid #cbd5e1; padding: 5px; vertical-align: top; font-weight: bold;">{{ number_format($line->quantity * $line->unit_price, 2) }}</td>
                 </tr>
             @endforeach
@@ -525,7 +525,7 @@
                     </td>
                     <td style="border: 0.5pt solid #cbd5e1; padding: 5px; text-align: {{ $qoLeft }};">{{ ($line->unit?->symbol ?: $line->unit?->nameFor(app()->getLocale())) ?? $line->item?->unit ?? '—' }}</td>
                     <td style="border: 0.5pt solid #cbd5e1; padding: 5px; text-align: {{ $qoLeft }};">{{ rtrim(rtrim(number_format($line->quantity, 2), '0'), '.') }}</td>
-                    <td style="border: 0.5pt solid #cbd5e1; padding: 5px; text-align: {{ $qoLeft }};">{{ number_format($line->unit_price, 2) }}</td>
+                    <td style="border: 0.5pt solid #cbd5e1; padding: 5px; text-align: {{ $qoLeft }};">@include('documents.print.partials.line-price', ['line' => $line])</td>
                     <td style="border: 0.5pt solid #cbd5e1; padding: 5px; text-align: {{ $qoLeft }}; font-weight: bold;">{{ number_format($line->line_total, 2) }}</td>
                 </tr>
             @endforeach
@@ -703,7 +703,7 @@
                     <td class="text-center" style="padding: 3px 5px; border-right: 0.5pt solid #f1f5f9;">{{ $line->item?->sku ?: '—' }}</td>
                     <td style="padding: 3px 5px; border-right: 0.5pt solid #f1f5f9;">{{ $primary($line->description, $line->name_ar) }}</td>
                     <td class="text-end" style="padding: 3px 5px; border-right: 0.5pt solid #f1f5f9;">{{ rtrim(rtrim(number_format($line->quantity, 2), '0'), '.') }}</td>
-                    <td class="text-end" style="padding: 3px 5px; border-right: 0.5pt solid #f1f5f9;">{{ number_format($line->unit_price, 2) }}</td>
+                    <td class="text-end" style="padding: 3px 5px; border-right: 0.5pt solid #f1f5f9;">@include('documents.print.partials.line-price', ['line' => $line])</td>
                     <td class="text-end" style="padding: 3px 5px; border-right: 0.5pt solid #f1f5f9;">{{ number_format($line->quantity * $line->unit_price, 2) }}</td>
                     <td class="text-end" style="padding: 3px 5px; border-right: 0.5pt solid #f1f5f9;">0.00</td>
                     <td class="text-end" style="padding: 3px 5px; border-right: 0.5pt solid #f1f5f9;">{{ rtrim(rtrim(number_format($line->vat_rate, 2), '0'), '.') }}%</td>
@@ -869,7 +869,7 @@
                     <td class="text-center" style="padding: 2px 4px; border-right: 0.5pt solid #f1f5f9;">{{ $line->item?->sku ?: '—' }}</td>
                     <td class="text-end" style="padding: 2px 4px; border-right: 0.5pt solid #f1f5f9;">{{ ($line->unit?->symbol ?: $line->unit?->nameFor(app()->getLocale())) ?? $line->item?->unit ?? '—' }}</td>
                     <td class="text-end" style="padding: 2px 4px; border-right: 0.5pt solid #f1f5f9;">{{ rtrim(rtrim(number_format($line->quantity, 2), '0'), '.') }}</td>
-                    <td class="text-end" style="padding: 2px 4px; border-right: 0.5pt solid #f1f5f9;">{{ number_format($line->unit_price, 2) }}</td>
+                    <td class="text-end" style="padding: 2px 4px; border-right: 0.5pt solid #f1f5f9;">@include('documents.print.partials.line-price', ['line' => $line])</td>
                     <td class="text-end" style="padding: 2px 4px; border-right: 0.5pt solid #f1f5f9;">0.00</td>
                     <td class="text-end" style="padding: 2px 4px; border-right: 0.5pt solid #f1f5f9;">{{ number_format($line->quantity * $line->unit_price, 2) }}</td>
                     <td class="text-end" style="padding: 2px 4px; border-right: 0.5pt solid #f1f5f9;">{{ rtrim(rtrim(number_format($line->vat_rate, 2), '0'), '.') }}%</td>
@@ -1078,7 +1078,7 @@
                     </td>
                     <td class="text-center" style="padding: 3px; border-right: 0.5pt solid #f1f5f9;">{{ rtrim(rtrim(number_format($line->quantity, 2), '0'), '.') }}</td>
                     @if ($showUnitLabels)<td class="text-center" style="padding: 3px; border-right: 0.5pt solid #f1f5f9;">{{ ($line->unit?->symbol ?: $line->unit?->nameFor(app()->getLocale())) ?? $line->item?->unit ?? '—' }}</td>@endif
-                    <td class="text-end" style="padding: 3px; border-right: 0.5pt solid #f1f5f9;">{{ number_format($line->unit_price, 2) }}</td>
+                    <td class="text-end" style="padding: 3px; border-right: 0.5pt solid #f1f5f9;">@include('documents.print.partials.line-price', ['line' => $line])</td>
                     <td class="text-end" style="padding: 3px; border-right: 0.5pt solid #f1f5f9;">{{ number_format($line->quantity * $line->unit_price, 2) }}</td>
                     @if ($showVatColumn)
                         <td class="text-end" style="padding: 3px; border-right: 0.5pt solid #f1f5f9;">{{ rtrim(rtrim(number_format($line->vat_rate, 2), '0'), '.') }}</td>
@@ -1226,7 +1226,7 @@
                         @if ($showItemDescription && !empty($line->item_description))<div class="muted" style="font-size: 8pt;">{{ $line->item_description }}</div>@endif
                     </td>
                     <td class="text-end" style="padding: 2px 6px; border-right: 0.5pt solid #e2e8f0;">{{ rtrim(rtrim(number_format($line->quantity, 2), '0'), '.') }} @if ($showUnitLabels)<span class="muted">{{ ($line->unit?->symbol ?: $line->unit?->nameFor(app()->getLocale())) ?? $line->item?->unit }}</span>@endif</td>
-                    <td class="text-end" style="padding: 2px 6px; @if ($showVatColumn) border-right: 0.5pt solid #e2e8f0; @endif">{{ \App\Support\Money::format($line->unit_price) }}</td>
+                    <td class="text-end" style="padding: 2px 6px; @if ($showVatColumn) border-right: 0.5pt solid #e2e8f0; @endif">@include('documents.print.partials.line-price', ['line' => $line, 'money' => true])</td>
                     @if ($showVatColumn)
                         <td class="text-end" style="padding: 2px 6px; border-right: 0.5pt solid #e2e8f0;">{{ \App\Support\Money::format($line->vat_amount) }}</td>
                     @endif

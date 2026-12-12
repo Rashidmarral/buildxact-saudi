@@ -173,11 +173,12 @@ $initialTermsPreset = in_array($initialTermsDays, $presetTermsDays, true) ? (str
                 <thead>
                     <tr class="text-left text-slate-500 border-b border-slate-100">
                         <th class="py-2 pe-2 w-6"></th>
-                        <th class="py-2 pe-3 font-medium w-1/4">{{ __('Item') }}</th>
+                        <th class="py-2 pe-3 font-medium w-1/5">{{ __('Item') }}</th>
                         <th class="py-2 pe-3 font-medium">{{ __('Description') }}</th>
                         <th class="py-2 pe-3 font-medium w-20">{{ __('Qty') }}</th>
                         <th class="py-2 pe-3 font-medium w-28">{{ __('Unit') }}</th>
                         <th class="py-2 pe-3 font-medium w-28">{{ __('Unit price') }}</th>
+                        <th class="py-2 pe-3 font-medium w-28">{{ __('Discount / unit') }}</th>
                         <th class="py-2 pe-3 font-medium w-24">{{ __('VAT %') }}</th>
                         <th class="py-2 pe-3 font-medium w-28">{{ __('Line total') }}</th>
                         <th class="py-2 w-8"></th>
@@ -318,7 +319,7 @@ $initialTermsPreset = in_array($initialTermsDays, $presetTermsDays, true) ? (str
         ];
     })->values());
     $existingJson = \Illuminate\Support\Js::from($existingItems->map(function ($i) {
-        return ['item_id' => $i->item_id, 'unit_id' => $i->unit_id, 'description' => $i->description, 'quantity' => (float) $i->quantity, 'unit_price' => (float) $i->unit_price, 'vat_rate' => (float) $i->vat_rate];
+        return ['item_id' => $i->item_id, 'unit_id' => $i->unit_id, 'description' => $i->description, 'quantity' => (float) $i->quantity, 'unit_price' => \App\Support\LineDiscount::formPrice($i), 'discount_type' => $i->discount_type, 'discount_value' => $i->discount_value !== null ? (float) $i->discount_value : null, 'vat_rate' => (float) $i->vat_rate];
     })->values());
     $unitsJson = \Illuminate\Support\Js::from($units->map(fn ($u) => ['id' => $u->id, 'label' => $u->label()])->values());
 @endphp
@@ -421,6 +422,7 @@ function addRow(data) {
         <td class="py-2 pe-3"><input type="number" step="0.01" min="0.01" name="items[${i}][quantity]" data-role="quantity" value="${data.quantity}" required class="w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500"></td>
         <td class="py-2 pe-3"><select name="items[${i}][unit_id]" data-role="unit" disabled class="w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500"></select></td>
         <td class="py-2 pe-3"><input type="number" step="0.01" min="0" name="items[${i}][unit_price]" data-role="unit_price" value="${data.unit_price}" required class="w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500"></td>
+        <td class="py-2 pe-3"><div class="flex items-center gap-1"><input type="number" step="0.01" min="0" name="items[${i}][discount_value]" data-role="discount_value" value="${data.discount_value || ''}" placeholder="0" class="w-full min-w-0 rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500"><select name="items[${i}][discount_type]" data-role="discount_type" class="rounded-lg border border-slate-200 px-1 text-xs focus:border-brand-500 focus:ring-brand-500"><option value="fixed" ${data.discount_type === 'percent' ? '' : 'selected'}>${CURRENCY_SYMBOL}</option><option value="percent" ${data.discount_type === 'percent' ? 'selected' : ''}>%</option></select></div></td>
         <td class="py-2 pe-3"><input type="number" step="0.01" min="0" max="100" name="items[${i}][vat_rate]" data-role="vat_rate" value="${data.vat_rate}" required class="w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500"></td>
         <td class="py-2 pe-3 text-slate-700" data-role="line_total">${CURRENCY_SYMBOL} 0.00</td>
         <td class="py-2"><button type="button" data-role="remove" class="text-slate-400 hover:text-red-600">&times;</button></td>
@@ -441,6 +443,7 @@ function addRow(data) {
     });
 
     tr.querySelectorAll('input[type="number"]').forEach(el => el.addEventListener('input', recalc));
+    tr.querySelector('[data-role="discount_type"]').addEventListener('change', recalc);
     tr.querySelector('[data-role="remove"]').addEventListener('click', () => { tr.remove(); recalc(); });
 
     recalc();
@@ -496,11 +499,22 @@ function discountAmount(subtotal) {
     return document.getElementById('discount_type').value === 'percentage' ? subtotal * value / 100 : value;
 }
 
+function netPrice(tr) {
+    // Price after the line discount (fixed amount per unit, or percent) —
+    // mirrors App\Support\LineDiscount on the server.
+    const list = parseFloat(tr.querySelector('[data-role="unit_price"]').value) || 0;
+    const dv = parseFloat(tr.querySelector('[data-role="discount_value"]').value) || 0;
+    if (dv <= 0 || list <= 0) return list;
+    const type = tr.querySelector('[data-role="discount_type"]').value;
+    const net = type === 'percent' ? list * (1 - Math.min(dv, 100) / 100) : list - Math.min(dv, list);
+    return Math.round(net * 100) / 100;
+}
+
 function recalc() {
     let subtotal = 0, vat = 0;
     tbody.querySelectorAll('tr').forEach(tr => {
         const q = parseFloat(tr.querySelector('[data-role="quantity"]').value) || 0;
-        const p = parseFloat(tr.querySelector('[data-role="unit_price"]').value) || 0;
+        const p = netPrice(tr);
         const v = parseFloat(tr.querySelector('[data-role="vat_rate"]').value) || 0;
         const lineSub = q * p;
         const lineVat = lineSub * (v / 100);
@@ -666,7 +680,7 @@ document.getElementById('preview-btn').addEventListener('click', () => {
     tbody.querySelectorAll('tr').forEach(tr => {
         const description = tr.querySelector('[data-role="description"]').value;
         const q = parseFloat(tr.querySelector('[data-role="quantity"]').value) || 0;
-        const p = parseFloat(tr.querySelector('[data-role="unit_price"]').value) || 0;
+        const p = netPrice(tr);
         const v = parseFloat(tr.querySelector('[data-role="vat_rate"]').value) || 0;
         const lineSub = q * p;
         subtotal += lineSub;
