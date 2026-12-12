@@ -139,6 +139,7 @@
         'subtotal' => $invoice->subtotal,
         'discount_total' => $invoice->discount_total,
         'discount_percent' => $invoice->discount_type === 'percentage' ? $invoice->discount_value : null,
+        'line_discount_total' => round((float) $invoice->items->sum(fn ($item) => $item->lineDiscountTotal()), 2),
         'vat_total' => $invoice->vat_total,
         'total' => $invoice->total,
         'extra_rows' => array_merge(

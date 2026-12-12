@@ -6,6 +6,7 @@
 @php
 $existingItems = $invoice->exists ? $invoice->items()->orderBy('sort_order')->get() : collect();
 $company = auth()->user()->company;
+$showLineDiscounts = $company->allowsLineDiscounts($invoice->exists ? $invoice : null);
 $presetTermsDays = [0, 15, 30, 45, 60];
 $initialTermsDays = $invoice->exists && $invoice->issue_date && $invoice->due_date
     ? (int) $invoice->issue_date->diffInDays($invoice->due_date)
@@ -13,23 +14,30 @@ $initialTermsDays = $invoice->exists && $invoice->issue_date && $invoice->due_da
 $initialTermsPreset = in_array($initialTermsDays, $presetTermsDays, true) ? (string) $initialTermsDays : 'custom';
 @endphp
 
-<div class="flex flex-wrap items-center justify-between gap-3 mb-6">
-    <div>
-        <h1 class="text-2xl font-bold text-slate-900">{{ __('Create invoice') }}</h1>
-        <p class="text-sm text-slate-500 mt-1">{{ __('Manage invoices and track who owes you') }}</p>
-    </div>
+<div class="mb-6 flex flex-wrap items-center justify-between gap-4">
     <div class="flex items-center gap-3">
+        <a href="{{ route('app.invoices.index') }}" title="{{ __('Back') }}" class="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:border-slate-300 hover:text-slate-700">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-5 w-5 rtl:rotate-180"><path fill-rule="evenodd" d="M17 10a.75.75 0 0 1-.75.75H5.612l4.158 3.96a.75.75 0 1 1-1.04 1.08l-5.5-5.25a.75.75 0 0 1 0-1.08l5.5-5.25a.75.75 0 1 1 1.04 1.08L5.612 9.25H16.25A.75.75 0 0 1 17 10Z" clip-rule="evenodd"/></svg>
+        </a>
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900">{{ $invoice->exists ? __('Edit invoice') : __('Create invoice') }}@if ($invoice->exists && $invoice->invoice_number) <span class="ms-1 rounded-lg bg-slate-100 px-2 py-0.5 align-middle text-sm font-semibold text-slate-600">{{ $invoice->invoice_number }}</span>@endif</h1>
+            <p class="mt-0.5 text-sm text-slate-500">{{ __('Manage invoices and track who owes you') }}</p>
+        </div>
+    </div>
+    <div class="flex items-center gap-2">
+        <button type="button" id="preview-btn" class="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4"><path d="M10 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"/><path fill-rule="evenodd" d="M.664 10.59a1.651 1.651 0 0 1 0-1.186A10.004 10.004 0 0 1 10 3c4.257 0 7.893 2.66 9.336 6.41.147.381.146.804 0 1.186A10.004 10.004 0 0 1 10 17c-4.257 0-7.893-2.66-9.336-6.41ZM14 10a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z" clip-rule="evenodd"/></svg>
+            {{ __('Preview') }}
+        </button>
         <div class="relative">
-            <div class="flex">
-                <button type="submit" form="invoice-form" name="send_immediately" value="0" class="rounded-s-lg bg-brand-700 px-5 py-2 text-sm font-semibold text-white hover:bg-brand-800">{{ __('Save as draft') }}</button>
-                <button type="button" id="save-menu-toggle" class="rounded-e-lg border-s border-brand-800 bg-brand-700 px-2 text-white hover:bg-brand-800">▾</button>
+            <div class="flex shadow-sm">
+                <button type="submit" form="invoice-form" name="send_immediately" value="0" class="rounded-s-lg bg-brand-600 px-5 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Save as draft') }}</button>
+                <button type="button" id="save-menu-toggle" class="rounded-e-lg border-s border-brand-700 bg-brand-600 px-2.5 text-white hover:bg-brand-700">▾</button>
             </div>
-            <div id="save-menu" class="hidden absolute end-0 mt-1 w-48 rounded-lg border border-slate-200 bg-white shadow-lg z-10">
-                <button type="submit" form="invoice-form" name="send_immediately" value="1" class="block w-full text-start px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">{{ __('Save & send') }}</button>
+            <div id="save-menu" class="absolute end-0 z-20 mt-1 hidden w-48 rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
+                <button type="submit" form="invoice-form" name="send_immediately" value="1" class="block w-full rounded-lg px-4 py-2 text-start text-sm text-slate-700 hover:bg-slate-50">{{ __('Save & send') }}</button>
             </div>
         </div>
-        <button type="button" id="preview-btn" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Preview') }}</button>
-        <a href="{{ route('app.invoices.index') }}" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Back') }}</a>
     </div>
 </div>
 
@@ -37,7 +45,7 @@ $initialTermsPreset = in_array($initialTermsDays, $presetTermsDays, true) ? (str
     @csrf
     @if ($invoice->exists) @method('PUT') @endif
 
-    <div class="bg-white rounded-xl border border-slate-100 p-6 flex items-start justify-between gap-6">
+    <div class="bg-white rounded-2xl border border-slate-200/70 shadow-sm p-6 flex items-start justify-between gap-6">
         <div class="space-y-2 text-sm">
             @unless ($invoice->exists)
                 <p class="text-slate-500">{{ __('Invoice number') }}: <span class="font-semibold text-slate-800">{{ $nextNumberPreview }}</span></p>
@@ -56,7 +64,7 @@ $initialTermsPreset = in_array($initialTermsDays, $presetTermsDays, true) ? (str
         </div>
     </div>
 
-    <div class="bg-white rounded-xl border border-slate-100 p-6">
+    <div class="bg-white rounded-2xl border border-slate-200/70 shadow-sm p-6">
         <h2 class="font-semibold text-slate-900 mb-4 flex items-center gap-2">
             <span class="inline-flex h-6 w-6 items-center justify-center rounded-md bg-brand-50 text-brand-600">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-3.5 w-3.5"><path d="M4 4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4Zm3 2a1 1 0 0 0 0 2h6a1 1 0 1 0 0-2H7Zm0 4a1 1 0 0 0 0 2h6a1 1 0 1 0 0-2H7Zm0 4a1 1 0 1 0 0 2h3a1 1 0 1 0 0-2H7Z"/></svg>
@@ -138,57 +146,11 @@ $initialTermsPreset = in_array($initialTermsDays, $presetTermsDays, true) ? (str
         </div>
     </div>
 
-    <div class="bg-white rounded-xl border border-slate-100 p-6">
-        <div class="flex items-center justify-between mb-4 flex-wrap gap-3">
-            <h2 class="font-semibold text-slate-900 flex items-center gap-2">
-                <span class="inline-flex h-6 w-6 items-center justify-center rounded-md bg-brand-50 text-brand-600">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-3.5 w-3.5"><path fill-rule="evenodd" d="M2 4.75A.75.75 0 0 1 2.75 4h14.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 4.75Zm0 5A.75.75 0 0 1 2.75 9h14.5a.75.75 0 0 1 0 1.5H2.75A.75.75 0 0 1 2 9.75Zm0 5a.75.75 0 0 1 .75-.75h7.5a.75.75 0 0 1 0 1.5h-7.5a.75.75 0 0 1-.75-.75Z" clip-rule="evenodd"/></svg>
-                </span>
-                {{ __('Line items') }}
-            </h2>
-            <div class="flex items-center flex-wrap gap-3">
-                @if ($warehouses->isNotEmpty())
-                    {{--
-                        QA audit finding: a native <select> sizes itself
-                        to its longest option text (here, a warehouse's
-                        full code + name) and won't shrink below that in
-                        a flex row without min-w-0 — pushed this whole
-                        card, and the page itself, wider than a 390px
-                        viewport.
-                    --}}
-                    <select name="warehouse_id" class="min-w-0 max-w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
-                        <option value="">{{ __('No stock deduction') }}</option>
-                        @foreach ($warehouses as $warehouse)
-                            <option value="{{ $warehouse->id }}" @selected(old('warehouse_id', $invoice->warehouse_id ?? $warehouse->id) == $warehouse->id)>{{ $warehouse->code }} — {{ $warehouse->name }}</option>
-                        @endforeach
-                    </select>
-                @endif
-                <button type="button" id="scan-line-barcode" class="text-sm font-semibold text-brand-700 hover:underline">{{ __('Scan barcode') }}</button>
-                <button type="button" id="add-row" class="text-sm font-semibold text-brand-700 hover:underline">{{ __('+ Add line') }}</button>
-            </div>
-        </div>
+    <div class="rounded-2xl border border-slate-200/70 bg-white shadow-sm">
+        @include('user.partials.document-form.lines-header', ['warehouses' => $warehouses, 'selectedWarehouseId' => $invoice->warehouse_id])
+        @include('user.partials.document-form.lines-table', ['showLineDiscounts' => $showLineDiscounts, 'showCostPrice' => false])
 
-        <div class="overflow-x-auto">
-            <table class="w-full text-sm" id="items-table">
-                <thead>
-                    <tr class="text-left text-slate-500 border-b border-slate-100">
-                        <th class="py-2 pe-2 w-6"></th>
-                        <th class="py-2 pe-3 font-medium w-1/5">{{ __('Item') }}</th>
-                        <th class="py-2 pe-3 font-medium">{{ __('Description') }}</th>
-                        <th class="py-2 pe-3 font-medium w-20">{{ __('Qty') }}</th>
-                        <th class="py-2 pe-3 font-medium w-28">{{ __('Unit') }}</th>
-                        <th class="py-2 pe-3 font-medium w-28">{{ __('Unit price') }}</th>
-                        <th class="py-2 pe-3 font-medium w-28">{{ __('Discount / unit') }}</th>
-                        <th class="py-2 pe-3 font-medium w-24">{{ __('VAT %') }}</th>
-                        <th class="py-2 pe-3 font-medium w-28">{{ __('Line total') }}</th>
-                        <th class="py-2 w-8"></th>
-                    </tr>
-                </thead>
-                <tbody id="items-body"></tbody>
-            </table>
-        </div>
-
-        <div class="mt-6 flex flex-col sm:flex-row justify-between gap-6">
+        <div class="flex flex-col justify-between gap-6 rounded-b-2xl border-t border-slate-100 bg-slate-50/40 px-6 py-6 sm:flex-row">
             <div class="w-full max-w-xs">
                 <h3 class="text-xs font-semibold uppercase text-slate-500 mb-2">{{ __('Bank details') }}</h3>
                 <select name="bank_account_id" class="w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
@@ -267,20 +229,8 @@ $initialTermsPreset = in_array($initialTermsDays, $presetTermsDays, true) ? (str
                     <a href="{{ route('app.settings.index') }}" class="inline-flex h-16 w-16 rounded-lg border border-dashed border-slate-200 items-center justify-center text-slate-300 text-xs text-center hover:border-brand-300">{{ __('+ Stamp') }}</a>
                 @endif
             </div>
-            <div class="w-full max-w-xs space-y-2 text-sm bg-slate-50 rounded-xl border border-slate-100 p-4">
-                <div class="flex justify-between text-slate-500"><span>{{ __('Subtotal') }}</span><span id="summary-subtotal" class="font-medium text-slate-700">{{ \App\Support\Money::format(0) }}</span></div>
-                <div class="flex justify-between items-center text-slate-500">
-                    <span>{{ __('Discount') }}</span>
-                    <div class="flex items-center gap-1">
-                        <input type="number" step="0.01" min="0" name="discount_value" id="discount_value" value="{{ old('discount_value', $invoice->discount_value ?? 0) }}" class="w-20 rounded-lg border border-slate-200 bg-white text-end focus:border-brand-500 focus:ring-brand-500">
-                        <select name="discount_type" id="discount_type" class="rounded-lg border border-slate-200 bg-white text-xs focus:border-brand-500 focus:ring-brand-500">
-                            <option value="fixed" @selected(old('discount_type', $invoice->discount_type ?? 'fixed') === 'fixed')>{{ __('Fixed') }}</option>
-                            <option value="percentage" @selected(old('discount_type', $invoice->discount_type ?? 'fixed') === 'percentage')>%</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="flex justify-between text-slate-500"><span>{{ __('VAT') }}</span><span id="summary-vat" class="font-medium text-slate-700">{{ \App\Support\Money::format(0) }}</span></div>
-                <div class="flex justify-between font-bold text-slate-900 text-base pt-2 border-t border-slate-200"><span>{{ __('Total') }}</span><span id="summary-total">{{ \App\Support\Money::format(0) }}</span></div>
+            <div class="w-full max-w-sm space-y-3 rounded-2xl border border-slate-200 bg-white p-5 text-sm shadow-sm">
+                @include('user.partials.document-form.totals-rows', ['doc' => $invoice])
                 <div id="retention-row" class="hidden flex justify-between text-slate-500"><span>{{ __('Retention held') }}</span><span id="summary-retention">{{ \App\Support\Money::format(0) }}</span></div>
                 <button type="button" id="add-retention-btn" class="text-xs font-semibold text-brand-700 hover:underline">{{ __('+ Add retention') }}</button>
                 <div id="retention-input-wrap" class="hidden flex items-center justify-between text-slate-500">
@@ -291,7 +241,7 @@ $initialTermsPreset = in_array($initialTermsDays, $presetTermsDays, true) ? (str
         </div>
     </div>
 
-    <div class="bg-white rounded-xl border border-slate-100 p-6">
+    <div class="bg-white rounded-2xl border border-slate-200/70 shadow-sm p-6">
         <label class="block text-sm font-medium text-slate-700">{{ __('Notes') }}</label>
         <textarea name="notes" id="pv-notes" rows="3" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">{{ old('notes', $invoice->notes) }}</textarea>
     </div>
@@ -301,6 +251,7 @@ $initialTermsPreset = in_array($initialTermsDays, $presetTermsDays, true) ? (str
     @else
         <p class="text-xs text-slate-400">{{ __('Attachments can be added once the invoice is saved.') }}</p>
     @endif
+    @include('user.partials.document-form.action-bar', ['cancelRoute' => route('app.invoices.index'), 'sendLabel' => __('Save & send')])
 </form>
 
 @php
@@ -353,9 +304,7 @@ $initialTermsPreset = in_array($initialTermsDays, $presetTermsDays, true) ? (str
         </table>
         <div class="mt-4 flex justify-end">
             <div class="w-full max-w-xs space-y-1 text-sm">
-                <div class="flex justify-between text-slate-500"><span>{{ __('Subtotal') }}</span><span id="preview-subtotal"></span></div>
-                <div class="flex justify-between text-slate-500"><span>{{ __('VAT') }}</span><span id="preview-vat"></span></div>
-                <div class="flex justify-between font-bold text-slate-900 border-t border-slate-100 pt-1"><span>{{ __('Total') }}</span><span id="preview-total"></span></div>
+                <div id="preview-totals" class="space-y-1"></div>
             </div>
         </div>
         <p id="preview-notes" class="mt-4 text-sm text-slate-500"></p>
@@ -401,53 +350,14 @@ tbody.addEventListener('dragover', (e) => {
     tbody.insertBefore(draggedRow, before ? targetRow : targetRow.nextSibling);
 });
 
-const CURRENCY_SYMBOL = '{{ \App\Support\Money::symbol() }}';
+let CURRENCY_SYMBOL = '{{ \App\Support\Money::symbol() }}';
 function fmt(n) {
     return CURRENCY_SYMBOL + ' ' + (Math.round(n * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 @include('user.partials.item-picker', ['priceMap' => \App\Models\PriceList::clientPriceMap()])
 
-function addRow(data) {
-    data = data || { item_id: '', description: '', quantity: 1, unit_price: 0, vat_rate: {{ \App\Models\TaxRate::defaultRate(auth()->user()->company_id) }} };
-    const i = rowIndex++;
-    const tr = document.createElement('tr');
-    tr.className = 'border-b border-slate-50 hover:bg-slate-50/70';
-    tr.innerHTML = `
-        <td class="py-2 pe-2 text-center align-middle">
-            <span draggable="true" data-role="drag-handle" class="inline-block cursor-grab select-none text-slate-300 hover:text-slate-500 active:cursor-grabbing" title="${@json(__('Drag to reorder'))}">⠿</span>
-        </td>
-        <td class="py-2 pe-3">${itemCellHtml(i, data)}</td>
-        <td class="py-2 pe-3"><input type="text" name="items[${i}][description]" data-role="description" value="${escapeHtml(data.description || '')}" required class="w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500"></td>
-        <td class="py-2 pe-3"><input type="number" step="0.01" min="0.01" name="items[${i}][quantity]" data-role="quantity" value="${data.quantity}" required class="w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500"></td>
-        <td class="py-2 pe-3"><select name="items[${i}][unit_id]" data-role="unit" disabled class="w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500"></select></td>
-        <td class="py-2 pe-3"><input type="number" step="0.01" min="0" name="items[${i}][unit_price]" data-role="unit_price" value="${data.unit_price}" required class="w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500"></td>
-        <td class="py-2 pe-3"><div class="flex items-center gap-1"><input type="number" step="0.01" min="0" name="items[${i}][discount_value]" data-role="discount_value" value="${data.discount_value || ''}" placeholder="0" class="w-full min-w-0 rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500"><select name="items[${i}][discount_type]" data-role="discount_type" class="rounded-lg border border-slate-200 px-1 text-xs focus:border-brand-500 focus:ring-brand-500"><option value="fixed" ${data.discount_type === 'percent' ? '' : 'selected'}>${CURRENCY_SYMBOL}</option><option value="percent" ${data.discount_type === 'percent' ? 'selected' : ''}>%</option></select></div></td>
-        <td class="py-2 pe-3"><input type="number" step="0.01" min="0" max="100" name="items[${i}][vat_rate]" data-role="vat_rate" value="${data.vat_rate}" required class="w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500"></td>
-        <td class="py-2 pe-3 text-slate-700" data-role="line_total">${CURRENCY_SYMBOL} 0.00</td>
-        <td class="py-2"><button type="button" data-role="remove" class="text-slate-400 hover:text-red-600">&times;</button></td>
-    `;
-    tbody.appendChild(tr);
-
-    wireItemPicker(tr, data);
-
-    populateUnitOptions(tr, data.item_id, data.unit_id);
-
-    tr.querySelector('[data-role="unit"]').addEventListener('change', () => {
-        const unitSelect = tr.querySelector('[data-role="unit"]');
-        const opt = unitSelect.selectedOptions[0];
-        if (opt && opt.dataset.price !== undefined) {
-            tr.querySelector('[data-role="unit_price"]').value = opt.dataset.price;
-        }
-        recalc();
-    });
-
-    tr.querySelectorAll('input[type="number"]').forEach(el => el.addEventListener('input', recalc));
-    tr.querySelector('[data-role="discount_type"]').addEventListener('change', recalc);
-    tr.querySelector('[data-role="remove"]').addEventListener('click', () => { tr.remove(); recalc(); });
-
-    recalc();
-}
+@include('user.partials.document-form.line-engine', ['showLineDiscounts' => $showLineDiscounts, 'showCostPrice' => false, 'defaultVat' => \App\Models\TaxRate::defaultRate(auth()->user()->company_id)])
 
 function populateUnitOptions(tr, itemId, selectedUnitId) {
     const unitSelect = tr.querySelector('[data-role="unit"]');
@@ -494,51 +404,17 @@ function populateUnitOptions(tr, itemId, selectedUnitId) {
     unitSelect.value = selectedUnitId || '';
 }
 
-function discountAmount(subtotal) {
-    const value = parseFloat(document.getElementById('discount_value').value) || 0;
-    return document.getElementById('discount_type').value === 'percentage' ? subtotal * value / 100 : value;
-}
-
-function netPrice(tr) {
-    // Price after the line discount (fixed amount per unit, or percent) —
-    // mirrors App\Support\LineDiscount on the server.
-    const list = parseFloat(tr.querySelector('[data-role="unit_price"]').value) || 0;
-    const dv = parseFloat(tr.querySelector('[data-role="discount_value"]').value) || 0;
-    if (dv <= 0 || list <= 0) return list;
-    const type = tr.querySelector('[data-role="discount_type"]').value;
-    const net = type === 'percent' ? list * (1 - Math.min(dv, 100) / 100) : list - Math.min(dv, list);
-    return Math.round(net * 100) / 100;
-}
-
-function recalc() {
-    let subtotal = 0, vat = 0;
-    tbody.querySelectorAll('tr').forEach(tr => {
-        const q = parseFloat(tr.querySelector('[data-role="quantity"]').value) || 0;
-        const p = netPrice(tr);
-        const v = parseFloat(tr.querySelector('[data-role="vat_rate"]').value) || 0;
-        const lineSub = q * p;
-        const lineVat = lineSub * (v / 100);
-        tr.querySelector('[data-role="line_total"]').textContent = fmt(lineSub + lineVat);
-        subtotal += lineSub;
-        vat += lineVat;
-    });
-    const discount = discountAmount(subtotal);
-    document.getElementById('summary-subtotal').textContent = fmt(subtotal);
-    document.getElementById('summary-vat').textContent = fmt(vat);
-    document.getElementById('summary-total').textContent = fmt(subtotal - discount + vat);
-
+// Retention is held back from the net subtotal (before the overall discount).
+function afterRecalc(t) {
     const retentionRate = parseFloat(document.getElementById('retention_rate').value) || 0;
-    const retentionAmount = subtotal * retentionRate / 100;
     const retentionRow = document.getElementById('retention-row');
     if (retentionRate > 0) {
         retentionRow.classList.remove('hidden');
-        document.getElementById('summary-retention').textContent = fmt(retentionAmount);
+        document.getElementById('summary-retention').textContent = fmt(t.subtotal * retentionRate / 100);
     } else {
         retentionRow.classList.add('hidden');
     }
 }
-
-document.getElementById('add-row').addEventListener('click', () => addRow());
 
 document.getElementById('scan-line-barcode').addEventListener('click', () => {
     window.DaftariBarcodeScanner.open((code) => {
@@ -675,22 +551,27 @@ document.getElementById('preview-btn').addEventListener('click', () => {
     document.getElementById('preview-date').textContent = document.getElementById('pv-issue-date').value || '';
     document.getElementById('preview-notes').textContent = document.getElementById('pv-notes').value || '';
 
-    let subtotal = 0, vat = 0;
+    const t = computeTotals();
     const rows = [];
     tbody.querySelectorAll('tr').forEach(tr => {
-        const description = tr.querySelector('[data-role="description"]').value;
+        const description = escapeHtml(tr.querySelector('[data-role="description"]').value);
         const q = parseFloat(tr.querySelector('[data-role="quantity"]').value) || 0;
+        const list = parseFloat(tr.querySelector('[data-role="unit_price"]').value) || 0;
         const p = netPrice(tr);
-        const v = parseFloat(tr.querySelector('[data-role="vat_rate"]').value) || 0;
-        const lineSub = q * p;
-        subtotal += lineSub;
-        vat += lineSub * (v / 100);
-        rows.push(`<tr class="border-b border-slate-50"><td class="py-2">${description}</td><td class="py-2 text-end">${q}</td><td class="py-2 text-end">${fmt(p)}</td><td class="py-2 text-end">${fmt(lineSub)}</td></tr>`);
+        const priceCell = p < list - 0.004
+            ? `<span class="block text-xs text-slate-400 line-through">${fmt(list)}</span>${fmt(p)}`
+            : fmt(p);
+        rows.push(`<tr class="border-b border-slate-50"><td class="py-2">${description}</td><td class="py-2 text-end">${q}</td><td class="py-2 text-end">${priceCell}</td><td class="py-2 text-end">${fmt(q * p)}</td></tr>`);
     });
     document.getElementById('preview-items').innerHTML = rows.join('');
-    document.getElementById('preview-subtotal').textContent = fmt(subtotal);
-    document.getElementById('preview-vat').textContent = fmt(vat);
-    document.getElementById('preview-total').textContent = fmt(subtotal + vat - discountAmount(subtotal));
+    const line = (label, value, cls) => `<div class="flex justify-between ${cls || 'text-slate-500'}"><span>${label}</span><span>${value}</span></div>`;
+    document.getElementById('preview-totals').innerHTML =
+        line(@json(__('Subtotal')), fmt(t.gross)) +
+        (t.lineDiscount > 0.004 ? line(@json(__('Item discounts')), '-' + fmt(t.lineDiscount)) : '') +
+        (t.discount > 0.004 ? line(@json(__('Discount')), '-' + fmt(t.discount)) : '') +
+        line(@json(__('Total before VAT')), fmt(t.taxable)) +
+        line(@json(__('VAT')), fmt(t.vat)) +
+        line(@json(__('Total')), fmt(t.total), 'font-bold text-slate-900 border-t border-slate-100 pt-1');
 
     document.getElementById('preview-modal').showModal();
 });

@@ -23,9 +23,9 @@ class LineDiscountTest extends TestCase
         'sage_classic', 'retail_classic', 'distribution_classic', 'bilingual_side_by_side', 'bilingual_stacked',
     ];
 
-    private function setUpAll(): array
+    private function setUpAll(bool $enabled = true): array
     {
-        $company = Company::create(['name' => 'LD Co.', 'slug' => 'ld-'.uniqid(), 'status' => 'active', 'currency' => 'SAR']);
+        $company = Company::create(['name' => 'LD Co.', 'slug' => 'ld-'.uniqid(), 'status' => 'active', 'currency' => 'SAR', 'line_discounts_enabled' => $enabled]);
         Account::seedSystemAccounts($company->id);
         AccountMapping::seedDefaults($company->id);
         $plan = Plan::create(['name' => 'Pro', 'slug' => 'pro-'.uniqid(), 'price_monthly' => 100, 'price_yearly' => 1000, 'is_active' => true, 'has_quotations' => true]);
@@ -211,5 +211,95 @@ class LineDiscountTest extends TestCase
         $this->assertEquals(423.0, (float) $copy->unit_price);
         $this->assertEquals(470.0, (float) $copy->list_price);
         $this->assertSame('percent', $copy->discount_type);
+    }
+
+    public function test_discounts_are_ignored_and_the_column_hidden_until_the_company_turns_the_setting_on(): void
+    {
+        [, $owner, $client] = $this->setUpAll(false);
+
+        $form = $this->actingAs($owner)->get(route('app.invoices.create'))->assertOk()->getContent();
+        $this->assertStringNotContainsString('Discount / unit', $form);
+
+        $this->actingAs($owner)->post(route('app.invoices.store'), $this->invoicePayload($client, [
+            'unit_price' => 470, 'discount_type' => 'fixed', 'discount_value' => 20,
+        ]))->assertSessionHasNoErrors();
+
+        $line = Invoice::firstOrFail()->items()->firstOrFail();
+        $this->assertEquals(470.0, (float) $line->unit_price, 'Discount must be ignored while the setting is off');
+        $this->assertNull($line->list_price);
+        $this->assertNull($line->discount_type);
+    }
+
+    public function test_turning_the_setting_on_from_settings_shows_the_column_and_applies_discounts(): void
+    {
+        [$company, $owner, $client] = $this->setUpAll(false);
+        $company->update(['line_discounts_enabled' => true]);
+        $owner = $owner->fresh();
+
+        $form = $this->actingAs($owner)->get(route('app.invoices.create'))->assertOk()->getContent();
+        $this->assertStringContainsString('Discount / unit', $form);
+
+        $this->actingAs($owner)->post(route('app.invoices.store'), $this->invoicePayload($client, [
+            'unit_price' => 470, 'discount_type' => 'fixed', 'discount_value' => 20,
+        ]))->assertSessionHasNoErrors();
+        $this->assertEquals(450.0, (float) Invoice::firstOrFail()->items()->firstOrFail()->unit_price);
+    }
+
+    public function test_an_invoice_that_already_has_discounts_keeps_them_when_the_setting_is_later_switched_off(): void
+    {
+        [$company, $owner, $client] = $this->setUpAll();
+        $this->actingAs($owner)->post(route('app.invoices.store'), $this->invoicePayload($client, [
+            'unit_price' => 470, 'discount_type' => 'fixed', 'discount_value' => 20,
+        ]));
+        $invoice = Invoice::firstOrFail();
+
+        $company->update(['line_discounts_enabled' => false]);
+        $owner = $owner->fresh();
+
+        $this->actingAs($owner)->get(route('app.invoices.edit', $invoice))->assertOk()->assertSee('Discount / unit');
+        $this->actingAs($owner)->put(route('app.invoices.update', $invoice), $this->invoicePayload($client, [
+            'unit_price' => 470, 'discount_type' => 'fixed', 'discount_value' => 30,
+        ]))->assertSessionHasNoErrors();
+        $this->assertEquals(440.0, (float) $invoice->fresh()->items()->firstOrFail()->unit_price);
+    }
+
+    public function test_printed_totals_show_item_discounts_and_overall_discount_before_vat_only_when_present(): void
+    {
+        [$company, $owner, $client] = $this->setUpAll();
+        $this->actingAs($owner)->post(route('app.invoices.store'), $this->invoicePayload($client, [
+            'unit_price' => 470, 'discount_type' => 'fixed', 'discount_value' => 20,
+        ]) + ['discount_type' => 'percentage', 'discount_value' => 10]);
+        $invoice = Invoice::firstOrFail();
+        $this->assertEquals(10.0, (float) $invoice->discount_value);
+
+        $this->actingAs($owner)->post(route('app.invoices.store'), $this->invoicePayload($client, ['unit_price' => 470]));
+        $plain = Invoice::where('id', '!=', $invoice->id)->firstOrFail();
+
+        foreach (self::LAYOUTS as $layout) {
+            $company->invoiceTemplates()->updateOrCreate(
+                ['document_type' => 'invoice'], ['name' => 'T', 'layout' => $layout, 'is_default' => true]
+            );
+            foreach (['documents.print.pdf', 'documents.print.body'] as $view) {
+                $with = view($view, $invoice->fresh()->pdfData() + ['embed' => fn () => null])->render();
+                $this->assertStringContainsString('Item discounts', $with, "Item discounts row missing in {$view} / {$layout}");
+                $this->assertStringContainsString('(10%)', $with, "Overall discount percent missing in {$view} / {$layout}");
+
+                $without = view($view, $plain->fresh()->pdfData() + ['embed' => fn () => null])->render();
+                $this->assertStringNotContainsString('Item discounts', $without, "Item discounts row shown on a plain invoice in {$view} / {$layout}");
+            }
+        }
+    }
+
+    public function test_the_forms_use_the_modern_layout_and_the_edit_title_names_the_document(): void
+    {
+        [, $owner, $client] = $this->setUpAll();
+        $this->actingAs($owner)->post(route('app.invoices.store'), $this->invoicePayload($client, ['unit_price' => 100]));
+        $invoice = Invoice::firstOrFail();
+
+        $create = $this->actingAs($owner)->get(route('app.invoices.create'))->assertOk();
+        $create->assertSee('id="add-row"', false)->assertSee('id="items-empty"', false)->assertSee('id="summary-taxable"', false);
+
+        $edit = $this->actingAs($owner)->get(route('app.invoices.edit', $invoice))->assertOk();
+        $edit->assertSee('Edit invoice');
     }
 }

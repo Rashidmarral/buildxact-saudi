@@ -22,10 +22,12 @@ class LineDiscount
      * @param  array<int, array<string, mixed>>  $rows
      * @return array<int, array<string, mixed>>
      */
-    public static function normalizeRows(array $rows): array
+    public static function normalizeRows(array $rows, bool $allowed = true): array
     {
         foreach ($rows as $i => $row) {
-            $rows[$i] = self::normalizeRow($row, $i);
+            // With the company setting off, any submitted discount is
+            // ignored and the typed price is charged as is.
+            $rows[$i] = $allowed ? self::normalizeRow($row, $i) : array_merge($row, ['list_price' => null, 'discount_type' => null, 'discount_value' => null]);
         }
 
         return $rows;

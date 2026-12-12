@@ -214,7 +214,7 @@ class QuotationController extends Controller
                 ->withErrors(['quotation' => __('Only draft quotations can be edited — this one has already been issued to the client. Create a new quotation instead.')]);
         }
 
-        $data = $this->validated($request);
+        $data = $this->validated($request, $quotation);
 
         DB::transaction(function () use ($quotation, $data) {
             $quotation->update([
@@ -881,7 +881,7 @@ class QuotationController extends Controller
         ]);
     }
 
-    private function validated(Request $request): array
+    private function validated(Request $request, ?Quotation $existing = null): array
     {
         $companyId = Auth::user()->company_id;
 
@@ -924,7 +924,7 @@ class QuotationController extends Controller
             'terms_sections.*.paragraphs.*.body_ar' => ['nullable', 'string', 'max:10000'],
         ]);
 
-        $data['items'] = \App\Support\LineDiscount::normalizeRows($data['items'] ?? []);
+        $data['items'] = \App\Support\LineDiscount::normalizeRows($data['items'] ?? [], Auth::user()->company->allowsLineDiscounts($existing));
 
         return $data;
     }

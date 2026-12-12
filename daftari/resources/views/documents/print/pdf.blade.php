@@ -53,6 +53,8 @@
     // only — only the dynamic $primary/$secondary content was actually
     // bilingual. Now combines both languages on one line in bilingual
     // mode, falling back to English alone if a key has no ar.json entry.
+    $ldTotal = (float) ($doc['line_discount_total'] ?? 0);
+    $discPct = ! empty($doc['discount_percent']) ? ' ('.rtrim(rtrim(number_format($doc['discount_percent'], 2), '0'), '.').'%)' : '';
     $lbl = function (string $key) use ($languageMode) {
         if ($languageMode === 'arabic_only') {
             return \Illuminate\Support\Facades\Lang::get($key, [], 'ar');
@@ -353,6 +355,13 @@
             </td>
             <td style="width: 45%; vertical-align: top;">
                 <table>
+                    @if ($ldTotal > 0)
+                        <tr><td style="padding: 2px 0; color: #64748b;">{{ $lbl('Subtotal') }}</td><td class="text-end" style="padding: 2px 0;">{{ number_format($doc['subtotal'] + $ldTotal, 2) }}</td></tr>
+                        <tr><td style="padding: 2px 0; color: #64748b;">{{ $lbl('Item discounts') }}</td><td class="text-end" style="padding: 2px 0;">-{{ number_format($ldTotal, 2) }}</td></tr>
+                    @endif
+                    @if (($doc['discount_total'] ?? 0) > 0)
+                        <tr><td style="padding: 2px 0; color: #64748b;">{{ $lbl('Discount') }}{{ $discPct }}</td><td class="text-end" style="padding: 2px 0;">-{{ number_format($doc['discount_total'], 2) }}</td></tr>
+                    @endif
                     <tr><td style="padding: 2px 0; font-weight: bold;">{{ $lbl('Total') }}</td><td class="text-end" style="padding: 2px 0; font-weight: bold;">{{ number_format($doc['subtotal'] - ($doc['discount_total'] ?? 0), 2) }}</td></tr>
                     <tr><td style="padding: 2px 0; font-weight: bold;">{{ $lbl('Total Tax') }}</td><td class="text-end" style="padding: 2px 0; font-weight: bold;">{{ number_format($doc['vat_total'], 2) }}</td></tr>
                     <tr><td style="padding: 6px 0 4px; font-weight: bold; font-size: 11pt; border-top: 1pt solid #0f172a;">{{ $lbl('Grand Total') }}</td><td class="text-end" style="padding: 6px 0 4px; font-weight: bold; font-size: 11pt; border-top: 1pt solid #0f172a;">{{ number_format($doc['total'], 2) }}</td></tr>
@@ -531,13 +540,23 @@
             @endforeach
         </tbody>
         <tfoot>
+            @if ($ldTotal > 0)
+                <tr>
+                    <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 5px; text-align: {{ $qoRight }};">{{ $lbl('Subtotal') }}</td>
+                    <td colspan="2" style="border: 0.5pt solid #cbd5e1; padding: 5px; text-align: {{ $qoLeft }};">{{ \App\Support\Money::format($doc['subtotal'] + $ldTotal) }}</td>
+                </tr>
+                <tr>
+                    <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 5px; text-align: {{ $qoRight }};">{{ $lbl('Item discounts') }}</td>
+                    <td colspan="2" style="border: 0.5pt solid #cbd5e1; padding: 5px; text-align: {{ $qoLeft }};">-{{ \App\Support\Money::format($ldTotal) }}</td>
+                </tr>
+            @endif
             <tr>
                 <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 5px; font-weight: bold; text-align: {{ $qoRight }};">{{ $lbl('Total excluding VAT') }}</td>
                 <td colspan="2" style="border: 0.5pt solid #cbd5e1; padding: 5px; text-align: {{ $qoLeft }};">{{ \App\Support\Money::format($doc['subtotal'] - ($doc['discount_total'] ?? 0)) }}</td>
             </tr>
             @if (($doc['discount_total'] ?? 0) > 0)
                 <tr>
-                    <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 5px; text-align: {{ $qoRight }};">{{ $lbl('Discount') }}</td>
+                    <td colspan="4" style="border: 0.5pt solid #cbd5e1; padding: 5px; text-align: {{ $qoRight }};">{{ $lbl('Discount') }}{{ $discPct }}</td>
                     <td colspan="2" style="border: 0.5pt solid #cbd5e1; padding: 5px; text-align: {{ $qoLeft }};">-{{ \App\Support\Money::format($doc['discount_total']) }}</td>
                 </tr>
             @endif
@@ -718,9 +737,12 @@
         <tr><td style="width: 55%;"></td>
             <td style="width: 45%;">
                 <table>
-                    <tr><td style="padding: 2px 0; color: #64748b;">{{ $lbl('Total (Excluding VAT)') }}</td><td class="text-end" style="padding: 2px 0;">{{ \App\Support\Money::format($doc['subtotal']) }}</td></tr>
+                    <tr><td style="padding: 2px 0; color: #64748b;">{{ $lbl('Total (Excluding VAT)') }}</td><td class="text-end" style="padding: 2px 0;">{{ \App\Support\Money::format($doc['subtotal'] + $ldTotal) }}</td></tr>
+                    @if ($ldTotal > 0)
+                        <tr><td style="padding: 2px 0; color: #64748b;">{{ $lbl('Item discounts') }}</td><td class="text-end" style="padding: 2px 0;">-{{ \App\Support\Money::format($ldTotal) }}</td></tr>
+                    @endif
                     @if (($doc['discount_total'] ?? 0) > 0)
-                        <tr><td style="padding: 2px 0; color: #64748b;">{{ $lbl('Discount') }}</td><td class="text-end" style="padding: 2px 0;">{{ \App\Support\Money::format($doc['discount_total']) }}</td></tr>
+                        <tr><td style="padding: 2px 0; color: #64748b;">{{ $lbl('Discount') }}{{ $discPct }}</td><td class="text-end" style="padding: 2px 0;">{{ \App\Support\Money::format($doc['discount_total']) }}</td></tr>
                     @endif
                     <tr><td style="padding: 2px 0; font-weight: bold; color: #334155;">{{ $lbl('Total Taxable Amount (Excluding VAT)') }}</td><td class="text-end" style="padding: 2px 0; font-weight: bold; color: #334155;">{{ \App\Support\Money::format($doc['subtotal'] - ($doc['discount_total'] ?? 0)) }}</td></tr>
                     <tr><td style="padding: 2px 0; font-weight: bold; color: #334155;">{{ $lbl('Total VAT 15%') }}</td><td class="text-end" style="padding: 2px 0; font-weight: bold; color: #334155;">{{ \App\Support\Money::format($doc['vat_total']) }}</td></tr>
@@ -909,8 +931,11 @@
         <tr><td style="width: 55%;"></td>
             <td style="width: 45%;">
                 <table>
-                    <tr><td style="padding: 2px 0; color: #64748b;">{{ $lbl('Total Excluding VAT') }}</td><td class="text-end" style="padding: 2px 0;">{{ \App\Support\Money::format($doc['subtotal']) }}</td></tr>
-                    <tr><td style="padding: 2px 0; color: #64748b;">{{ $lbl('Discount') }}</td><td class="text-end" style="padding: 2px 0;">{{ \App\Support\Money::format($doc['discount_total'] ?? 0) }}</td></tr>
+                    <tr><td style="padding: 2px 0; color: #64748b;">{{ $lbl('Total Excluding VAT') }}</td><td class="text-end" style="padding: 2px 0;">{{ \App\Support\Money::format($doc['subtotal'] + $ldTotal) }}</td></tr>
+                    @if ($ldTotal > 0)
+                        <tr><td style="padding: 2px 0; color: #64748b;">{{ $lbl('Item discounts') }}</td><td class="text-end" style="padding: 2px 0;">-{{ \App\Support\Money::format($ldTotal) }}</td></tr>
+                    @endif
+                    <tr><td style="padding: 2px 0; color: #64748b;">{{ $lbl('Discount') }}{{ $discPct }}</td><td class="text-end" style="padding: 2px 0;">{{ \App\Support\Money::format($doc['discount_total'] ?? 0) }}</td></tr>
                     <tr><td style="padding: 2px 0; color: #64748b;">{{ $lbl('Other Charges') }}</td><td class="text-end" style="padding: 2px 0;">{{ \App\Support\Money::format(0) }}</td></tr>
                     <tr><td style="padding: 2px 0; color: #64748b;">{{ $lbl('Total Taxable Amount') }}</td><td class="text-end" style="padding: 2px 0;">{{ \App\Support\Money::format($doc['subtotal'] - ($doc['discount_total'] ?? 0)) }}</td></tr>
                     <tr><td style="padding: 2px 0; color: #334155;">{{ $lbl('Total VAT') }}</td><td class="text-end" style="padding: 2px 0; color: #334155;">{{ \App\Support\Money::format($doc['vat_total']) }}</td></tr>
@@ -1094,8 +1119,11 @@
         <tr>
             <td style="width: 33%; vertical-align: top;">
                 <table style="border: 0.5pt solid #cbd5e1;">
-                    <tr style="border-bottom: 0.5pt solid #e2e8f0;"><td style="{{ $dcCell }} font-weight: bold;">{{ number_format($doc['subtotal'], 2) }}</td><td class="text-end" style="{{ $dcCell }} color: #64748b;">{{ $lbl('Amount') }}</td></tr>
-                    <tr style="border-bottom: 0.5pt solid #e2e8f0;"><td style="{{ $dcCell }} font-weight: bold;">{{ number_format($doc['discount_total'] ?? 0, 2) }}</td><td class="text-end" style="{{ $dcCell }} color: #64748b;">{{ $lbl('Discount') }}</td></tr>
+                    <tr style="border-bottom: 0.5pt solid #e2e8f0;"><td style="{{ $dcCell }} font-weight: bold;">{{ number_format($doc['subtotal'] + $ldTotal, 2) }}</td><td class="text-end" style="{{ $dcCell }} color: #64748b;">{{ $lbl('Amount') }}</td></tr>
+                    @if ($ldTotal > 0)
+                        <tr style="border-bottom: 0.5pt solid #e2e8f0;"><td style="{{ $dcCell }} font-weight: bold;">-{{ number_format($ldTotal, 2) }}</td><td class="text-end" style="{{ $dcCell }} color: #64748b;">{{ $lbl('Item discounts') }}</td></tr>
+                    @endif
+                    <tr style="border-bottom: 0.5pt solid #e2e8f0;"><td style="{{ $dcCell }} font-weight: bold;">{{ number_format($doc['discount_total'] ?? 0, 2) }}</td><td class="text-end" style="{{ $dcCell }} color: #64748b;">{{ $lbl('Discount') }}{{ $discPct }}</td></tr>
                     <tr><td style="{{ $dcCell }} font-weight: bold;">{{ number_format($doc['subtotal'] - ($doc['discount_total'] ?? 0), 2) }}</td><td class="text-end" style="{{ $dcCell }} color: #64748b;">{{ $lbl('Amount After Discount') }}</td></tr>
                 </table>
             </td>
@@ -1242,7 +1270,10 @@
             <td style="width: 55%;"></td>
             <td style="width: 45%; border: 0.5pt solid #e2e8f0; border-radius: 14px; @if ($boxed) background-color: {{ $totalsColor }}; border-color: {{ $totalsColor }}; @endif padding: 8px 10px;">
                 <table>
-                    <tr><td style="padding: 2px 0; font-weight: bold; @if ($boxed) color: #ffffff; @else color: #334155; @endif">{{ $lbl('Subtotal') }}</td><td class="text-end" style="padding: 2px 0; font-weight: bold; @if ($boxed) color: #ffffff; @else color: #334155; @endif">{{ \App\Support\Money::format($doc['subtotal']) }}</td></tr>
+                    <tr><td style="padding: 2px 0; font-weight: bold; @if ($boxed) color: #ffffff; @else color: #334155; @endif">{{ $lbl('Subtotal') }}</td><td class="text-end" style="padding: 2px 0; font-weight: bold; @if ($boxed) color: #ffffff; @else color: #334155; @endif">{{ \App\Support\Money::format($doc['subtotal'] + $ldTotal) }}</td></tr>
+                    @if ($ldTotal > 0)
+                        <tr><td style="padding: 2px 0; @if ($boxed) color: #ffffff; @else color: #64748b; @endif">{{ $lbl('Item discounts') }}</td><td class="text-end" style="padding: 2px 0; @if ($boxed) color: #ffffff; @else color: #64748b; @endif">-{{ \App\Support\Money::format($ldTotal) }}</td></tr>
+                    @endif
                     @if (($doc['discount_total'] ?? 0) > 0)
                         <tr><td style="padding: 2px 0; @if ($boxed) color: #ffffff; @else color: #64748b; @endif">{{ $lbl('Discount') }}@if (! empty($doc['discount_percent'])) ({{ rtrim(rtrim(number_format($doc['discount_percent'], 2), '0'), '.') }}%)@endif</td><td class="text-end" style="padding: 2px 0; @if ($boxed) color: #ffffff; @else color: #64748b; @endif">-{{ \App\Support\Money::format($doc['discount_total']) }}</td></tr>
                     @endif

@@ -1,4 +1,5 @@
 {{-- Bank details (left) + totals (right), shared by the bilingual_classic layout. --}}
+@php $ldTotalBt = (float) ($doc['line_discount_total'] ?? 0); @endphp
 <table style="margin-top: {{ $sectionGap }}px;">
     <tr>
         <td style="width: 55%; vertical-align: top; font-size: 8.5pt; line-height: 1.3;">
@@ -12,9 +13,12 @@
         </td>
         <td style="width: 45%; vertical-align: top; font-size: 8.5pt;">
             <table>
-                <tr><td style="padding: 1px 0; font-weight: bold; color: #334155;">{{ $lbl('Subtotal') }}</td><td class="text-end" style="padding: 1px 0; font-weight: bold; color: #334155;">{{ \App\Support\Money::format($doc['subtotal']) }}</td></tr>
+                <tr><td style="padding: 1px 0; font-weight: bold; color: #334155;">{{ $lbl('Subtotal') }}</td><td class="text-end" style="padding: 1px 0; font-weight: bold; color: #334155;">{{ \App\Support\Money::format($doc['subtotal'] + $ldTotalBt) }}</td></tr>
+                @if ($ldTotalBt > 0)
+                    <tr><td style="padding: 1px 0; color: #64748b;">{{ $lbl('Item discounts') }}</td><td class="text-end" style="padding: 1px 0; color: #64748b;">-{{ \App\Support\Money::format($ldTotalBt) }}</td></tr>
+                @endif
                 @if (($doc['discount_total'] ?? 0) > 0)
-                    <tr><td style="padding: 1px 0; color: #64748b;">{{ $lbl('Discount') }}</td><td class="text-end" style="padding: 1px 0; color: #64748b;">-{{ \App\Support\Money::format($doc['discount_total']) }}</td></tr>
+                    <tr><td style="padding: 1px 0; color: #64748b;">{{ $lbl('Discount') }}{{ ! empty($doc['discount_percent']) ? ' ('.rtrim(rtrim(number_format($doc['discount_percent'], 2), '0'), '.').'%)' : '' }}</td><td class="text-end" style="padding: 1px 0; color: #64748b;">-{{ \App\Support\Money::format($doc['discount_total']) }}</td></tr>
                 @endif
                 <tr><td style="padding: 1px 0; color: #64748b;">{{ $lbl('Total VAT') }}</td><td class="text-end" style="padding: 1px 0; color: #64748b;">{{ \App\Support\Money::format($doc['vat_total']) }}</td></tr>
                 <tr><td style="padding: 6px 0 1px; font-weight: bold; font-size: 10.5pt; border-top: 1.5pt solid #1e293b;">{{ $lbl('Total') }}</td><td class="text-end" style="padding: 6px 0 1px; font-weight: bold; font-size: 10.5pt; border-top: 1.5pt solid #1e293b;">{{ \App\Support\Money::format($doc['total']) }}</td></tr>

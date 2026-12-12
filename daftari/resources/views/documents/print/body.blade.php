@@ -35,6 +35,8 @@
     // arabic_only mode, so most of this template's own structural labels
     // (Subtotal, VAT, table headers, ...) silently rendered English-only
     // even on a "bilingual" layout.
+    $ldTotal = (float) ($doc['line_discount_total'] ?? 0);
+    $discPct = ! empty($doc['discount_percent']) ? ' ('.rtrim(rtrim(number_format($doc['discount_percent'], 2), '0'), '.').'%)' : '';
     $lbl = function (string $key) use ($languageMode) {
         if ($languageMode === 'arabic_only') {
             return \Illuminate\Support\Facades\Lang::get($key, [], 'ar');
@@ -213,7 +215,10 @@
             @endif
         </div>
         <div class="w-full max-w-xs space-y-1.5 text-sm">
-            <div class="flex justify-between text-slate-600"><span>{{ __('Subtotal') }} <span class="text-xs text-slate-400" dir="rtl">المجموع الفرعي</span></span><span>{{ $doc['currency'] ?? 'SAR' }} {{ number_format($doc['subtotal'], 2) }}</span></div>
+            <div class="flex justify-between text-slate-600"><span>{{ __('Subtotal') }} <span class="text-xs text-slate-400" dir="rtl">المجموع الفرعي</span></span><span>{{ $doc['currency'] ?? 'SAR' }} {{ number_format($doc['subtotal'] + $ldTotal, 2) }}</span></div>
+            @if ($ldTotal > 0)
+                <div class="flex justify-between text-slate-600"><span>{{ __('Item discounts') }}</span><span>-{{ $doc['currency'] ?? 'SAR' }} {{ number_format($ldTotal, 2) }}</span></div>
+            @endif
             @if (($doc['discount_total'] ?? 0) > 0)
                 <div class="flex justify-between text-slate-600"><span>{{ __('Discount') }}@if (! empty($doc['discount_percent'])) ({{ rtrim(rtrim(number_format($doc['discount_percent'], 2), '0'), '.') }}%)@endif</span><span>-{{ $doc['currency'] ?? 'SAR' }} {{ number_format($doc['discount_total'], 2) }}</span></div>
             @endif
@@ -365,6 +370,13 @@
             <p class="text-slate-600">{{ $languageMode === 'arabic_only' ? \App\Support\NumberToWords::arabicRiyals($doc['total']) : \App\Support\NumberToWords::sar($doc['total'], 'SAR') }}</p>
         </div>
         <div class="w-full max-w-xs space-y-1 text-sm">
+            @if ($ldTotal > 0)
+                <div class="flex justify-between"><span class="text-slate-600">{{ $lbl('Subtotal') }}</span><span>{{ number_format($doc['subtotal'] + $ldTotal, 2) }}</span></div>
+                <div class="flex justify-between"><span class="text-slate-600">{{ $lbl('Item discounts') }}</span><span>-{{ number_format($ldTotal, 2) }}</span></div>
+            @endif
+            @if (($doc['discount_total'] ?? 0) > 0)
+                <div class="flex justify-between"><span class="text-slate-600">{{ $lbl('Discount') }}{{ $discPct }}</span><span>-{{ number_format($doc['discount_total'], 2) }}</span></div>
+            @endif
             <div class="flex justify-between"><span class="font-semibold text-slate-700">{{ $lbl('Total') }}</span><span>{{ number_format($doc['subtotal'] - ($doc['discount_total'] ?? 0), 2) }}</span></div>
             <div class="flex justify-between"><span class="font-semibold text-slate-700">{{ $lbl('Total Tax') }}</span><span>{{ number_format($doc['vat_total'], 2) }}</span></div>
             <div class="flex justify-between text-base font-bold text-slate-900"><span>{{ $lbl('Grand Total') }}</span><span>{{ number_format($doc['total'], 2) }}</span></div>
@@ -534,13 +546,23 @@
             @endforeach
         </tbody>
         <tfoot>
+            @if ($ldTotal > 0)
+                <tr>
+                    <td colspan="4" class="border border-slate-300 px-2 py-1.5 {{ $qoAlign }}">{{ $lbl('Subtotal') }}</td>
+                    <td colspan="2" class="border border-slate-300 px-2 py-1.5 text-end">{{ number_format($doc['subtotal'] + $ldTotal, 2) }}</td>
+                </tr>
+                <tr>
+                    <td colspan="4" class="border border-slate-300 px-2 py-1.5 {{ $qoAlign }}">{{ $lbl('Item discounts') }}</td>
+                    <td colspan="2" class="border border-slate-300 px-2 py-1.5 text-end">-{{ number_format($ldTotal, 2) }}</td>
+                </tr>
+            @endif
             <tr>
                 <td colspan="4" class="border border-slate-300 px-2 py-1.5 font-semibold {{ $qoAlign }}">{{ $lbl('Total excluding VAT') }}</td>
                 <td colspan="2" class="border border-slate-300 px-2 py-1.5 text-end">{{ number_format($doc['subtotal'] - ($doc['discount_total'] ?? 0), 2) }}</td>
             </tr>
             @if (($doc['discount_total'] ?? 0) > 0)
                 <tr>
-                    <td colspan="4" class="border border-slate-300 px-2 py-1.5 {{ $qoAlign }}">{{ $lbl('Discount') }}</td>
+                    <td colspan="4" class="border border-slate-300 px-2 py-1.5 {{ $qoAlign }}">{{ $lbl('Discount') }}{{ $discPct }}</td>
                     <td colspan="2" class="border border-slate-300 px-2 py-1.5 text-end">-{{ number_format($doc['discount_total'], 2) }}</td>
                 </tr>
             @endif
@@ -707,9 +729,12 @@
     <div class="mt-6 flex justify-end">
         <table class="text-sm" style="min-width: 320px;">
             <tbody>
-                <tr><td class="py-1 pe-6 text-slate-600">{{ $lbl('Total (Excluding VAT)') }}</td><td class="py-1 text-end font-medium">{{ $doc['currency'] ?? 'SAR' }} {{ number_format($doc['subtotal'], 2) }}</td></tr>
+                <tr><td class="py-1 pe-6 text-slate-600">{{ $lbl('Total (Excluding VAT)') }}</td><td class="py-1 text-end font-medium">{{ $doc['currency'] ?? 'SAR' }} {{ number_format($doc['subtotal'] + $ldTotal, 2) }}</td></tr>
+                @if ($ldTotal > 0)
+                    <tr><td class="py-1 pe-6 text-slate-600">{{ $lbl('Item discounts') }}</td><td class="py-1 text-end font-medium">-{{ $doc['currency'] ?? 'SAR' }} {{ number_format($ldTotal, 2) }}</td></tr>
+                @endif
                 @if (($doc['discount_total'] ?? 0) > 0)
-                    <tr><td class="py-1 pe-6 text-slate-600">{{ $lbl('Discount') }}</td><td class="py-1 text-end font-medium">{{ $doc['currency'] ?? 'SAR' }} {{ number_format($doc['discount_total'], 2) }}</td></tr>
+                    <tr><td class="py-1 pe-6 text-slate-600">{{ $lbl('Discount') }}{{ $discPct }}</td><td class="py-1 text-end font-medium">{{ $doc['currency'] ?? 'SAR' }} {{ number_format($doc['discount_total'], 2) }}</td></tr>
                 @endif
                 <tr><td class="py-1 pe-6 text-slate-600">{{ $lbl('Total Taxable Amount (Excluding VAT)') }}</td><td class="py-1 text-end font-medium">{{ $doc['currency'] ?? 'SAR' }} {{ number_format($doc['subtotal'] - ($doc['discount_total'] ?? 0), 2) }}</td></tr>
                 <tr><td class="py-1 pe-6 text-slate-600">{{ $lbl('Total VAT 15%') }}</td><td class="py-1 text-end font-medium">{{ $doc['currency'] ?? 'SAR' }} {{ number_format($doc['vat_total'], 2) }}</td></tr>
@@ -899,8 +924,11 @@
     <div class="mt-6 flex justify-end">
         <table class="text-sm" style="min-width: 320px;">
             <tbody>
-                <tr><td class="py-1 pe-6 text-slate-600">{{ $lbl('Total Excluding VAT') }}</td><td class="py-1 text-end font-medium">{{ $doc['currency'] ?? 'SAR' }} {{ number_format($doc['subtotal'], 2) }}</td></tr>
-                <tr><td class="py-1 pe-6 text-slate-600">{{ $lbl('Discount') }}</td><td class="py-1 text-end font-medium">{{ $doc['currency'] ?? 'SAR' }} {{ number_format($doc['discount_total'] ?? 0, 2) }}</td></tr>
+                <tr><td class="py-1 pe-6 text-slate-600">{{ $lbl('Total Excluding VAT') }}</td><td class="py-1 text-end font-medium">{{ $doc['currency'] ?? 'SAR' }} {{ number_format($doc['subtotal'] + $ldTotal, 2) }}</td></tr>
+                @if ($ldTotal > 0)
+                    <tr><td class="py-1 pe-6 text-slate-600">{{ $lbl('Item discounts') }}</td><td class="py-1 text-end font-medium">-{{ $doc['currency'] ?? 'SAR' }} {{ number_format($ldTotal, 2) }}</td></tr>
+                @endif
+                <tr><td class="py-1 pe-6 text-slate-600">{{ $lbl('Discount') }}{{ $discPct }}</td><td class="py-1 text-end font-medium">{{ $doc['currency'] ?? 'SAR' }} {{ number_format($doc['discount_total'] ?? 0, 2) }}</td></tr>
                 {{-- No "other charges" concept on an invoice in this app — always 0.00, matching the source document's own blank/zero row. --}}
                 <tr><td class="py-1 pe-6 text-slate-600">{{ $lbl('Other Charges') }}</td><td class="py-1 text-end font-medium">{{ $doc['currency'] ?? 'SAR' }} 0.00</td></tr>
                 <tr><td class="py-1 pe-6 text-slate-600">{{ $lbl('Total Taxable Amount') }}</td><td class="py-1 text-end font-medium">{{ $doc['currency'] ?? 'SAR' }} {{ number_format($doc['subtotal'] - ($doc['discount_total'] ?? 0), 2) }}</td></tr>
@@ -1085,8 +1113,11 @@
 
     <div class="mt-4 grid grid-cols-3 gap-2 text-xs">
         <table class="border border-slate-300 w-full"><tbody>
-            <tr class="border-b border-slate-200"><td class="px-2 py-1.5 font-semibold text-slate-900">{{ number_format($doc['subtotal'], 2) }}</td><td class="px-2 py-1.5 text-end text-slate-500">{{ $lbl('Amount') }}</td></tr>
-            <tr class="border-b border-slate-200"><td class="px-2 py-1.5 font-semibold text-slate-900">{{ number_format($doc['discount_total'] ?? 0, 2) }}</td><td class="px-2 py-1.5 text-end text-slate-500">{{ $lbl('Discount') }}</td></tr>
+            <tr class="border-b border-slate-200"><td class="px-2 py-1.5 font-semibold text-slate-900">{{ number_format($doc['subtotal'] + $ldTotal, 2) }}</td><td class="px-2 py-1.5 text-end text-slate-500">{{ $lbl('Amount') }}</td></tr>
+            @if ($ldTotal > 0)
+                <tr class="border-b border-slate-200"><td class="px-2 py-1.5 font-semibold text-slate-900">-{{ number_format($ldTotal, 2) }}</td><td class="px-2 py-1.5 text-end text-slate-500">{{ $lbl('Item discounts') }}</td></tr>
+            @endif
+            <tr class="border-b border-slate-200"><td class="px-2 py-1.5 font-semibold text-slate-900">{{ number_format($doc['discount_total'] ?? 0, 2) }}</td><td class="px-2 py-1.5 text-end text-slate-500">{{ $lbl('Discount') }}{{ $discPct }}</td></tr>
             <tr><td class="px-2 py-1.5 font-semibold text-slate-900">{{ number_format($doc['subtotal'] - ($doc['discount_total'] ?? 0), 2) }}</td><td class="px-2 py-1.5 text-end text-slate-500">{{ $lbl('Amount After Discount') }}</td></tr>
         </tbody></table>
         <table class="border border-slate-300 w-full"><tbody>
@@ -1224,7 +1255,10 @@
     @php $boxed = $layout === 'boxed'; @endphp
     <div class="mt-6 flex justify-end">
         <div class="w-full max-w-xs space-y-2 rounded-2xl border p-4 text-sm shadow-card {{ $boxed ? 'text-white border-transparent' : 'border-slate-100' }}" @if ($boxed) style="background-color: {{ $totalsColor }}" @endif>
-            <div class="flex justify-between {{ $boxed ? 'text-white/80' : 'text-slate-500' }}"><span>{{ $lbl('Subtotal') }}</span><span>{{ $doc['currency'] ?? 'SAR' }} {{ number_format($doc['subtotal'], 2) }}</span></div>
+            <div class="flex justify-between {{ $boxed ? 'text-white/80' : 'text-slate-500' }}"><span>{{ $lbl('Subtotal') }}</span><span>{{ $doc['currency'] ?? 'SAR' }} {{ number_format($doc['subtotal'] + $ldTotal, 2) }}</span></div>
+            @if ($ldTotal > 0)
+                <div class="flex justify-between {{ $boxed ? 'text-white/80' : 'text-slate-500' }}"><span>{{ $lbl('Item discounts') }}</span><span>-{{ $doc['currency'] ?? 'SAR' }} {{ number_format($ldTotal, 2) }}</span></div>
+            @endif
             @if (($doc['discount_total'] ?? 0) > 0)
                 <div class="flex justify-between {{ $boxed ? 'text-white/80' : 'text-slate-500' }}"><span>{{ $lbl('Discount') }}@if (! empty($doc['discount_percent'])) ({{ rtrim(rtrim(number_format($doc['discount_percent'], 2), '0'), '.') }}%)@endif</span><span>-{{ $doc['currency'] ?? 'SAR' }} {{ number_format($doc['discount_total'], 2) }}</span></div>
             @endif

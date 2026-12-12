@@ -67,7 +67,7 @@ class Company extends Model
         'cost_center_required_on_sales', 'cost_center_required_on_expenses', 'cost_center_scope',
         'financial_statements_auto_email_enabled', 'financial_statements_last_sent_period',
         'default_payment_terms_days', 'company_group_id',
-        'price_lists_enabled', 'overtime_multiplier', 'rounding_tolerance', 'inventory_costing_method', 'late_fee_enabled', 'late_fee_type', 'late_fee_value', 'late_fee_grace_days', 'late_fee_vat_rate',
+        'price_lists_enabled', 'line_discounts_enabled', 'overtime_multiplier', 'rounding_tolerance', 'inventory_costing_method', 'late_fee_enabled', 'late_fee_type', 'late_fee_value', 'late_fee_grace_days', 'late_fee_vat_rate',
         'zatca_environment', 'zatca_sync_frequency', 'zatca_sync_b2b', 'zatca_sync_b2c', 'zatca_integration_mode',
         'zatca_onboarding_status', 'zatca_egs_serial', 'zatca_common_name', 'zatca_organization_unit_name',
         'zatca_business_category', 'zatca_csr', 'zatca_private_key',
@@ -190,6 +190,7 @@ class Company extends Model
             'financial_statements_auto_email_enabled' => 'boolean',
             'default_payment_terms_days' => 'integer',
             'price_lists_enabled' => 'boolean',
+            'line_discounts_enabled' => 'boolean',
             'rounding_tolerance' => 'decimal:2',
             'overtime_multiplier' => 'decimal:2',
             'late_fee_enabled' => 'boolean',
@@ -1318,5 +1319,21 @@ class Company extends Model
     public function isZatcaReady(): bool
     {
         return collect($this->zatcaReadinessChecklist())->every(fn (array $check) => $check['ok']);
+    }
+
+    /**
+     * Whether the per-item discount column is available on a sales
+     * document. It follows the company setting, but a document that
+     * already carries discounted lines keeps it (so switching the setting
+     * off later can never silently change an existing document's prices
+     * when it's edited).
+     */
+    public function allowsLineDiscounts(?\Illuminate\Database\Eloquent\Model $document = null): bool
+    {
+        if ($this->line_discounts_enabled) {
+            return true;
+        }
+
+        return $document !== null && $document->items->contains(fn ($item) => method_exists($item, 'hasLineDiscount') && $item->hasLineDiscount());
     }
 }

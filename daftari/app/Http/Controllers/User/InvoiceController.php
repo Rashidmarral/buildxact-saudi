@@ -538,7 +538,7 @@ class InvoiceController extends Controller
                 ->withErrors(['invoice' => __('Only draft invoices can be edited — this invoice has already been sent and posted to the ledger. Cancel it to correct it, or issue a credit note if it has been paid.')]);
         }
 
-        $data = $this->validated($request);
+        $data = $this->validated($request, $invoice);
 
         DB::transaction(function () use ($invoice, $data) {
             $company = $invoice->company;
@@ -1340,7 +1340,7 @@ class InvoiceController extends Controller
         }
     }
 
-    private function validated(Request $request): array
+    private function validated(Request $request, ?Invoice $existing = null): array
     {
         $companyId = Auth::user()->company_id;
 
@@ -1404,7 +1404,7 @@ class InvoiceController extends Controller
             'items.*.tax_rate_id' => ['nullable', Rule::exists('tax_rates', 'id')->where('company_id', $companyId)],
         ]);
 
-        $data['items'] = \App\Support\LineDiscount::normalizeRows($data['items'] ?? []);
+        $data['items'] = \App\Support\LineDiscount::normalizeRows($data['items'] ?? [], Auth::user()->company->allowsLineDiscounts($existing));
 
         return $data;
     }

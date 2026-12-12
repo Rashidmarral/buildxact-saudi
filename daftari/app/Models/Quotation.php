@@ -246,6 +246,7 @@ class Quotation extends Model
             'subtotal' => $this->subtotal,
             'discount_total' => $this->discount_total,
             'discount_percent' => $this->discount_type === 'percentage' ? $this->discount_value : null,
+            'line_discount_total' => round((float) $this->items->sum(fn ($item) => $item->lineDiscountTotal()), 2),
             'vat_total' => $this->vat_total,
             'total' => $this->total,
             'extra_rows' => $this->paymentExtraRows(),
