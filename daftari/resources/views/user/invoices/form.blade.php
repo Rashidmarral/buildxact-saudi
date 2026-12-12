@@ -93,6 +93,7 @@ $initialTermsPreset = in_array($initialTermsDays, $presetTermsDays, true) ? (str
             <label class="block text-sm font-medium text-slate-700">{{ __('Issue date') }}</label>
             <input type="date" name="issue_date" id="pv-issue-date" value="{{ old('issue_date', optional($invoice->issue_date)->format('Y-m-d')) }}" required class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
         </div>
+        @if ($company->show_payment_terms)
         <div>
             <label class="block text-sm font-medium text-slate-700">{{ __('Payment terms') }}</label>
             <select id="payment-terms" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
@@ -104,6 +105,9 @@ $initialTermsPreset = in_array($initialTermsDays, $presetTermsDays, true) ? (str
                 <option value="custom" @selected($initialTermsPreset === 'custom')>{{ __('Custom') }}</option>
             </select>
         </div>
+        @else
+            <input type="hidden" id="payment-terms" value="{{ $initialTermsPreset }}">
+        @endif
         <div>
             <label class="block text-sm font-medium text-slate-700">{{ __('Due date') }}</label>
             <input type="date" name="due_date" id="due-date" value="{{ old('due_date', optional($invoice->due_date)->format('Y-m-d')) }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
@@ -497,6 +501,7 @@ document.getElementById('invoice-form').addEventListener('submit', (e) => {
 
     termsSelect.addEventListener('change', applyTerms);
     issueDateInput.addEventListener('change', applyTerms);
+    if (!dueDateInput.value) applyTerms();
     clientSelect.addEventListener('change', () => {
         const opt = clientSelect.selectedOptions[0];
         const days = opt ? opt.dataset.termsDays : '';

@@ -131,7 +131,9 @@ class ZatcaXmlGenerator
         // Always present (even at 0.00 with no header discount) — confirmed
         // against a real ZATCA-cleared invoice, which carries this element
         // unconditionally rather than only when a discount applies.
-        $root->appendChild($this->documentAllowanceCharge($doc, (float) $invoice->discount_total, $invoice->items, $docCurrency));
+        foreach ($this->documentAllowanceCharges($doc, (float) $invoice->discount_total, $invoice->items, fn ($item) => $item->quantity * $item->unit_price, $docCurrency) as $allowanceEl) {
+            $root->appendChild($allowanceEl);
+        }
 
         $this->appendDualTaxTotal($doc, $root, (float) $invoice->vat_total, $invoice->items, fn ($item) => $item->quantity * $item->unit_price, (float) $invoice->discount_total);
 
@@ -188,7 +190,13 @@ class ZatcaXmlGenerator
 
             $price = $doc->createElement('cac:Price');
             $this->appendAmount($doc, $price, 'cbc:PriceAmount', $item->unit_price, $docCurrency);
-            $price->appendChild($this->lineAllowanceCharge($doc, $docCurrency));
+            // A per-line discount: PriceAmount stays the NET price actually
+            // charged (so LineExtensionAmount = quantity x PriceAmount holds
+            // exactly) and the discount is disclosed as BT-147 (Amount)
+            // against the gross price BT-148 (BaseAmount), so that
+            // BT-146 = BT-148 - BT-147 holds by construction.
+            $lineDiscount = $this->lineDiscountAmounts($item);
+            $price->appendChild($this->lineAllowanceCharge($doc, $docCurrency, $lineDiscount['discount'] ?? 0.0, $lineDiscount['base'] ?? null));
             $line->appendChild($price);
 
             $root->appendChild($line);
@@ -878,38 +886,24 @@ class ZatcaXmlGenerator
         $withBreakdown = $doc->createElement('cac:TaxTotal');
         $this->appendAmount($doc, $withBreakdown, 'cbc:TaxAmount', $vatTotal);
 
-        // Grouped by (tax category, rate, exemption reason) — not rate
-        // alone — since a zero-rated (Z) and an exempt (E) line can share
-        // the same 0% rate but are different legal categories UBL requires
-        // as separate TaxSubtotal entries, and two Z (or two E) lines citing
-        // different VATEX-SA-* reasons (e.g. "Export of goods" vs.
-        // "Medicines and medical equipment") must not be merged into one
-        // breakdown carrying only one of their reasons.
-        $groups = [];
-        foreach ($items as $item) {
-            $rate = number_format((float) $item->vat_rate, 2, '.', '');
-            $code = $this->taxCategoryCode($item);
-            $reasonCode = $item->taxRate?->exemption_reason_code;
-            // Not-subject-to-VAT (O) always uses the fixed VATEX-SA-OOS
-            // code, but its reason TEXT is free text the taxpayer sets per
-            // rate (spec 11.2.4) rather than one of VatExemptionReason's
-            // fixed strings — grouped in too, same reasoning as reasonCode.
-            $reasonText = $code === 'O' ? $item->taxRate?->exemption_reason_text : null;
-            $key = $code.'|'.$rate.'|'.$reasonCode.'|'.$reasonText;
-            $groups[$key]['code'] = $code;
-            $groups[$key]['rate'] = $rate;
-            $groups[$key]['reason_code'] = $reasonCode;
-            $groups[$key]['reason_text'] = $reasonText;
-            $groups[$key]['taxable'] = ($groups[$key]['taxable'] ?? 0) + $netAmount($item);
-            $groups[$key]['tax'] = ($groups[$key]['tax'] ?? 0) + (float) $item->vat_amount;
-        }
+        // One breakdown row per (tax category, rate, exemption reason) — see
+        // taxGroups(): a zero-rated and an exempt line can share 0% but are
+        // different legal categories, and different VATEX reasons must not
+        // be merged into one row.
+        $groups = $this->taxGroups($items, $netAmount);
 
         $preDiscountTaxable = array_sum(array_column($groups, 'taxable'));
         $discountRatio = $preDiscountTaxable > 0.0 ? ($preDiscountTaxable - $discountTotal) / $preDiscountTaxable : 1.0;
+        // The same per-group allowances documentAllowanceCharges() emitted,
+        // so each row's taxable amount is exactly its lines' net minus its
+        // allowance (BR-S-08 and the Z/E/O equivalents).
+        $allowances = $discountTotal > 0.0 ? $this->allocateDiscount($groups, $discountTotal) : [];
 
-        foreach ($groups as $group) {
+        foreach ($groups as $key => $group) {
             $subtotal = $doc->createElement('cac:TaxSubtotal');
-            $this->appendAmount($doc, $subtotal, 'cbc:TaxableAmount', round((float) $group['taxable'] * $discountRatio, 2));
+            $this->appendAmount($doc, $subtotal, 'cbc:TaxableAmount', $discountTotal > 0.0
+                ? round(round((float) $group['taxable'], 2) - $allowances[$key], 2)
+                : round((float) $group['taxable'] * $discountRatio, 2));
             $this->appendAmount($doc, $subtotal, 'cbc:TaxAmount', round((float) $group['tax'] * $discountRatio, 2));
 
             $category = $doc->createElement('cac:TaxCategory');
@@ -1024,20 +1018,141 @@ class ZatcaXmlGenerator
     }
 
     /**
+     * The document-level allowance(s). With no discount this is the single
+     * always-present zero allowance (see documentAllowanceCharge()). With a
+     * header discount there is one allowance per VAT category/rate present
+     * on the invoice, each carrying that category's proportional share, so
+     * that per category: taxable amount = sum of line nets - allowances
+     * (BR-S-08, BR-Z-08, BR-E-08, BR-O-08). A single allowance tagged with
+     * one line's category cannot satisfy that on a mixed-rate invoice.
+     *
+     * @return list<\DOMElement>
+     */
+    private function documentAllowanceCharges(DOMDocument $doc, float $discountTotal, iterable $items, \Closure $netAmount, string $currency = 'SAR'): array
+    {
+        if ($discountTotal <= 0.0) {
+            return [$this->documentAllowanceCharge($doc, $discountTotal, $items, $currency)];
+        }
+
+        $groups = $this->taxGroups($items, $netAmount);
+        $allowances = $this->allocateDiscount($groups, $discountTotal);
+
+        $out = [];
+        $n = 0;
+        foreach ($groups as $key => $group) {
+            $n++;
+            $allowance = $doc->createElement('cac:AllowanceCharge');
+            $this->append($doc, $allowance, 'cbc:ID', (string) $n);
+            $this->append($doc, $allowance, 'cbc:ChargeIndicator', 'false');
+            $this->append($doc, $allowance, 'cbc:AllowanceChargeReason', 'discount');
+            $this->appendAmount($doc, $allowance, 'cbc:Amount', $allowances[$key], $currency);
+
+            $category = $doc->createElement('cac:TaxCategory');
+            $id = $this->append($doc, $category, 'cbc:ID', $group['code']);
+            $id->setAttribute('schemeAgencyID', '6');
+            $id->setAttribute('schemeID', 'UN/ECE 5305');
+            $this->append($doc, $category, 'cbc:Percent', $group['rate']);
+            $scheme = $doc->createElement('cac:TaxScheme');
+            $schemeId = $this->append($doc, $scheme, 'cbc:ID', 'VAT');
+            $schemeId->setAttribute('schemeAgencyID', '6');
+            $schemeId->setAttribute('schemeID', 'UN/ECE 5153');
+            $category->appendChild($scheme);
+            $allowance->appendChild($category);
+
+            $out[] = $allowance;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Splits a header discount across the VAT groups in proportion to each
+     * group's net, rounded to 2 dp, the last group absorbing the rounding
+     * remainder so the allowances always sum to exactly the discount.
+     *
+     * @param  array<string, array{taxable: float}>  $groups
+     * @return array<string, float>
+     */
+    private function allocateDiscount(array $groups, float $discountTotal): array
+    {
+        $pre = array_sum(array_column($groups, 'taxable'));
+        $out = [];
+        $allocated = 0.0;
+        $last = array_key_last($groups);
+        foreach ($groups as $key => $group) {
+            if ($key === $last) {
+                $out[$key] = round($discountTotal - $allocated, 2);
+            } else {
+                $out[$key] = $pre > 0.0 ? round($discountTotal * (float) $group['taxable'] / $pre, 2) : 0.0;
+                $allocated += $out[$key];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Lines grouped by (tax category, rate, exemption reason) — one entry
+     * per VAT breakdown row.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    private function taxGroups(iterable $items, \Closure $netAmount): array
+    {
+        $groups = [];
+        foreach ($items as $item) {
+            $rate = number_format((float) $item->vat_rate, 2, '.', '');
+            $code = $this->taxCategoryCode($item);
+            $reasonCode = $item->taxRate?->exemption_reason_code;
+            $reasonText = $code === 'O' ? $item->taxRate?->exemption_reason_text : null;
+            $key = $code.'|'.$rate.'|'.$reasonCode.'|'.$reasonText;
+            $groups[$key]['code'] = $code;
+            $groups[$key]['rate'] = $rate;
+            $groups[$key]['reason_code'] = $reasonCode;
+            $groups[$key]['reason_text'] = $reasonText;
+            $groups[$key]['taxable'] = ($groups[$key]['taxable'] ?? 0) + $netAmount($item);
+            $groups[$key]['tax'] = ($groups[$key]['tax'] ?? 0) + (float) $item->vat_amount;
+        }
+
+        return $groups;
+    }
+
+    /**
      * The line-level counterpart to documentAllowanceCharge() above, nested
      * under cac:Price per UBL's PriceType — confirmed present (Amount
      * 0.00, no per-line discount tracked here) on a real ZATCA-cleared
      * invoice, so every line carries one unconditionally rather than only
      * when a per-line discount exists.
      */
-    private function lineAllowanceCharge(DOMDocument $doc, string $currency): \DOMElement
+    private function lineAllowanceCharge(DOMDocument $doc, string $currency, float $discount = 0.0, ?float $baseAmount = null): \DOMElement
     {
         $allowance = $doc->createElement('cac:AllowanceCharge');
         $this->append($doc, $allowance, 'cbc:ChargeIndicator', 'false');
         $this->append($doc, $allowance, 'cbc:AllowanceChargeReason', 'Applied Discount');
-        $this->appendAmount($doc, $allowance, 'cbc:Amount', 0.0, $currency);
+        $this->appendAmount($doc, $allowance, 'cbc:Amount', $discount, $currency);
+        if ($baseAmount !== null && $discount > 0.0) {
+            $this->appendAmount($doc, $allowance, 'cbc:BaseAmount', $baseAmount, $currency);
+        }
 
         return $allowance;
+    }
+
+    /**
+     * The per-unit discount and gross (list) price of a discounted invoice
+     * line, or [] when the line has none. The discount is derived as
+     * list - net (both to 2 dp) rather than recomputed from the percent, so
+     * the XML always satisfies BT-146 = BT-148 - BT-147 to the cent.
+     */
+    private function lineDiscountAmounts(object $item): array
+    {
+        if (! isset($item->list_price) || $item->list_price === null || empty($item->discount_type)) {
+            return [];
+        }
+
+        $base = round((float) $item->list_price, 2);
+        $discount = round($base - round((float) $item->unit_price, 2), 2);
+
+        return $discount > 0.0 ? ['base' => $base, 'discount' => $discount] : [];
     }
 
     /**
