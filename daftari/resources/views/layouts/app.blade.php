@@ -42,6 +42,7 @@
         $sub = $company?->activeSubscription();
         $recentNotifications = auth()->user()->notifications()->latest()->take(8)->get();
         $unreadNotificationsCount = auth()->user()->unreadNotifications()->count();
+        $quickActions = \App\Support\QuickActions::forUser(auth()->user());
     @endphp
 
     <div class="flex min-h-screen">
@@ -419,7 +420,7 @@
                     }" @click.outside="open = false">
                     <div class="relative">
                         @include('partials.icon', ['name' => 'search', 'class' => 'pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400'])
-                        <input type="search" x-model="query" @input="run()" @focus="if (groups.length) open = true" placeholder="{{ __('Search invoices, clients, items…') }}" class="w-full rounded-lg border border-slate-200 py-1.5 ps-9 pe-3 text-sm focus:border-brand-500 focus:ring-brand-500">
+                        <input type="search" data-global-search x-model="query" @input="run()" @focus="if (groups.length) open = true" placeholder="{{ __('Search invoices, clients, items…') }}" class="w-full rounded-lg border border-slate-200 py-1.5 ps-9 pe-3 text-sm focus:border-brand-500 focus:ring-brand-500">
                     </div>
                     <div x-show="open" x-transition:enter="transition ease-out duration-150" x-transition:enter-start="opacity-0 scale-95 -translate-y-1" x-transition:enter-end="opacity-100 scale-100 translate-y-0" x-transition:leave="transition ease-in duration-100" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95" class="absolute z-40 mt-2 w-full max-w-sm rounded-xl border border-slate-100 bg-white py-2 shadow-card-hover" style="display: none;">
                         <template x-if="!loading && groups.length === 0">
@@ -443,6 +444,21 @@
                         <span x-show="!darkMode">@include('partials.icon', ['name' => 'moon', 'class' => 'h-[18px] w-[18px]'])</span>
                         <span x-show="darkMode" style="display: none;">@include('partials.icon', ['name' => 'sun', 'class' => 'h-[18px] w-[18px]'])</span>
                     </button>
+                    @if (! empty($quickActions['create']))
+                        <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape.window="open = false">
+                            <button type="button" @click="open = !open" aria-label="{{ __('Quick create') }}" title="{{ __('Quick create') }}" class="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-600 text-white shadow-sm hover:bg-brand-700">
+                                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
+                            </button>
+                            <div x-show="open" x-cloak x-transition class="absolute end-0 z-50 mt-2 w-56 overflow-hidden rounded-xl border border-slate-100 bg-white py-1 shadow-xl">
+                                @foreach ($quickActions['create'] as $a)
+                                    <a href="{{ $a['url'] }}" class="flex items-center justify-between px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">
+                                        <span>{{ $a['label'] }}</span><kbd class="rounded border border-slate-200 px-1.5 text-[10px] text-slate-400" dir="ltr">N {{ strtoupper($a['key']) }}</kbd>
+                                    </a>
+                                @endforeach
+                                <button type="button" data-shortcut-help-open @click="open = false" class="w-full border-t border-slate-100 px-4 py-2 text-start text-xs text-slate-500 hover:bg-slate-50">{{ __('Keyboard shortcuts (?)') }}</button>
+                            </div>
+                        </div>
+                    @endif
                     <a href="{{ route('locale.switch', app()->getLocale() === 'ar' ? 'en' : 'ar') }}" class="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-brand-700">
                         @include('partials.icon', ['name' => 'globe', 'class' => 'h-4 w-4'])
                         {{ app()->getLocale() === 'ar' ? 'EN' : 'AR' }}
@@ -594,5 +610,6 @@
         </div>
     </div>
 @include('partials.dialog-labels')
+@include('partials.shortcuts')
 </body>
 </html>

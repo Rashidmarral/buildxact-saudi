@@ -1,6 +1,7 @@
 import './bootstrap';
 import './barcode-scanner';
 import './app-dialog';
+import './shortcuts';
 import Alpine from 'alpinejs';
 import { Chart, registerables } from 'chart.js';
 import TomSelect from 'tom-select';
