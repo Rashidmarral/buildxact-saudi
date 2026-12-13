@@ -13,6 +13,10 @@
         @endif
     </div>
     <div class="flex items-center gap-3">
+        @if ($purchaseReturn->status === 'issued' && auth()->user()->hasPermission('cash_banks') && $purchaseReturn->supplier)
+            {{-- Money coming back from the supplier: opens a receipt voucher already set up as a supplier refund. --}}
+            <a href="{{ route('app.receipt-vouchers.create', ['party_type' => 'supplier', 'supplier_id' => $purchaseReturn->supplier_id, 'payer_name' => $purchaseReturn->supplier->name, 'amount' => number_format((float) $purchaseReturn->total, 2, '.', ''), 'is_supplier_refund' => 1, 'notes' => __('Refund for purchase return :n', ['n' => $purchaseReturn->return_number])]) }}" class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 hover:border-emerald-300">{{ __('Record refund received') }}</a>
+        @endif
         @if ($purchaseReturn->status === 'issued')
             <form method="POST" action="{{ route('app.purchase-returns.void', $purchaseReturn) }}" data-confirm="{{ __('Void this purchase return?') }}">
                 @csrf

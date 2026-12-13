@@ -30,7 +30,7 @@
                 <button type="button" data-tab="supplier" class="party-tab rounded-md px-3 py-1.5 font-semibold text-slate-500">{{ __('Supplier') }}</button>
                 <button type="button" data-tab="employee" class="party-tab rounded-md px-3 py-1.5 font-semibold text-slate-500">{{ __('Employee') }}</button>
             </div>
-            <input type="hidden" name="party_type" id="party_type" value="{{ old('party_type', $voucher->party_type ?? 'manual') }}">
+            <input type="hidden" name="party_type" id="party_type" value="{{ old('party_type', $voucher->party_type ?? request()->query('party_type', 'manual')) }}">
 
             <div id="panel-employee" class="party-panel hidden mb-4">
                 <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Employee') }}</label>
@@ -100,7 +100,7 @@
                 <select name="supplier_id" id="supplier_id" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
                     <option value="">{{ __('Select a supplier') }}</option>
                     @foreach ($suppliers as $supplier)
-                        <option value="{{ $supplier->id }}" @selected(old('supplier_id', $voucher->supplier_id ?? null) == $supplier->id)>{{ $supplier->display_name }}</option>
+                        <option value="{{ $supplier->id }}" @selected(old('supplier_id', $voucher->supplier_id ?? request()->query('supplier_id')) == $supplier->id)>{{ $supplier->display_name }}</option>
                     @endforeach
                 </select>
             </div>
@@ -112,7 +112,7 @@
                 </div>
                 <div>
                     <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Party name (English)') }}</label>
-                    <input type="text" name="payer_name" id="payer_name" value="{{ old('payer_name', $voucher->payer_name ?? '') }}" required class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+                    <input type="text" name="payer_name" id="payer_name" value="{{ old('payer_name', $voucher->payer_name ?? request()->query('payer_name', '')) }}" required class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
                 </div>
                 <div>
                     <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('VAT number') }}</label>
@@ -171,7 +171,7 @@
                 </div>
                 <div class="sm:col-span-2">
                     <label class="flex items-start gap-2 text-sm text-slate-700">
-                        <input type="checkbox" name="is_supplier_refund" value="1" @checked(old('is_supplier_refund')) class="mt-0.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500">
+                        <input type="checkbox" name="is_supplier_refund" value="1" @checked(old('is_supplier_refund', request()->query('is_supplier_refund'))) class="mt-0.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500">
                         <span>{{ __('Supplier refund (money received back from a supplier)') }}<span class="block text-xs text-slate-400">{{ __('Suppliers only. Credits the supplier\'s payable — offsetting a purchase return or overpayment — instead of being booked as Other Income.') }}</span></span>
                     </label>
                 </div>
@@ -195,7 +195,7 @@
                 @endif
                 <div>
                     <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Amount') }}</label>
-                    <input type="number" step="0.01" min="0.01" name="amount" id="amount" value="{{ old('amount', $voucher->amount ?? '') }}" required class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+                    <input type="number" step="0.01" min="0.01" name="amount" id="amount" value="{{ old('amount', $voucher->amount ?? request()->query('amount', '')) }}" required class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
                 </div>
                 <div>
                     <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Payment method') }}</label>
@@ -228,7 +228,7 @@
                 <input type="text" name="reference" placeholder="{{ __('e.g. IBAN, transaction ID, cheque number') }}" value="{{ old('reference', $voucher->reference ?? '') }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
                 <p class="mt-1 text-xs text-slate-400">{{ __('For an online bank transfer, note the payer\'s IBAN/account or the transfer\'s transaction ID here so it\'s easy to match against the bank statement later.') }}</p>
                 <label class="block text-xs font-semibold uppercase text-slate-500 mt-4">{{ __('For') }}</label>
-                <textarea name="notes" id="notes" rows="2" placeholder="{{ __('What is this receipt for? e.g. a service or product description.') }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">{{ old('notes', $voucher->notes ?? '') }}</textarea>
+                <textarea name="notes" id="notes" rows="2" placeholder="{{ __('What is this receipt for? e.g. a service or product description.') }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">{{ old('notes', $voucher->notes ?? request()->query('notes', '')) }}</textarea>
                 <p class="mt-1 text-xs text-slate-400">{{ __('Printed on the voucher next to "For".') }}</p>
                 <label class="block text-xs font-semibold uppercase text-slate-500 mt-4">{{ __('For (Arabic)') }}</label>
                 <textarea name="notes_ar" id="notes_ar" dir="rtl" rows="2" placeholder="{{ __('Arabic description, if different from the "For" text above.') }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">{{ old('notes_ar', $voucher->notes_ar ?? '') }}</textarea>

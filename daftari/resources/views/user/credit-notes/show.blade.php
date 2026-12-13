@@ -19,6 +19,10 @@
         @endif
     </div>
     <div class="flex items-center gap-3">
+        @if ($creditNote->status === 'issued' && auth()->user()->hasPermission('cash_banks') && $creditNote->client)
+            {{-- Money going back to the customer: opens a payment voucher already set up as a customer refund. --}}
+            <a href="{{ route('app.payment-vouchers.create', ['party_type' => 'customer', 'client_id' => $creditNote->client_id, 'payee_name' => $creditNote->client->name, 'amount' => number_format((float) $creditNote->total, 2, '.', ''), 'is_customer_refund' => 1, 'notes' => __('Refund for credit note :n', ['n' => $creditNote->credit_note_number])]) }}" class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 hover:border-emerald-300">{{ __('Refund this') }}</a>
+        @endif
         @if ($creditNote->status === 'issued')
             <form method="POST" action="{{ route('app.credit-notes.void', $creditNote) }}" data-confirm="{{ __('Void this credit note?') }}">
                 @csrf

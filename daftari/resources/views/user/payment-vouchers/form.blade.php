@@ -33,14 +33,14 @@
                 <button type="button" data-tab="supplier" class="party-tab rounded-md px-3 py-1.5 font-semibold text-slate-500">{{ __('Supplier') }}</button>
                 <button type="button" data-tab="employee" class="party-tab rounded-md px-3 py-1.5 font-semibold text-slate-500">{{ __('Employee') }}</button>
             </div>
-            <input type="hidden" name="party_type" id="party_type" value="{{ old('party_type', $voucher->party_type ?? 'manual') }}">
+            <input type="hidden" name="party_type" id="party_type" value="{{ old('party_type', $voucher->party_type ?? request()->query('party_type', 'manual')) }}">
 
             <div id="panel-customer" class="party-panel hidden mb-4">
                 <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Customer') }}</label>
                 <select name="client_id" id="client_id" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
                     <option value="">{{ __('Select a customer') }}</option>
                     @foreach ($clients as $client)
-                        <option value="{{ $client->id }}" @selected(old('client_id', $voucher->client_id ?? null) == $client->id)>{{ $client->display_name }}</option>
+                        <option value="{{ $client->id }}" @selected(old('client_id', $voucher->client_id ?? request()->query('client_id')) == $client->id)>{{ $client->display_name }}</option>
                     @endforeach
                 </select>
                 <p class="mt-1 text-xs text-slate-400">{{ __('For refunds paid back to a customer.') }}</p>
@@ -162,7 +162,7 @@
                 </div>
                 <div class="sm:col-span-2">
                     <label class="flex items-start gap-2 text-sm text-slate-700">
-                        <input type="checkbox" name="is_customer_refund" value="1" @checked(old('is_customer_refund')) class="mt-0.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500">
+                        <input type="checkbox" name="is_customer_refund" value="1" @checked(old('is_customer_refund', request()->query('is_customer_refund'))) class="mt-0.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500">
                         <span>{{ __('Customer refund (money paid back to a customer)') }}<span class="block text-xs text-slate-400">{{ __('Customers only. Debits the customer\'s receivable — clearing the credit left by a credit note or overpayment — instead of being booked as an expense.') }}</span></span>
                     </label>
                 </div>
