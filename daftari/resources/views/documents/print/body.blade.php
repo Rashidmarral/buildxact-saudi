@@ -141,16 +141,23 @@
                     <td class="px-3 py-2 text-end font-semibold text-slate-700" dir="rtl">العنوان</td>
                 </tr>
             @endif
-            <tr class="{{ (!empty($doc['date2']) || !empty($doc['payment_method'])) ? 'border-b border-slate-300' : '' }}">
+            <tr class="{{ (!empty($doc['date2']) || !empty($doc['payment_method']) || !empty($doc['customer_po'])) ? 'border-b border-slate-300' : '' }}">
                 <td class="px-3 py-2 font-semibold text-slate-700">{{ __('Number') }}</td>
                 <td class="px-3 py-2 text-center text-slate-600">{{ $doc['number'] }} | {{ $doc['date_label'] }} {{ $issuedDisplay }}</td>
                 <td class="px-3 py-2 text-end font-semibold text-slate-700" dir="rtl">رقم | التاريخ</td>
             </tr>
             @if (!empty($doc['date2']))
-                <tr class="{{ !empty($doc['payment_method']) ? 'border-b border-slate-300' : '' }}">
+                <tr class="{{ (!empty($doc['payment_method']) || !empty($doc['customer_po'])) ? 'border-b border-slate-300' : '' }}">
                     <td class="px-3 py-2 font-semibold text-slate-700">{{ $doc['date2_label'] }}</td>
                     <td class="px-3 py-2 text-center text-slate-600">{{ \App\Support\PlatformFormat::date($doc['date2']) }}</td>
                     <td class="px-3 py-2 text-end font-semibold text-slate-700" dir="rtl">{{ $doc['date2_label_ar'] ?? '' }}</td>
+                </tr>
+            @endif
+            @if (!empty($doc['customer_po']))
+                <tr class="{{ !empty($doc['payment_method']) ? 'border-b border-slate-300' : '' }}">
+                    <td class="px-3 py-2 font-semibold text-slate-700">{{ __('Customer PO') }}</td>
+                    <td class="px-3 py-2 text-center text-slate-600">{{ $doc['customer_po'] }}</td>
+                    <td class="px-3 py-2 text-end font-semibold text-slate-700" dir="rtl">أمر شراء العميل</td>
                 </tr>
             @endif
             @if (!empty($doc['payment_method']))
@@ -316,6 +323,12 @@
                     <td class="py-1 text-slate-800">{{ \App\Support\PlatformFormat::date($doc['date2']) }}</td>
                 @endif
             </tr>
+            @if (!empty($doc['customer_po']))
+                <tr>
+                    <td class="py-1 font-semibold text-slate-600">{{ $lbl('Customer PO') }}</td>
+                    <td class="py-1 text-slate-800" colspan="3">{{ $doc['customer_po'] }}</td>
+                </tr>
+            @endif
             @if (!empty($doc['payment_method']))
                 <tr>
                     <td class="py-1 font-semibold text-slate-600">{{ $lbl('Payment method') }}</td>
@@ -385,10 +398,6 @@
             @endforeach
         </div>
     </div>
-
-    @if (!empty($doc['customer_po']))
-        <p class="mt-6 text-sm"><span class="font-semibold text-slate-800">{{ $lbl('Customer PO') }}:</span> <span class="text-slate-600">{{ $doc['customer_po'] }}</span></p>
-    @endif
 
     @if (!empty($doc['salesperson']))
         <div class="mt-6 text-sm">
@@ -483,6 +492,7 @@
             <div>{{ $lbl('Date') }} : {{ $issuedDisplay }}</div>
             @if ($hijriDate)<div>{{ $lbl('Date') }} : {{ $hijriDate }}</div>@endif
             @if (!empty($doc['date2']))<div>{{ $doc['date2_label'] }}@if ($showAr && !empty($doc['date2_label_ar'])) / {{ $doc['date2_label_ar'] }}@endif : {{ \App\Support\PlatformFormat::date($doc['date2']) }}</div>@endif
+            @if (!empty($doc['customer_po']))<div>{{ $lbl('Customer PO') }} : {{ $doc['customer_po'] }}</div>@endif
             @if ($company->cr_number)<div>{{ $lbl('C.R.') }} : {{ $company->cr_number }}</div>@endif
         </div>
     </div>
@@ -651,6 +661,12 @@
                     <td class="px-3 py-1.5 font-semibold text-slate-600 bg-slate-50">{{ $lbl('Invoice Date') }}</td>
                     <td class="px-3 py-1.5 text-end text-slate-800">{{ $issuedDisplay }}</td>
                 </tr>
+                @if (!empty($doc['customer_po']))
+                    <tr class="border-b border-slate-300">
+                        <td class="px-3 py-1.5 font-semibold text-slate-600 bg-slate-50">{{ $lbl('Customer PO') }}</td>
+                        <td class="px-3 py-1.5 text-end text-slate-800">{{ $doc['customer_po'] }}</td>
+                    </tr>
+                @endif
                 @if (!empty($doc['payment_method']))
                     <tr class="border-b border-slate-300">
                         <td class="px-3 py-1.5 font-semibold text-slate-600 bg-slate-50">{{ $lbl('Payment Type') }}</td>
@@ -808,6 +824,9 @@
                 <tr class="border-b border-slate-200"><td class="px-3 py-1.5 font-semibold text-slate-600 bg-slate-50">{{ $lbl('Invoice Ser.') }}</td><td class="px-3 py-1.5 text-end">{{ $doc['number'] }}</td></tr>
                 <tr class="border-b border-slate-200"><td class="px-3 py-1.5 font-semibold text-slate-600 bg-slate-50">{{ $lbl('Invoice Date') }}</td><td class="px-3 py-1.5 text-end">{{ $issuedDisplay }}</td></tr>
                 <tr class="border-b border-slate-200"><td class="px-3 py-1.5 font-semibold text-slate-600 bg-slate-50">{{ $lbl('Date Of Supply') }}</td><td class="px-3 py-1.5 text-end">{{ \App\Support\PlatformFormat::date($doc['date']) }}</td></tr>
+                @if (!empty($doc['customer_po']))
+                    <tr class="border-b border-slate-200"><td class="px-3 py-1.5 font-semibold text-slate-600 bg-slate-50">{{ $lbl('Customer PO') }}</td><td class="px-3 py-1.5 text-end">{{ $doc['customer_po'] }}</td></tr>
+                @endif
                 @if (!empty($doc['payment_method']))
                     <tr><td class="px-3 py-1.5 font-semibold text-slate-600 bg-slate-50">{{ $lbl('Payment Mthd') }}</td><td class="px-3 py-1.5 text-end">{{ $doc['payment_method'] }}</td></tr>
                 @endif
@@ -1057,7 +1076,7 @@
             $dcRow([
                 ['en' => 'Terms of Payment', 'ar' => 'طريقة الدفع', 'value' => ($doc['payment_method'] ?? null) ?: $primary('Credit', 'آجل')],
                 ['en' => 'Supply Date', 'ar' => 'تاريخ التوريد', 'value' => \App\Support\PlatformFormat::date($doc['date'])],
-                ['en' => 'Ref. No.', 'ar' => 'رقم المرجع', 'value' => '—'],
+                ['en' => 'Ref. No.', 'ar' => 'رقم المرجع', 'value' => ! empty($doc['customer_po']) ? $doc['customer_po'] : '—'],
             ]),
         ]));
     @endphp
@@ -1202,6 +1221,7 @@
             <p class="mt-2 text-sm font-semibold text-slate-700">{{ $doc['number'] }}</p>
             <p class="text-sm text-slate-500">{{ $doc['date_label'] }}: {{ $issuedDisplay }}</p>
             @if (!empty($doc['date2']))<p class="text-sm text-slate-500">{{ $doc['date2_label'] }}: {{ \App\Support\PlatformFormat::date($doc['date2']) }}</p>@endif
+            @if (!empty($doc['customer_po']))<p class="text-sm text-slate-500">{{ $lbl('Customer PO') }}: {{ $doc['customer_po'] }}</p>@endif
             @if (!empty($doc['payment_method']))<p class="text-sm text-slate-500">{{ $lbl('Payment method') }}: {{ $doc['payment_method'] }}</p>@endif
         </div>
     </div>
