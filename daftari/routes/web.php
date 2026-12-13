@@ -347,6 +347,8 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
     Route::get('search', [GlobalSearchController::class, 'search'])->name('search');
 
     Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::get('merge/{type}', [\App\Http\Controllers\User\PartyMergeController::class, 'show'])->where('type', 'client|supplier|item')->name('merge.show');
+    Route::post('merge/{type}', [\App\Http\Controllers\User\PartyMergeController::class, 'merge'])->where('type', 'client|supplier|item')->name('merge.store');
     Route::get('recycle-bin', [\App\Http\Controllers\User\RecycleBinController::class, 'index'])->name('recycle-bin.index');
     Route::post('recycle-bin/{type}/{id}/restore', [\App\Http\Controllers\User\RecycleBinController::class, 'restore'])->whereNumber('id')->name('recycle-bin.restore');
     Route::post('saved-views', [SavedViewController::class, 'store'])->name('saved-views.store');
