@@ -1180,6 +1180,10 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
 
     Route::middleware('permission:settings')->group(function () {
         Route::get('settings/api-tokens', [ApiTokenController::class, 'index'])->name('settings.api-tokens');
+        Route::get('settings/privacy', [\App\Http\Controllers\User\PrivacyController::class, 'index'])->name('settings.privacy');
+        Route::post('settings/privacy/export', [\App\Http\Controllers\User\PrivacyController::class, 'exportCompany'])->name('settings.privacy.export')->middleware('throttle:3,60');
+        Route::get('settings/privacy/person/{type}/{id}/export', [\App\Http\Controllers\User\PrivacyController::class, 'exportPerson'])->name('settings.privacy.person-export')->whereNumber('id');
+        Route::post('settings/privacy/person/{type}/{id}/erase', [\App\Http\Controllers\User\PrivacyController::class, 'erase'])->name('settings.privacy.person-erase')->whereNumber('id');
         Route::get('settings/api-docs', \App\Http\Controllers\User\ApiDocsController::class)->name('settings.api-docs');
         Route::post('settings/api-tokens', [ApiTokenController::class, 'store'])->name('settings.api-tokens.store');
         Route::delete('settings/api-tokens/{tokenId}', [ApiTokenController::class, 'destroy'])->name('settings.api-tokens.destroy');
