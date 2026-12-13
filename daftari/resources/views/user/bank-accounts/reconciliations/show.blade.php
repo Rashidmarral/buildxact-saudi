@@ -66,10 +66,11 @@
     <div class="bg-white rounded-xl border border-slate-100 p-6 mb-6">
         <h2 class="font-semibold text-slate-900 mb-1">{{ __('Import statement') }}</h2>
         <p class="text-xs text-slate-500 mb-1">{{ __('CSV with columns: date, description, reference (optional), amount. Positive amounts are deposits, negative are withdrawals.') }}</p>
+        <p class="text-xs text-slate-500 mb-1">{{ __('Excel (.xlsx/.xls) statements are read from the first sheet: a header row with a Date column and either an Amount column or separate Debit and Credit columns (English or Arabic headings). SWIFT MT940 (.sta/.mt940) and OFX/QFX files are also accepted.') }}</p>
         <p class="text-xs text-slate-500 mb-4">{{ __('PDF statements are also accepted — read on a best-effort basis since every bank lays its statement out differently. Review the imported lines below and remove anything that came out wrong. Re-importing the same statement skips any line already on file here, so it is always safe to import again.') }}</p>
         <form method="POST" action="{{ route('app.bank-reconciliations.import', $reconciliation) }}" enctype="multipart/form-data" class="flex items-center gap-3">
             @csrf
-            <input type="file" name="file" accept=".csv,.txt,.pdf" required class="flex-1 text-sm">
+            <input type="file" name="file" accept=".csv,.txt,.pdf,.xlsx,.xls,.sta,.mt940,.ofx,.qfx" required class="flex-1 text-sm">
             <button type="submit" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 whitespace-nowrap">{{ __('Import lines') }}</button>
         </form>
     </div>

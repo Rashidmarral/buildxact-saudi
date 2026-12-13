@@ -85,7 +85,7 @@ class BankReconciliationController extends Controller
     {
         abort_if($bankReconciliation->status !== 'in_progress', 422, __('This reconciliation is already completed.'));
 
-        $request->validate(['file' => ['required', 'file', 'mimes:csv,txt,pdf', 'max:5120']]);
+        $request->validate(['file' => ['required', 'file', 'extensions:csv,txt,pdf,xlsx,xls,sta,mt940,swi,ofx,qfx', 'max:5120']]);
 
         $file = $request->file('file');
         $mapRow = function (array $row) use ($bankReconciliation) {
@@ -128,9 +128,24 @@ class BankReconciliationController extends Controller
         // is best-effort, so each imported line stays individually
         // removable (destroyLine()) for the user to clean up, unlike a
         // clean CSV's rows which are trusted as-is.
-        $result = $file->getClientOriginalExtension() === 'pdf' || $file->getMimeType() === 'application/pdf'
-            ? $this->runRowImport(BankStatementPdfParser::parse($file), $mapRow, $createRow)
-            : $this->runCsvImport($file, $mapRow, $createRow);
+        // Excel / MT940 / OFX statements are structured, so their rows are
+        // trusted like a CSV's; a file that parses to nothing is reported
+        // rather than silently importing zero lines.
+        if (\App\Support\BankStatementParsers::handles($file)) {
+            try {
+                $parsed = \App\Support\BankStatementParsers::parse($file);
+            } catch (\Throwable $e) {
+                return back()->withErrors(['file' => __('That statement file could not be read. Check that it is a valid Excel, MT940 or OFX statement.')]);
+            }
+            if (empty($parsed)) {
+                return back()->withErrors(['file' => __('No transactions were found in that file. An Excel statement needs a header row with a Date column and an Amount (or Debit and Credit) column.')]);
+            }
+            $result = $this->runRowImport($parsed, $mapRow, $createRow);
+        } else {
+            $result = $file->getClientOriginalExtension() === 'pdf' || $file->getMimeType() === 'application/pdf'
+                ? $this->runRowImport(BankStatementPdfParser::parse($file), $mapRow, $createRow)
+                : $this->runCsvImport($file, $mapRow, $createRow);
+        }
 
         $this->autoMatch($bankReconciliation);
         app(\App\Services\Accounting\BankRuleApplier::class)->apply($bankReconciliation, autoOnly: true);
