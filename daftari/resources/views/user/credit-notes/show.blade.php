@@ -60,4 +60,5 @@
     <p class="text-sm text-slate-500 mb-4 print:hidden">{{ __('Against invoice') }}: <a href="{{ route('app.invoices.show', $creditNote->invoice) }}" class="text-brand-700 hover:underline">{{ $creditNote->invoice->invoice_number }}</a></p>
     @include('documents.print.body', ['doc' => $doc, 'company' => $creditNote->company, 'template' => $template])
 </div>
+@include('partials.document-comments', ['model' => $creditNote])
 @endsection

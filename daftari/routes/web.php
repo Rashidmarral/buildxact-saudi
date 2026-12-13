@@ -395,6 +395,9 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
     Route::post('tax-rates-vat-recovery', [TaxRateController::class, 'updateRecovery'])->name('tax-rates.vat-recovery')->middleware('permission:settings');
     Route::resource('wht-rates', WhtRateController::class)->only(['index', 'store', 'update', 'destroy'])->middleware('permission:settings');
 
+    Route::post('document-comments', [\App\Http\Controllers\User\DocumentCommentController::class, 'store'])->name('document-comments.store');
+    Route::delete('document-comments/{comment}', [\App\Http\Controllers\User\DocumentCommentController::class, 'destroy'])->name('document-comments.destroy');
+
     Route::middleware('permission:invoices')->group(function () {
         Route::resource('sales-orders', \App\Http\Controllers\User\SalesOrderController::class)->parameters(['sales-orders' => 'salesOrder']);
         Route::post('sales-orders/{salesOrder}/confirm', [\App\Http\Controllers\User\SalesOrderController::class, 'confirm'])->name('sales-orders.confirm');

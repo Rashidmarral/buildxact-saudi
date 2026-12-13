@@ -251,4 +251,5 @@
         </ul>
     @endif
 </div>
+@include('partials.document-comments', ['model' => $bill])
 @endsection
