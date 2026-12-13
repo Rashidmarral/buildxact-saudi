@@ -16,7 +16,7 @@ class RecurringInvoice extends Model
     protected $fillable = [
         'company_id', 'client_id', 'branch_id', 'salesperson_id', 'project_id', 'bank_account_id', 'created_by',
         'title', 'type', 'frequency', 'due_days', 'start_date', 'next_run_date', 'end_date', 'status',
-        'discount_total', 'discount_type', 'discount_value', 'retention_rate', 'notes', 'last_generated_at', 'generated_count',
+        'discount_total', 'discount_type', 'discount_value', 'retention_rate', 'notes', 'customer_po', 'last_generated_at', 'generated_count',
     ];
 
     protected function casts(): array
@@ -118,6 +118,7 @@ class RecurringInvoice extends Model
                 'retention_amount' => 0,
                 'currency' => $company->currency,
                 'notes' => $this->notes,
+                'customer_po' => $company->customer_po_enabled ? $this->customer_po : null,
             ]);
 
             foreach ($this->items()->orderBy('sort_order')->get() as $sort => $templateItem) {
@@ -137,6 +138,9 @@ class RecurringInvoice extends Model
                     'item_description' => $item?->description,
                     'quantity' => $templateItem->quantity,
                     'unit_price' => $templateItem->unit_price,
+                    'list_price' => $templateItem->list_price,
+                    'discount_type' => $templateItem->discount_type,
+                    'discount_value' => $templateItem->discount_value,
                     // Audit finding INV-04: same cost snapshot as
                     // InvoiceController::syncItems() — frozen at the moment
                     // the real invoice is generated.

@@ -72,6 +72,16 @@ class ZatcaXmlGenerator
         $this->append($doc, $root, 'cbc:DocumentCurrencyCode', $invoice->currency ?: 'SAR');
         $this->append($doc, $root, 'cbc:TaxCurrencyCode', 'SAR');
 
+        // The customer's own purchase-order number, when the company uses
+        // that field. UBL's sequence puts cac:OrderReference after the
+        // currency codes and before BillingReference / the
+        // AdditionalDocumentReference elements ICV and PIH use.
+        if ($invoice->company->customer_po_enabled && filled($invoice->customer_po)) {
+            $orderReference = $doc->createElement('cac:OrderReference');
+            $this->append($doc, $orderReference, 'cbc:ID', trim((string) $invoice->customer_po));
+            $root->appendChild($orderReference);
+        }
+
         $root->appendChild($this->icvReference($doc, $icv));
 
         if ($previousInvoiceHash) {

@@ -31,7 +31,7 @@ class NotificationCategory
             self::ALERTS => [__('Alerts'), __('Low stock, failed ZATCA syncs, failed webhooks, budget overruns and similar problems.')],
             self::REMINDERS => [__('Reminders'), __('Bills falling due, draft bills to review and revaluations that are due.')],
             self::SUPPORT => [__('Support'), __('Replies and status changes on your support tickets.')],
-            self::TEAM => [__('Team'), __('New members joining your company.')],
+            self::TEAM => [__('Team'), __('New members joining your company, and notes that mention you.')],
             self::GENERAL => [__('Everything else'), __('Other account and billing notices.')],
         ];
     }

@@ -153,6 +153,7 @@ class SalesOrderController extends Controller
                     'item_id' => $line->item_id, 'unit_id' => $line->unit_id, 'sales_order_item_id' => $line->id, 'description' => $line->description,
                     'quantity' => $qty, 'unit_price' => $line->unit_price, 'vat_rate' => $line->vat_rate, 'vat_amount' => $vat,
                     'line_total' => round($sub + $vat, 2), 'sort_order' => $sort,
+                    'list_price' => $line->list_price, 'discount_type' => $line->discount_type, 'discount_value' => $line->discount_value,
                 ]);
             }
 
@@ -178,6 +179,7 @@ class SalesOrderController extends Controller
                 $order->items()->create([
                     'item_id' => $q->item_id, 'unit_id' => $q->unit_id, 'description' => $q->description, 'quantity' => $q->quantity, 'unit_price' => $q->unit_price,
                     'vat_rate' => $q->vat_rate, 'vat_amount' => $q->vat_amount, 'line_total' => $q->line_total, 'sort_order' => $sort,
+                    'list_price' => $q->list_price, 'discount_type' => $q->discount_type, 'discount_value' => $q->discount_value,
                 ]);
             }
             $order->recalculate();

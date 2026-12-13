@@ -16,6 +16,11 @@
                 @csrf
                 <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">{{ __('Show on my dashboard') }}</p>
                 @foreach (\App\Http\Controllers\User\DashboardController::SECTIONS as $key => $label)
+                    @if ($key === 'modules' && ! $charts['anyModuleEnabled'])
+                        {{-- No modules installed yet: keep the stored choice as it is instead of silently hiding them for later. --}}
+                        @unless (in_array('modules', $hiddenSections)) <input type="hidden" name="visible[]" value="modules"> @endunless
+                        @continue
+                    @endif
                     <label class="flex items-center gap-2 py-1 text-sm text-slate-700">
                         <input type="checkbox" name="visible[]" value="{{ $key }}" @checked(! in_array($key, $hiddenSections)) class="rounded border-slate-300 text-brand-600 focus:ring-brand-500">
                         {{ __($label) }}

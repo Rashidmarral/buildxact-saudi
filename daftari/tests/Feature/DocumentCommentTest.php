@@ -73,4 +73,48 @@ class DocumentCommentTest extends TestCase
         $this->actingAs($owner)->delete(route('app.document-comments.destroy', $note2))->assertRedirect();
         $this->assertSame(0, DocumentComment::count());
     }
+
+    public function test_at_mentioning_a_teammate_notifies_them_but_not_the_author_or_lookalike_names(): void
+    {
+        \Illuminate\Support\Facades\Notification::fake();
+        $company = Company::create(['name' => 'Co', 'slug' => 'co-'.uniqid(), 'status' => 'active', 'currency' => 'SAR']);
+        $owner = User::factory()->create(['name' => 'Omar Owner', 'role' => 'owner', 'company_id' => $company->id, 'status' => 'active']);
+        $sara = User::factory()->create(['name' => 'Sara', 'role' => 'owner', 'company_id' => $company->id, 'status' => 'active']);
+        $sarah = User::factory()->create(['name' => 'Sarah Ali', 'role' => 'owner', 'company_id' => $company->id, 'status' => 'active']);
+        $other = Company::create(['name' => 'B', 'slug' => 'b-'.uniqid(), 'status' => 'active', 'currency' => 'SAR']);
+        $outsider = User::factory()->create(['name' => 'Sara Outsider', 'role' => 'owner', 'company_id' => $other->id, 'status' => 'active']);
+        $inv = $this->invoice($company);
+
+        $this->actingAs($owner)->post(route('app.document-comments.store'), ['type' => 'invoice', 'id' => $inv->id, 'body' => 'Please check @sara and @Omar Owner, not @Sarah Ali.'])->assertRedirect();
+
+        \Illuminate\Support\Facades\Notification::assertSentTo($sara, \App\Notifications\GenericNotification::class);
+        \Illuminate\Support\Facades\Notification::assertSentTo($sarah, \App\Notifications\GenericNotification::class);
+        \Illuminate\Support\Facades\Notification::assertNotSentTo($owner, \App\Notifications\GenericNotification::class);
+        \Illuminate\Support\Facades\Notification::assertNotSentTo($outsider, \App\Notifications\GenericNotification::class);
+    }
+
+    public function test_sara_does_not_match_inside_sarah(): void
+    {
+        \Illuminate\Support\Facades\Notification::fake();
+        $company = Company::create(['name' => 'Co', 'slug' => 'co-'.uniqid(), 'status' => 'active', 'currency' => 'SAR']);
+        $owner = User::factory()->create(['name' => 'Omar Owner', 'role' => 'owner', 'company_id' => $company->id, 'status' => 'active']);
+        $sara = User::factory()->create(['name' => 'Sara', 'role' => 'owner', 'company_id' => $company->id, 'status' => 'active']);
+        $sarah = User::factory()->create(['name' => 'Sarah Ali', 'role' => 'owner', 'company_id' => $company->id, 'status' => 'active']);
+        $inv = $this->invoice($company);
+
+        $this->actingAs($owner)->post(route('app.document-comments.store'), ['type' => 'invoice', 'id' => $inv->id, 'body' => 'ping @Sarah Ali only'])->assertRedirect();
+
+        \Illuminate\Support\Facades\Notification::assertSentTo($sarah, \App\Notifications\GenericNotification::class);
+        \Illuminate\Support\Facades\Notification::assertNotSentTo($sara, \App\Notifications\GenericNotification::class);
+    }
+
+    public function test_the_mention_picker_lists_teammates(): void
+    {
+        $company = Company::create(['name' => 'Co', 'slug' => 'co-'.uniqid(), 'status' => 'active', 'currency' => 'SAR']);
+        $owner = User::factory()->create(['name' => 'Omar Owner', 'role' => 'owner', 'company_id' => $company->id, 'status' => 'active']);
+        User::factory()->create(['name' => 'Sara Teammate', 'role' => 'owner', 'company_id' => $company->id, 'status' => 'active']);
+        $inv = $this->invoice($company);
+
+        $this->actingAs($owner)->get(route('app.invoices.show', $inv))->assertSee('Mention a teammate')->assertSee('Sara Teammate');
+    }
 }

@@ -32,7 +32,13 @@
                 <td class="px-4 py-3 text-right">{{ rtrim(rtrim(number_format($l->quantity, 3), '0'), '.') }}</td>
                 <td class="px-4 py-3 text-right">{{ rtrim(rtrim(number_format($l->invoicedQuantity(), 3), '0'), '.') ?: '0' }}</td>
                 <td class="px-4 py-3 text-right">{{ rtrim(rtrim(number_format($left, 3), '0'), '.') ?: '0' }}</td>
-                <td class="px-4 py-3 text-right">{{ \App\Support\Money::format($l->unit_price) }}</td>
+                <td class="px-4 py-3 text-right">
+                    @if ($l->hasLineDiscount())
+                        <span class="block text-xs text-slate-400 line-through">{{ \App\Support\Money::format($l->list_price) }}</span>
+                        <span class="block text-xs text-emerald-700">-{{ \App\Support\Money::format($l->discountPerUnit()) }}</span>
+                    @endif
+                    {{ \App\Support\Money::format($l->unit_price) }}
+                </td>
                 <td class="px-4 py-3 text-right">{{ \App\Support\Money::format($l->line_total) }}</td>
                 @if ($order->status === 'confirmed')<td class="px-4 py-3"><input type="number" step="0.001" min="0" max="{{ $left }}" name="qty[{{ $l->id }}]" value="{{ $left }}" class="w-full rounded-lg border border-slate-200 text-right" @disabled($left <= 0)></td>@endif
             </tr>

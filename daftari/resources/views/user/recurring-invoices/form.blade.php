@@ -124,6 +124,9 @@
                         <th class="py-2 pe-3 font-medium w-20">{{ __('Qty') }}</th>
                         <th class="py-2 pe-3 font-medium w-28">{{ __('Unit') }}</th>
                         <th class="py-2 pe-3 font-medium w-28">{{ __('Unit price') }}</th>
+                        @if (auth()->user()->company->line_discounts_enabled)
+                            <th class="py-2 pe-3 font-medium w-36">{{ __('Discount / unit') }}</th>
+                        @endif
                         <th class="py-2 pe-3 font-medium w-24">{{ __('VAT %') }}</th>
                         <th class="py-2 pe-3 font-medium w-28">{{ __('Line total') }}</th>
                         <th class="py-2 w-8"></th>
@@ -158,6 +161,10 @@
 
     <div class="bg-white rounded-xl border border-slate-100 p-6">
         <label class="block text-sm font-medium text-slate-700">{{ __('Notes') }}</label>
+        @if (auth()->user()->company->customer_po_enabled)
+            <label class="block text-sm font-medium text-slate-700 mb-1">{{ __('Customer PO number') }}</label>
+            <input type="text" name="customer_po" maxlength="100" value="{{ old('customer_po', $recurringInvoice->customer_po) }}" class="mb-4 w-full rounded-lg border border-slate-200 sm:max-w-sm focus:border-brand-500 focus:ring-brand-500">
+        @endif
         <textarea name="notes" rows="3" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">{{ old('notes', $recurringInvoice->notes) }}</textarea>
     </div>
 </form>
@@ -178,7 +185,7 @@
         ];
     })->values());
     $existingJson = \Illuminate\Support\Js::from($existingItems->map(function ($i) {
-        return ['item_id' => $i->item_id, 'unit_id' => $i->unit_id, 'description' => $i->description, 'quantity' => (float) $i->quantity, 'unit_price' => (float) $i->unit_price, 'vat_rate' => (float) $i->vat_rate];
+        return ['item_id' => $i->item_id, 'unit_id' => $i->unit_id, 'description' => $i->description, 'quantity' => (float) $i->quantity, 'unit_price' => \App\Support\LineDiscount::formPrice($i), 'vat_rate' => (float) $i->vat_rate, 'discount_type' => $i->discount_type, 'discount_value' => $i->discount_value !== null ? (float) $i->discount_value : null];
     })->values());
     $unitsJson = \Illuminate\Support\Js::from($units->map(fn ($u) => ['id' => $u->id, 'label' => $u->label()])->values());
 @endphp
@@ -198,6 +205,22 @@ function fmt(n) {
 
 @include('user.partials.item-picker')
 
+const LINE_DISCOUNTS = @json((bool) auth()->user()->company->line_discounts_enabled);
+
+function discountCellHtml(i, data) {
+    if (! LINE_DISCOUNTS) return '';
+    const type = data.discount_type === 'percent' ? 'percent' : 'fixed';
+    return `<td class="py-2 pe-3"><div class="flex gap-1"><input type="number" step="0.01" min="0" name="items[${i}][discount_value]" data-role="discount_value" value="${data.discount_value ?? ''}" class="w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500"><select name="items[${i}][discount_type]" data-role="discount_type" class="rounded-lg border border-slate-200 text-sm"><option value="fixed" ${type === 'fixed' ? 'selected' : ''}>{{ \App\Support\Money::symbol() ?? 'SAR' }}</option><option value="percent" ${type === 'percent' ? 'selected' : ''}>%</option></select></div></td>`;
+}
+
+function netPrice(tr) {
+    const list = parseFloat(tr.querySelector('[data-role="unit_price"]').value) || 0;
+    if (! LINE_DISCOUNTS) return list;
+    const d = parseFloat(tr.querySelector('[data-role="discount_value"]').value) || 0;
+    const t = tr.querySelector('[data-role="discount_type"]').value;
+    return Math.max(0, t === 'percent' ? list * (1 - d / 100) : list - d);
+}
+
 function addRow(data) {
     data = data || { item_id: '', description: '', quantity: 1, unit_price: 0, vat_rate: {{ \App\Models\TaxRate::defaultRate(auth()->user()->company_id) }} };
     const i = rowIndex++;
@@ -209,6 +232,7 @@ function addRow(data) {
         <td class="py-2 pe-3"><input type="number" step="0.01" min="0.01" name="items[${i}][quantity]" data-role="quantity" value="${data.quantity}" required class="w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500"></td>
         <td class="py-2 pe-3"><select name="items[${i}][unit_id]" data-role="unit" disabled class="w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500"></select></td>
         <td class="py-2 pe-3"><input type="number" step="0.01" min="0" name="items[${i}][unit_price]" data-role="unit_price" value="${data.unit_price}" required class="w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500"></td>
+        ${discountCellHtml(i, data)}
         <td class="py-2 pe-3"><input type="number" step="0.01" min="0" max="100" name="items[${i}][vat_rate]" data-role="vat_rate" value="${data.vat_rate}" required class="w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500"></td>
         <td class="py-2 pe-3 text-slate-700" data-role="line_total">${CURRENCY_SYMBOL} 0.00</td>
         <td class="py-2"><button type="button" data-role="remove" class="text-slate-400 hover:text-red-600">&times;</button></td>
@@ -229,6 +253,7 @@ function addRow(data) {
     });
 
     tr.querySelectorAll('input[type="number"]').forEach(el => el.addEventListener('input', recalc));
+    tr.querySelectorAll('[data-role="discount_type"]').forEach(el => el.addEventListener('change', recalc));
     tr.querySelector('[data-role="remove"]').addEventListener('click', () => { tr.remove(); recalc(); });
 
     recalc();
@@ -283,7 +308,7 @@ function recalc() {
     let subtotal = 0, vat = 0;
     tbody.querySelectorAll('tr').forEach(tr => {
         const q = parseFloat(tr.querySelector('[data-role="quantity"]').value) || 0;
-        const p = parseFloat(tr.querySelector('[data-role="unit_price"]').value) || 0;
+        const p = netPrice(tr);
         const v = parseFloat(tr.querySelector('[data-role="vat_rate"]').value) || 0;
         const lineSub = q * p;
         const lineVat = lineSub * (v / 100);

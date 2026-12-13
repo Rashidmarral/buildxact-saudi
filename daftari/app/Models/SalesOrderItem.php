@@ -7,7 +7,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class SalesOrderItem extends Model
 {
-    protected $fillable = ['sales_order_id', 'item_id', 'unit_id', 'description', 'quantity', 'unit_price', 'vat_rate', 'vat_amount', 'line_total', 'sort_order'];
+    use \App\Models\Concerns\HasLineDiscount;
+
+    protected $fillable = ['sales_order_id', 'item_id', 'unit_id', 'description', 'quantity', 'unit_price', 'vat_rate', 'vat_amount', 'line_total', 'sort_order', 'list_price', 'discount_type', 'discount_value'];
 
     public function salesOrder(): BelongsTo
     {

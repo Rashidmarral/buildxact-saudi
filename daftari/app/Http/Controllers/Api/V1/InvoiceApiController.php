@@ -38,6 +38,7 @@ class InvoiceApiController extends Controller
             'total' => $invoice->total,
             'amount_paid' => $invoice->amount_paid,
             'balance_due' => $invoice->balanceDue(),
+            'customer_po' => $invoice->company?->customer_po_enabled ? $invoice->customer_po : null,
             'client' => $invoice->client ? [
                 'id' => $invoice->client->id,
                 'name' => $invoice->client->name,
@@ -50,6 +51,10 @@ class InvoiceApiController extends Controller
                 'description' => $line->description,
                 'quantity' => $line->quantity,
                 'unit_price' => $line->unit_price,
+                // Only present on discounted lines: the price before the
+                // line discount and the discount taken off each unit.
+                'list_price' => $line->hasLineDiscount() ? $line->list_price : null,
+                'discount_per_unit' => $line->hasLineDiscount() ? $line->discountPerUnit() : null,
                 'vat_amount' => $line->vat_amount,
             ]);
         }

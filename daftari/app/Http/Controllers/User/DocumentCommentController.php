@@ -21,13 +21,29 @@ class DocumentCommentController extends Controller
         abort_unless(Auth::user()->hasPermission($permission), 403);
         $document = $class::findOrFail($data['id']); // company-scoped: another company's id is a 404
 
-        DocumentComment::create([
+        $note = DocumentComment::create([
             'company_id' => Auth::user()->company_id,
             'commentable_type' => $data['type'],
             'commentable_id' => $document->getKey(),
             'user_id' => Auth::id(),
             'body' => trim($data['body']),
         ]);
+
+        // Tell each teammate named with "@Full Name" (never the author).
+        $number = $document->invoice_number ?? $document->quotation_number ?? $document->order_number ?? $document->credit_note_number ?? $document->bill_number ?? $document->po_number ?? '#'.$document->getKey();
+        foreach (DocumentComment::mentionedIn($note->body, $data['type'], (int) Auth::user()->company_id) as $mentioned) {
+            if ($mentioned->id === Auth::id()) {
+                continue;
+            }
+
+            $mentioned->notify(new \App\Notifications\GenericNotification(
+                __(':name mentioned you', ['name' => Auth::user()->name]),
+                __('On :document: :note', ['document' => $number, 'note' => \Illuminate\Support\Str::limit($note->body, 120)]),
+                DocumentComment::urlFor($data['type'], $document),
+                'bell',
+                'team',
+            ));
+        }
 
         return back()->with('status', __('Note added.'))->withFragment('internal-notes');
     }

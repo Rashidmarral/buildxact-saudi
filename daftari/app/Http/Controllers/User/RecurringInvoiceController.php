@@ -106,6 +106,7 @@ class RecurringInvoiceController extends Controller
                 'discount_value' => $data['discount_value'] ?? 0,
                 'retention_rate' => $data['retention_rate'] ?? 0,
                 'notes' => $data['notes'] ?? null,
+                'customer_po' => $data['customer_po'] ?? null,
             ]);
 
             $this->syncItems($recurringInvoice, $data['items']);
@@ -151,6 +152,7 @@ class RecurringInvoiceController extends Controller
                 'discount_value' => $data['discount_value'] ?? 0,
                 'retention_rate' => $data['retention_rate'] ?? 0,
                 'notes' => $data['notes'] ?? null,
+                'customer_po' => array_key_exists('customer_po', $data) ? $data['customer_po'] : $recurringInvoice->customer_po,
             ]);
 
             $recurringInvoice->items()->delete();
@@ -211,6 +213,9 @@ class RecurringInvoiceController extends Controller
                 'description' => $row['description'],
                 'quantity' => $row['quantity'],
                 'unit_price' => $row['unit_price'],
+                'list_price' => $row['list_price'] ?? null,
+                'discount_type' => $row['discount_type'] ?? null,
+                'discount_value' => $row['discount_value'] ?? null,
                 'vat_rate' => $row['vat_rate'] ?? TaxRate::defaultRate($recurringInvoice->company_id),
                 'sort_order' => $sort,
             ]);
@@ -221,8 +226,9 @@ class RecurringInvoiceController extends Controller
     {
         $companyId = Auth::user()->company_id;
 
-        return $request->validate([
+        $data = $request->validate([
             'title' => ['required', 'string', 'max:255'],
+            'customer_po' => ['nullable', 'string', 'max:100'],
             'client_id' => ['required', Rule::exists('clients', 'id')->where('company_id', $companyId)],
             'bank_account_id' => ['nullable', Rule::exists('bank_accounts', 'id')->where('company_id', $companyId)],
             'salesperson_id' => ['nullable', Rule::exists('salespersons', 'id')->where('company_id', $companyId)],
@@ -243,6 +249,15 @@ class RecurringInvoiceController extends Controller
             'items.*.quantity' => ['required', 'numeric', 'min:0.01'],
             'items.*.unit_price' => ['required', 'numeric', 'min:0'],
             'items.*.vat_rate' => ['required', 'numeric', 'min:0', 'max:100'],
+            'items.*.discount_type' => ['nullable', 'in:fixed,percent'],
+            'items.*.discount_value' => ['nullable', 'numeric', 'min:0'],
         ]);
+
+        // Same contract as invoices: unit_price becomes the net price
+        // charged, list_price/discount_* remember what was typed. With the
+        // company setting off any submitted discount is ignored.
+        $data['items'] = \App\Support\LineDiscount::normalizeRows($data['items'], (bool) Auth::user()->company->line_discounts_enabled);
+
+        return $data;
     }
 }

@@ -9,7 +9,7 @@ class RecurringInvoiceItem extends Model
 {
     protected $fillable = [
         'recurring_invoice_id', 'item_id', 'unit_id', 'description', 'quantity', 'unit_price',
-        'vat_rate', 'sort_order',
+        'vat_rate', 'sort_order', 'list_price', 'discount_type', 'discount_value',
     ];
 
     public function recurringInvoice(): BelongsTo
