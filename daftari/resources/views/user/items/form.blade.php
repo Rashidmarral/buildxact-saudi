@@ -170,6 +170,14 @@
     </div>
 </form>
 
+@if ($item->exists)
+<div class="mt-4 rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm">
+    <p class="mb-2 text-sm font-semibold text-slate-700">{{ __('Tags') }}</p>
+    @include('partials.tags', ['model' => $item])
+</div>
+@endif
+
+
 @if ($item->exists && ! $item->is_kit)
     <div class="max-w-2xl mt-5 rounded-lg border border-slate-200 bg-white p-4">
         <label class="block text-xs font-semibold uppercase text-slate-500 mb-2">{{ __('Variants') }}</label>

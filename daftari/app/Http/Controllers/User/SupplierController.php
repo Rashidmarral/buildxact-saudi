@@ -25,6 +25,7 @@ class SupplierController extends Controller
         $query = Supplier::orderBy('name');
 
         \App\Support\ListSearch::apply($query, $request->query('search'), ['name','name_ar','supplier_code','email','phone','mobile','vat_number','cr_number']);
+        \App\Models\Tag::filter($query, $request->query('tag'), 'supplier');
 
         if ($request->query('export') === 'csv') {
             return $this->csvResponse(

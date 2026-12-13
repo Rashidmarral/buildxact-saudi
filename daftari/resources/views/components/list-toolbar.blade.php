@@ -1,4 +1,4 @@
-@props(['filters' => null, 'serverSearch' => false])
+@props(['filters' => null, 'serverSearch' => false, 'tagType' => null])
 {{--
     Drop-in toolbar for any index page's data table: wrap the page's
     existing table container in <x-list-toolbar> ... </x-list-toolbar>
@@ -77,6 +77,15 @@
         @if ($serverSearch)
             <button type="button" x-on:click="runSearch()" class="rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white hover:bg-brand-700">{{ __('Search') }}</button>
             <a x-show="searchApplied" x-cloak :href="(() => { const u = new URL(window.location.href); u.searchParams.delete('search'); u.searchParams.delete('page'); return u.toString(); })()" class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:border-slate-300">{{ __('Clear search') }}</a>
+        @endif
+
+        @if ($tagType && ($__tags = \App\Models\Tag::orderBy('name')->get())->isNotEmpty())
+            <select x-on:change="(() => { const u = new URL(window.location.href); $event.target.value ? u.searchParams.set('tag', $event.target.value) : u.searchParams.delete('tag'); u.searchParams.delete('page'); window.location.href = u.toString(); })()" class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 focus:border-brand-500 focus:ring-brand-500">
+                <option value="">{{ __('All tags') }}</option>
+                @foreach ($__tags as $__t)
+                    <option value="{{ $__t->id }}" @selected((string) request('tag') === (string) $__t->id)>{{ $__t->name }}</option>
+                @endforeach
+            </select>
         @endif
 
         @if ($filters)

@@ -29,7 +29,7 @@
             'destroyConfirm' => __('Delete the selected items? Items already used on a document will be skipped.'),
         ])
 
-        <x-list-toolbar :server-search="true">
+        <x-list-toolbar :server-search="true" tag-type="item">
         <div class="bg-white rounded-xl border border-slate-100">
             <table class="w-full text-sm">
                 <thead>

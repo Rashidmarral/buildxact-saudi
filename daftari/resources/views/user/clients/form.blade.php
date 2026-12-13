@@ -318,6 +318,14 @@
 </form>
 
 @if ($client->exists)
+<div class="mt-4 rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm">
+    <p class="mb-2 text-sm font-semibold text-slate-700">{{ __('Tags') }}</p>
+    @include('partials.tags', ['model' => $client])
+</div>
+@endif
+
+
+@if ($client->exists)
     <form id="log-contact-form" method="POST" action="{{ route('app.clients.log-contact', $client) }}" class="hidden">
         @csrf
     </form>

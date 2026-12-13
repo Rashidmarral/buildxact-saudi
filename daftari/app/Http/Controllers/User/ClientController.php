@@ -27,6 +27,7 @@ class ClientController extends Controller
         $query = Client::orderBy('name');
 
         \App\Support\ListSearch::apply($query, $request->query('search'), ['name','name_ar','client_code','email','phone','mobile','vat_number','cr_number']);
+        \App\Models\Tag::filter($query, $request->query('tag'), 'client');
 
         if ($request->query('export') === 'csv') {
             return $this->csvResponse('clients.csv', $this->csvHeader(), $query->get()->map(fn ($client) => $this->csvRow($client)));

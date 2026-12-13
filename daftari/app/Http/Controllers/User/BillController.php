@@ -47,6 +47,7 @@ class BillController extends Controller
             ->orderByDesc('id');
 
         \App\Support\ListSearch::apply($query, $request->query('search'), ['bill_number','notes'], ['supplier' => ['name', 'name_ar']]);
+        \App\Models\Tag::filter($query, $request->query('tag'), 'bill');
 
         if ($request->query('export') === 'csv') {
             return $this->csvResponse('bills.csv', $this->csvHeader(), $query->get()->map(fn ($bill) => $this->csvRow($bill)));

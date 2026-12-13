@@ -32,6 +32,7 @@ class ItemController extends Controller
         $query = Item::orderBy('name');
 
         \App\Support\ListSearch::apply($query, $request->query('search'), ['name','name_ar','sku','barcode','description','category']);
+        \App\Models\Tag::filter($query, $request->query('tag'), 'item');
 
         if ($request->query('export') === 'csv') {
             return $this->csvResponse('items.csv', $this->csvHeader(), $query->get()->map(fn ($item) => $this->csvRow($item)));

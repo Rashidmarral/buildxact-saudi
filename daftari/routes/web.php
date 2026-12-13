@@ -343,6 +343,10 @@ Route::middleware('auth')->group(function () {
 // User panel
 Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.allowed', 'company.active', 'verified', 'phone.verified', 'demo.guard', 'impersonation.timeout'])->group(function () {
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard')->middleware('permission:dashboard');
+    Route::get('tags', [\App\Http\Controllers\User\TagController::class, 'index'])->name('tags.index');
+    Route::post('tags/sync/{type}/{id}', [\App\Http\Controllers\User\TagController::class, 'sync'])->name('tags.sync');
+    Route::put('tags/{tag}', [\App\Http\Controllers\User\TagController::class, 'update'])->name('tags.update');
+    Route::delete('tags/{tag}', [\App\Http\Controllers\User\TagController::class, 'destroy'])->name('tags.destroy');
     Route::post('/dashboard/preferences', [DashboardController::class, 'savePreferences'])->name('dashboard.preferences')->middleware('permission:dashboard');
 
     Route::get('search', [GlobalSearchController::class, 'search'])->name('search');

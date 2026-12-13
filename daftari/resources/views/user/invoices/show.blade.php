@@ -611,5 +611,9 @@
         </ul>
     @endif
 </div>
+<div class="mt-4 rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm">
+    <p class="mb-2 text-sm font-semibold text-slate-700">{{ __('Tags') }}</p>
+    @include('partials.tags', ['model' => $invoice])
+</div>
 @include('partials.document-comments', ['model' => $invoice])
 @endsection

@@ -92,6 +92,7 @@ class InvoiceController extends Controller
             ->orderByDesc('id');
 
         \App\Support\ListSearch::apply($query, $request->query('search'), ['invoice_number','notes'], ['client' => ['name', 'name_ar']]);
+        \App\Models\Tag::filter($query, $request->query('tag'), 'invoice');
 
         if ($request->query('export') === 'csv') {
             // QA audit finding: ->get() materialized every matching

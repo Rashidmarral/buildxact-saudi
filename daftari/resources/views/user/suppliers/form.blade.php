@@ -269,6 +269,14 @@
 </form>
 
 @if ($supplier->exists)
+<div class="mt-4 rounded-2xl border border-slate-200/70 bg-white p-4 shadow-sm">
+    <p class="mb-2 text-sm font-semibold text-slate-700">{{ __('Tags') }}</p>
+    @include('partials.tags', ['model' => $supplier])
+</div>
+@endif
+
+
+@if ($supplier->exists)
     <form id="supplier-log-contact-form" method="POST" action="{{ route('app.suppliers.log-contact', $supplier) }}" class="hidden">
         @csrf
     </form>
