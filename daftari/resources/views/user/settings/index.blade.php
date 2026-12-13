@@ -3,36 +3,86 @@
 @section('title', __('Settings'))
 
 @section('content')
-<div x-data="{ tab: 'company' }" class="max-w-4xl">
+<div x-data="{
+    section: 'profile',
+    valid: ['profile','address','sales','features','regional','branches','documents','security','integrations','rules'],
+    init() {
+        const saved = (location.hash || '').slice(1) || sessionStorage.getItem('settings.section');
+        if (saved && this.valid.includes(saved)) this.section = saved;
+    },
+    go(key) {
+        this.section = key;
+        sessionStorage.setItem('settings.section', key);
+        history.replaceState(null, '', '#' + key);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+}" class="max-w-6xl">
 
-    <div class="flex items-start justify-between mb-6">
-        <div>
-            <h2 class="text-lg font-semibold text-slate-900">{{ __('Settings') }}</h2>
-            <p class="text-sm text-slate-500 mt-1">{{ __('Company profile, security, integrations, and business rules.') }}</p>
+    <div class="mb-6">
+        <h2 class="text-xl font-bold text-slate-900">{{ __('Settings') }}</h2>
+        <p class="text-sm text-slate-500 mt-1">{{ __('Company profile, security, integrations, and business rules.') }}</p>
+    </div>
+
+    <div class="flex flex-col lg:flex-row gap-8">
+    <nav class="lg:w-60 lg:shrink-0" aria-label="{{ __('Settings sections') }}">
+        <div class="lg:sticky lg:top-4 flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible pb-2 lg:pb-0">
+            <div class="hidden lg:block px-3 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400 first:pt-0">{{ __('Company') }}</div>
+            <button type="button" @click="go('profile')" :class="section === 'profile' ? 'bg-brand-50 text-brand-700 font-semibold' : 'text-slate-600 hover:bg-slate-100'" class="flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors text-start">
+                <svg class="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 21h19.5M3.75 3v18m16.5-18v18M6.75 6.75h3v3h-3zm0 6h3v3h-3zm7.5-6h3v3h-3zm0 6h3v3h-3z"/></svg>
+                <span>{{ __('Profile & branding') }}</span>
+            </button>
+            <button type="button" @click="go('address')" :class="section === 'address' ? 'bg-brand-50 text-brand-700 font-semibold' : 'text-slate-600 hover:bg-slate-100'" class="flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors text-start">
+                <svg class="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0zM19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z"/></svg>
+                <span>{{ __('National address') }}</span>
+            </button>
+            <button type="button" @click="go('sales')" :class="section === 'sales' ? 'bg-brand-50 text-brand-700 font-semibold' : 'text-slate-600 hover:bg-slate-100'" class="flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors text-start">
+                <svg class="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 14.25l6-6m4.5-3.493V21.75l-3.75-1.5-3.75 1.5-3.75-1.5-3.75 1.5V4.757c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0111.186 0c1.1.128 1.907 1.077 1.907 2.185z"/></svg>
+                <span>{{ __('Sales & invoicing') }}</span>
+            </button>
+            <button type="button" @click="go('features')" :class="section === 'features' ? 'bg-brand-50 text-brand-700 font-semibold' : 'text-slate-600 hover:bg-slate-100'" class="flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors text-start">
+                <svg class="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/></svg>
+                <span>{{ __('Features & automation') }}</span>
+            </button>
+            <button type="button" @click="go('regional')" :class="section === 'regional' ? 'bg-brand-50 text-brand-700 font-semibold' : 'text-slate-600 hover:bg-slate-100'" class="flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors text-start">
+                <svg class="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9.004 9.004 0 008.716-6.747M12 21a9.004 9.004 0 01-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 017.843 4.582M12 3a8.997 8.997 0 00-7.843 4.582m15.686 0A11.953 11.953 0 0112 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0121 12c0 .778-.099 1.533-.284 2.253m0 0A17.919 17.919 0 0112 16.5c-3.162 0-6.133-.815-8.716-2.247m0 0A9.015 9.015 0 013 12c0-1.605.42-3.113 1.157-4.418"/></svg>
+                <span>{{ __('Formatting & regional') }}</span>
+            </button>
+            <button type="button" @click="go('branches')" :class="section === 'branches' ? 'bg-brand-50 text-brand-700 font-semibold' : 'text-slate-600 hover:bg-slate-100'" class="flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors text-start">
+                <svg class="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 21v-7.5a.75.75 0 01.75-.75h3a.75.75 0 01.75.75V21m-4.5 0H2.36m11.14 0H18m0 0h3.64m-1.39 0V9.349m-16.5 11.65V9.35m0 0a3.001 3.001 0 003.75-.615A2.993 2.993 0 009.75 9.75c.896 0 1.7-.393 2.25-1.016a2.993 2.993 0 002.25 1.016c.896 0 1.7-.393 2.25-1.016a3.001 3.001 0 003.75.614m-16.5 0a3.004 3.004 0 01-.621-4.72L4.318 3.44A1.5 1.5 0 015.378 3h13.243a1.5 1.5 0 011.06.44l1.19 1.189a3 3 0 01-.621 4.72m-13.5 8.65h3.75a.75.75 0 00.75-.75V13.5a.75.75 0 00-.75-.75H6.75a.75.75 0 00-.75.75v3.75c0 .415.336.75.75.75z"/></svg>
+                <span>{{ __('Branches') }}</span>
+            </button>
+            <div class="hidden lg:block px-3 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400 first:pt-0">{{ __('Records') }}</div>
+            <button type="button" @click="go('documents')" :class="section === 'documents' ? 'bg-brand-50 text-brand-700 font-semibold' : 'text-slate-600 hover:bg-slate-100'" class="flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors text-start">
+                <svg class="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/></svg>
+                <span>{{ __('Documents') }}</span>
+            </button>
+            <div class="hidden lg:block px-3 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400 first:pt-0">{{ __('Account') }}</div>
+            <button type="button" @click="go('security')" :class="section === 'security' ? 'bg-brand-50 text-brand-700 font-semibold' : 'text-slate-600 hover:bg-slate-100'" class="flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors text-start">
+                <svg class="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"/></svg>
+                <span>{{ __('Security') }}</span>
+            </button>
+            <div class="hidden lg:block px-3 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400 first:pt-0">{{ __('Connect') }}</div>
+            <button type="button" @click="go('integrations')" :class="section === 'integrations' ? 'bg-brand-50 text-brand-700 font-semibold' : 'text-slate-600 hover:bg-slate-100'" class="flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors text-start">
+                <svg class="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244"/></svg>
+                <span>{{ __('Integrations') }}</span>
+            </button>
+            <button type="button" @click="go('rules')" :class="section === 'rules' ? 'bg-brand-50 text-brand-700 font-semibold' : 'text-slate-600 hover:bg-slate-100'" class="flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors text-start">
+                <svg class="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75"/></svg>
+                <span>{{ __('Business Rules') }}</span>
+            </button>
         </div>
-    </div>
+    </nav>
 
-    <div class="flex gap-1 border-b border-slate-200 mb-6 overflow-x-auto">
-        @foreach ([
-            'company' => __('Company'),
-            'documents' => __('Documents'),
-            'security' => __('Security'),
-            'integrations' => __('Integrations'),
-            'rules' => __('Business Rules'),
-        ] as $key => $label)
-            <button type="button" @click="tab = '{{ $key }}'"
-                :class="tab === '{{ $key }}' ? 'border-brand-600 text-brand-700' : 'border-transparent text-slate-500 hover:text-slate-700'"
-                class="whitespace-nowrap px-4 py-2.5 text-sm font-semibold border-b-2 -mb-px transition-colors">{{ $label }}</button>
-        @endforeach
-    </div>
-
-    {{-- ============ Company ============ --}}
-    <div x-show="tab === 'company'" x-cloak>
-        <form method="POST" action="{{ route('app.settings.update') }}" enctype="multipart/form-data" class="bg-white rounded-xl border border-slate-100 p-6 space-y-5">
+        <div class="min-w-0 flex-1">
+        <form x-on:invalid.capture="const p = $event.target.closest('[data-section]'); if (p) go(p.dataset.section)" method="POST" action="{{ route('app.settings.update') }}" enctype="multipart/form-data" class="space-y-6">
             @csrf
             @method('PUT')
-
-            <h3 class="font-semibold text-slate-900">{{ __('Company details') }}</h3>
+            <section data-section="profile" x-show="section === 'profile'" x-cloak class="bg-white rounded-2xl border border-slate-100 shadow-sm">
+                <header class="px-6 py-5 border-b border-slate-100">
+                    <h3 class="text-base font-semibold text-slate-900">{{ __('Profile & branding') }}</h3>
+                    <p class="text-sm text-slate-500 mt-0.5">{{ __('Your legal identity, logo and contact details as they appear on documents.') }}</p>
+                </header>
+                <div class="p-6 space-y-5">
             <div>
                 <label class="block text-sm font-medium text-slate-700">{{ __('Company logo') }}</label>
                 <div class="mt-1 flex items-center gap-4">
@@ -89,7 +139,7 @@
                     </div>
                 @endif
             </div>
-            <div class="grid sm:grid-cols-2 gap-5">
+<div class="grid sm:grid-cols-2 gap-5">
                 <div>
                     <label class="block text-sm font-medium text-slate-700">{{ __('Company name') }}</label>
                     <input type="text" name="name" value="{{ old('name', $company->name) }}" required class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
@@ -136,67 +186,6 @@
                     <input type="text" name="city" value="{{ old('city', $company->city) }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
                 </div>
                 <div>
-                    <label class="block text-sm font-medium text-slate-700">{{ __('Invoice prefix') }}</label>
-                    <input type="text" name="invoice_prefix" value="{{ old('invoice_prefix', $company->invoice_prefix) }}" required class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
-                </div>
-                <div>
-                    <label class="block text-sm font-medium text-slate-700">{{ __('Default payment terms (days)') }}</label>
-                    <input type="number" min="0" max="365" name="default_payment_terms_days" value="{{ old('default_payment_terms_days', $company->default_payment_terms_days) }}" placeholder="30" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
-                    <p class="text-xs text-slate-400 mt-1">{{ __('Used to suggest a due date on new invoices — e.g. 30 for Net 30. A client can override this on their own record.') }}</p>
-                </div>
-                <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-2">
-                    <label class="block text-sm font-medium text-slate-700">{{ __('Inventory costing method') }}</label>
-                    <select name="inventory_costing_method" class="rounded-lg border border-slate-200">
-                        <option value="standard" @selected(old('inventory_costing_method', $company->inventory_costing_method) === 'standard')>{{ __('Standard cost (the item\'s purchase price — you update it)') }}</option>
-                        <option value="weighted_average" @selected(old('inventory_costing_method', $company->inventory_costing_method) === 'weighted_average')>{{ __('Weighted average (updates automatically when a bill receives stock)') }}</option>
-                    </select>
-                    <p class="text-xs text-slate-400">{{ __('With weighted average, each posted bill that receives stock blends its cost into the item\'s purchase price using the quantity already on hand, so cost of goods sold and stock value follow real purchase prices. It applies to bills posted from now on; it does not restate past sales.') }}</p>
-                </div>
-                <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-2">
-                    <label class="block text-sm font-medium text-slate-700">{{ __('Overtime pay multiplier') }}</label>
-                    <input type="number" step="0.05" min="1" max="5" name="overtime_multiplier" value="{{ old('overtime_multiplier', $company->overtime_multiplier ?? 1.5) }}" class="w-32 rounded-lg border border-slate-200">
-                    <p class="text-xs text-slate-400">{{ __('Overtime is paid at the employee\'s hourly basic rate (basic salary ÷ 30 days ÷ 8 hours) times this multiplier. Saudi labour law sets 1.5 (150%).') }}</p>
-                </div>
-                <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-2">
-                    <label class="block text-sm font-medium text-slate-700">{{ __('Cash rounding tolerance (SAR)') }}</label>
-                    <input type="number" step="0.01" min="0" max="5" name="rounding_tolerance" value="{{ old('rounding_tolerance', $company->rounding_tolerance) }}" class="w-32 rounded-lg border border-slate-200">
-                    <p class="text-xs text-slate-400">{{ __('0 = off. When a customer pays slightly less than an invoice (e.g. 99.95 on 100.00), an invoice whose remaining balance is within this amount gets a one-click "Settle rounding difference" button that books the small difference to expenses and clears the invoice balance.') }}</p>
-                </div>
-                <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-2">
-                    <input type="hidden" name="line_discounts_enabled" value="0">
-                    <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="line_discounts_enabled" value="1" class="rounded border-slate-300" @checked(old('line_discounts_enabled', $company->line_discounts_enabled))> {{ __('Allow a discount on each item line of invoices and quotations') }}</label>
-                    <p class="text-xs text-slate-400">{{ __('Off by default. When on, every item line gets a discount box (a fixed amount per unit or a percentage), and the PDF shows the original price, the discount and the price charged for discounted lines. Documents that already have line discounts keep working if you switch this off.') }}</p>
-                </div>
-                <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-2">
-                    <input type="hidden" name="goods_receipts_enabled" value="0">
-                    <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="goods_receipts_enabled" value="1" class="rounded border-slate-300" @checked(old('goods_receipts_enabled', $company->goods_receipts_enabled))> {{ __('Record goods receipts and match bills to them (3-way match)') }}</label>
-                    <p class="text-xs text-slate-400">{{ __('Off by default. When on, you can record what arrived against a purchase order, and a bill raised from that order can only cover goods already received. Receipts do not post to the ledger or move stock; stock still arrives when the bill is posted.') }}</p>
-                </div>
-                <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-2">
-                    <input type="hidden" name="show_payment_terms" value="0">
-                    <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="show_payment_terms" value="1" class="rounded border-slate-300" @checked(old('show_payment_terms', $company->show_payment_terms))> {{ __('Show a "Payment terms" selector (Net 15, Net 30, ...) on invoices') }}</label>
-                    <p class="text-xs text-slate-400">{{ __('Off by default. When off, the selector is hidden and the due date still follows the client\'s payment terms, or the company default, and stays editable.') }}</p>
-                </div>
-                <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-2">
-                    <input type="hidden" name="price_lists_enabled" value="0">
-                    <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="price_lists_enabled" value="1" class="rounded border-slate-300" @checked(old('price_lists_enabled', $company->price_lists_enabled))> {{ __('Use customer price lists (wholesale, VIP, ...)') }}</label>
-                    <p class="text-xs text-slate-400">{{ __('Off by default. When on, an Items › Price Lists page appears, clients can be assigned a list, and invoices and quotations default to that list\'s price for the client. Leave it off to always use standard item prices.') }}</p>
-                </div>
-                <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-3">
-                    <input type="hidden" name="auto_statements_enabled" value="0">
-                    <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="auto_statements_enabled" value="1" class="rounded border-slate-300" @checked(old('auto_statements_enabled', $company->auto_statements_enabled))> {{ __('Email monthly statements automatically to clients who owe money') }}</label>
-                    <div class="mt-2 flex items-center gap-2 text-sm text-slate-600">{{ __('Send on day') }} <input type="number" min="1" max="28" name="auto_statements_day" value="{{ old('auto_statements_day', $company->auto_statements_day ?? 1) }}" class="w-20 rounded-lg border border-slate-200"> {{ __('of each month (clients need an email on file)') }}</div>
-                    <input type="hidden" name="late_fee_enabled" value="0">
-                    <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="late_fee_enabled" value="1" class="rounded border-slate-300" @checked(old('late_fee_enabled', $company->late_fee_enabled))> {{ __('Charge a late payment fee on overdue invoices') }}</label>
-                    <div class="grid sm:grid-cols-4 gap-3">
-                        <select name="late_fee_type" class="rounded-lg border border-slate-200"><option value="fixed" @selected(old('late_fee_type', $company->late_fee_type) === 'fixed')>{{ __('Fixed amount') }}</option><option value="percent" @selected(old('late_fee_type', $company->late_fee_type) === 'percent')>{{ __('% of balance') }}</option></select>
-                        <input type="number" step="0.01" min="0" name="late_fee_value" value="{{ old('late_fee_value', $company->late_fee_value) }}" placeholder="{{ __('Fee') }}" class="rounded-lg border border-slate-200">
-                        <input type="number" min="0" max="365" name="late_fee_grace_days" value="{{ old('late_fee_grace_days', $company->late_fee_grace_days) }}" placeholder="{{ __('Grace days') }}" class="rounded-lg border border-slate-200">
-                        <input type="number" step="0.01" min="0" max="100" name="late_fee_vat_rate" value="{{ old('late_fee_vat_rate', $company->late_fee_vat_rate) }}" placeholder="{{ __('VAT %') }}" class="rounded-lg border border-slate-200">
-                    </div>
-                    <p class="text-xs text-slate-400">{{ __('Once an invoice is overdue by the grace days, one DRAFT fee invoice is created for the client to review and send. Only one fee is ever raised per invoice.') }}</p>
-                </div>
-                <div>
                     <label class="block text-sm font-medium text-slate-700">{{ __('Primary customer type') }}</label>
                     <select name="primary_customer_type" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
                         <option value="mixed" @selected(old('primary_customer_type', $company->primary_customer_type ?? 'mixed') === 'mixed')>{{ __('Mixed (both)') }}</option>
@@ -209,29 +198,16 @@
                     <input type="text" name="address" value="{{ old('address', $company->address) }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
                     <p class="text-xs text-slate-400 mt-1">{{ __('Free-text address shown on printed documents. Fill in the National Address fields below for ZATCA compliance.') }}</p>
                 </div>
-                <div>
-                    <label class="block text-sm font-medium text-slate-700">{{ __('Default branch') }}</label>
-                    <select name="default_branch_id" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
-                        <option value="">{{ __('None — use company details') }}</option>
-                        @foreach ($branches as $branch)
-                            <option value="{{ $branch->id }}" @selected(old('default_branch_id', $company->default_branch_id) == $branch->id)>{{ $branch->name }}</option>
-                        @endforeach
-                    </select>
+</div>
                 </div>
-                <div>
-                    <label class="block text-sm font-medium text-slate-700">{{ __('Default bank account for invoices') }}</label>
-                    <select name="default_bank_account_id" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
-                        <option value="">{{ __('None') }}</option>
-                        @foreach ($bankAccounts as $account)
-                            <option value="{{ $account->id }}" @selected(old('default_bank_account_id', $company->default_bank_account_id) == $account->id)>{{ $account->name }}</option>
-                        @endforeach
-                    </select>
-                    <p class="text-xs text-slate-400 mt-1">{{ __('Shown on invoices so customers know where to pay.') }}</p>
-                </div>
-            </div>
-
-            <h3 class="font-semibold text-slate-900 pt-2">{{ __('National Address (required for ZATCA)') }}</h3>
-            <p class="text-xs text-slate-500 -mt-3">{{ __('The structured Saudi National Address ZATCA requires on every tax invoice — separate from the free-text address above.') }}</p>
+            </section>
+            <section data-section="address" x-show="section === 'address'" x-cloak class="bg-white rounded-2xl border border-slate-100 shadow-sm">
+                <header class="px-6 py-5 border-b border-slate-100">
+                    <h3 class="text-base font-semibold text-slate-900">{{ __('National address') }}</h3>
+                    <p class="text-sm text-slate-500 mt-0.5">{{ __('The structured Saudi National Address ZATCA requires on every tax invoice.') }}</p>
+                </header>
+                <div class="p-6 space-y-5">
+            <p class="text-xs text-slate-500 mb-1">{{ __('The structured Saudi National Address ZATCA requires on every tax invoice — separate from the free-text address above.') }}</p>
             <div x-data="{
                 checking: false,
                 message: '',
@@ -301,6 +277,114 @@
                 </div>
             </div>
 
+                </div>
+            </section>
+            <section data-section="sales" x-show="section === 'sales'" x-cloak class="bg-white rounded-2xl border border-slate-100 shadow-sm">
+                <header class="px-6 py-5 border-b border-slate-100">
+                    <h3 class="text-base font-semibold text-slate-900">{{ __('Sales & invoicing') }}</h3>
+                    <p class="text-sm text-slate-500 mt-0.5">{{ __('Numbering, payment terms and where customers pay you.') }}</p>
+                </header>
+                <div class="p-6 space-y-5">
+<div class="grid sm:grid-cols-2 gap-5">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700">{{ __('Invoice prefix') }}</label>
+                    <input type="text" name="invoice_prefix" value="{{ old('invoice_prefix', $company->invoice_prefix) }}" required class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700">{{ __('Default payment terms (days)') }}</label>
+                    <input type="number" min="0" max="365" name="default_payment_terms_days" value="{{ old('default_payment_terms_days', $company->default_payment_terms_days) }}" placeholder="30" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+                    <p class="text-xs text-slate-400 mt-1">{{ __('Used to suggest a due date on new invoices — e.g. 30 for Net 30. A client can override this on their own record.') }}</p>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700">{{ __('Default branch') }}</label>
+                    <select name="default_branch_id" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+                        <option value="">{{ __('None — use company details') }}</option>
+                        @foreach ($branches as $branch)
+                            <option value="{{ $branch->id }}" @selected(old('default_branch_id', $company->default_branch_id) == $branch->id)>{{ $branch->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700">{{ __('Default bank account for invoices') }}</label>
+                    <select name="default_bank_account_id" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+                        <option value="">{{ __('None') }}</option>
+                        @foreach ($bankAccounts as $account)
+                            <option value="{{ $account->id }}" @selected(old('default_bank_account_id', $company->default_bank_account_id) == $account->id)>{{ $account->name }}</option>
+                        @endforeach
+                    </select>
+                    <p class="text-xs text-slate-400 mt-1">{{ __('Shown on invoices so customers know where to pay.') }}</p>
+                </div>
+</div>
+                </div>
+            </section>
+            <section data-section="features" x-show="section === 'features'" x-cloak class="bg-white rounded-2xl border border-slate-100 shadow-sm">
+                <header class="px-6 py-5 border-b border-slate-100">
+                    <h3 class="text-base font-semibold text-slate-900">{{ __('Features & automation') }}</h3>
+                    <p class="text-sm text-slate-500 mt-0.5">{{ __('Switch optional features on or off. Everything here is off by default and only changes behaviour once you enable it.') }}</p>
+                </header>
+                <div class="p-6 space-y-5">
+<div class="grid sm:grid-cols-2 gap-5">
+                <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-2">
+                    <label class="block text-sm font-medium text-slate-700">{{ __('Inventory costing method') }}</label>
+                    <select name="inventory_costing_method" class="rounded-lg border border-slate-200">
+                        <option value="standard" @selected(old('inventory_costing_method', $company->inventory_costing_method) === 'standard')>{{ __('Standard cost (the item\'s purchase price — you update it)') }}</option>
+                        <option value="weighted_average" @selected(old('inventory_costing_method', $company->inventory_costing_method) === 'weighted_average')>{{ __('Weighted average (updates automatically when a bill receives stock)') }}</option>
+                    </select>
+                    <p class="text-xs text-slate-400">{{ __('With weighted average, each posted bill that receives stock blends its cost into the item\'s purchase price using the quantity already on hand, so cost of goods sold and stock value follow real purchase prices. It applies to bills posted from now on; it does not restate past sales.') }}</p>
+                </div>
+                <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-2">
+                    <label class="block text-sm font-medium text-slate-700">{{ __('Overtime pay multiplier') }}</label>
+                    <input type="number" step="0.05" min="1" max="5" name="overtime_multiplier" value="{{ old('overtime_multiplier', $company->overtime_multiplier ?? 1.5) }}" class="w-32 rounded-lg border border-slate-200">
+                    <p class="text-xs text-slate-400">{{ __('Overtime is paid at the employee\'s hourly basic rate (basic salary ÷ 30 days ÷ 8 hours) times this multiplier. Saudi labour law sets 1.5 (150%).') }}</p>
+                </div>
+                <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-2">
+                    <label class="block text-sm font-medium text-slate-700">{{ __('Cash rounding tolerance (SAR)') }}</label>
+                    <input type="number" step="0.01" min="0" max="5" name="rounding_tolerance" value="{{ old('rounding_tolerance', $company->rounding_tolerance) }}" class="w-32 rounded-lg border border-slate-200">
+                    <p class="text-xs text-slate-400">{{ __('0 = off. When a customer pays slightly less than an invoice (e.g. 99.95 on 100.00), an invoice whose remaining balance is within this amount gets a one-click "Settle rounding difference" button that books the small difference to expenses and clears the invoice balance.') }}</p>
+                </div>
+                <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-2">
+                    <input type="hidden" name="line_discounts_enabled" value="0">
+                    <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="line_discounts_enabled" value="1" class="rounded border-slate-300" @checked(old('line_discounts_enabled', $company->line_discounts_enabled))> {{ __('Allow a discount on each item line of invoices and quotations') }}</label>
+                    <p class="text-xs text-slate-400">{{ __('Off by default. When on, every item line gets a discount box (a fixed amount per unit or a percentage), and the PDF shows the original price, the discount and the price charged for discounted lines. Documents that already have line discounts keep working if you switch this off.') }}</p>
+                </div>
+                <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-2">
+                    <input type="hidden" name="goods_receipts_enabled" value="0">
+                    <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="goods_receipts_enabled" value="1" class="rounded border-slate-300" @checked(old('goods_receipts_enabled', $company->goods_receipts_enabled))> {{ __('Record goods receipts and match bills to them (3-way match)') }}</label>
+                    <p class="text-xs text-slate-400">{{ __('Off by default. When on, you can record what arrived against a purchase order, and a bill raised from that order can only cover goods already received. Receipts do not post to the ledger or move stock; stock still arrives when the bill is posted.') }}</p>
+                </div>
+                <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-2">
+                    <input type="hidden" name="show_payment_terms" value="0">
+                    <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="show_payment_terms" value="1" class="rounded border-slate-300" @checked(old('show_payment_terms', $company->show_payment_terms))> {{ __('Show a "Payment terms" selector (Net 15, Net 30, ...) on invoices') }}</label>
+                    <p class="text-xs text-slate-400">{{ __('Off by default. When off, the selector is hidden and the due date still follows the client\'s payment terms, or the company default, and stays editable.') }}</p>
+                </div>
+                <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-2">
+                    <input type="hidden" name="price_lists_enabled" value="0">
+                    <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="price_lists_enabled" value="1" class="rounded border-slate-300" @checked(old('price_lists_enabled', $company->price_lists_enabled))> {{ __('Use customer price lists (wholesale, VIP, ...)') }}</label>
+                    <p class="text-xs text-slate-400">{{ __('Off by default. When on, an Items › Price Lists page appears, clients can be assigned a list, and invoices and quotations default to that list\'s price for the client. Leave it off to always use standard item prices.') }}</p>
+                </div>
+                <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-3">
+                    <input type="hidden" name="auto_statements_enabled" value="0">
+                    <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="auto_statements_enabled" value="1" class="rounded border-slate-300" @checked(old('auto_statements_enabled', $company->auto_statements_enabled))> {{ __('Email monthly statements automatically to clients who owe money') }}</label>
+                    <div class="mt-2 flex items-center gap-2 text-sm text-slate-600">{{ __('Send on day') }} <input type="number" min="1" max="28" name="auto_statements_day" value="{{ old('auto_statements_day', $company->auto_statements_day ?? 1) }}" class="w-20 rounded-lg border border-slate-200"> {{ __('of each month (clients need an email on file)') }}</div>
+                    <input type="hidden" name="late_fee_enabled" value="0">
+                    <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="late_fee_enabled" value="1" class="rounded border-slate-300" @checked(old('late_fee_enabled', $company->late_fee_enabled))> {{ __('Charge a late payment fee on overdue invoices') }}</label>
+                    <div class="grid sm:grid-cols-4 gap-3">
+                        <select name="late_fee_type" class="rounded-lg border border-slate-200"><option value="fixed" @selected(old('late_fee_type', $company->late_fee_type) === 'fixed')>{{ __('Fixed amount') }}</option><option value="percent" @selected(old('late_fee_type', $company->late_fee_type) === 'percent')>{{ __('% of balance') }}</option></select>
+                        <input type="number" step="0.01" min="0" name="late_fee_value" value="{{ old('late_fee_value', $company->late_fee_value) }}" placeholder="{{ __('Fee') }}" class="rounded-lg border border-slate-200">
+                        <input type="number" min="0" max="365" name="late_fee_grace_days" value="{{ old('late_fee_grace_days', $company->late_fee_grace_days) }}" placeholder="{{ __('Grace days') }}" class="rounded-lg border border-slate-200">
+                        <input type="number" step="0.01" min="0" max="100" name="late_fee_vat_rate" value="{{ old('late_fee_vat_rate', $company->late_fee_vat_rate) }}" placeholder="{{ __('VAT %') }}" class="rounded-lg border border-slate-200">
+                    </div>
+                    <p class="text-xs text-slate-400">{{ __('Once an invoice is overdue by the grace days, one DRAFT fee invoice is created for the client to review and send. Only one fee is ever raised per invoice.') }}</p>
+                </div>
+</div>
+                </div>
+            </section>
+            <section data-section="regional" x-show="section === 'regional'" x-cloak class="bg-white rounded-2xl border border-slate-100 shadow-sm">
+                <header class="px-6 py-5 border-b border-slate-100">
+                    <h3 class="text-base font-semibold text-slate-900">{{ __('Formatting & regional') }}</h3>
+                    <p class="text-sm text-slate-500 mt-0.5">{{ __('How numbers, dates, fiscal year and VAT filing work for your company.') }}</p>
+                </header>
+                <div class="p-6 space-y-5">
             <h3 class="font-semibold text-slate-900 pt-2">{{ __('Number formatting') }}</h3>
             <div>
                 <label class="block text-sm font-medium text-slate-700">{{ __('Negative numbers') }}</label>
@@ -370,9 +454,15 @@
                 </div>
             </div>
 
-            <button type="submit" class="rounded-lg bg-brand-600 px-6 py-2.5 font-semibold text-white hover:bg-brand-700">{{ __('Save settings') }}</button>
+                </div>
+            </section>
+            <div x-show="['profile','address','sales','features','regional'].includes(section)" class="sticky bottom-0 z-10 -mx-1 rounded-xl border border-slate-200 bg-white/90 px-5 py-3 backdrop-blur flex items-center justify-between gap-3 shadow-sm">
+                <p class="text-xs text-slate-500">{{ __('Changes in all company sections are saved together.') }}</p>
+                <button type="submit" class="rounded-lg bg-brand-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Save settings') }}</button>
+            </div>
         </form>
 
+            <div data-section="branches" x-show="section === 'branches'" x-cloak>
         <div class="mt-6 bg-white rounded-xl border border-slate-100 p-6 flex items-center justify-between">
             <div>
                 <h3 class="font-semibold text-slate-900">{{ __('Branches') }}</h3>
@@ -387,9 +477,10 @@
             <a href="{{ route('app.branches.index') }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Manage branches') }}</a>
         </div>
     </div>
+            </div>
 
     {{-- ============ Documents ============ --}}
-    <div x-show="tab === 'documents'" x-cloak>
+    <div x-show="section === 'documents'" x-cloak>
         <div class="bg-white rounded-xl border border-slate-100 p-6">
             <h3 class="font-semibold text-slate-900">{{ __('Company documents') }}</h3>
             <p class="text-sm text-slate-500 mt-1">{{ __('Keep copies of your commercial registration, VAT certificate, and other compliance documents on file — useful for your own records and when applying for ZATCA onboarding.') }}</p>
@@ -458,7 +549,7 @@
     </div>
 
     {{-- ============ Security ============ --}}
-    <div x-show="tab === 'security'" x-cloak class="space-y-6">
+    <div x-show="section === 'security'" x-cloak class="space-y-6">
         <div class="bg-white rounded-xl border border-slate-100 p-6">
             <h3 class="font-semibold text-slate-900">{{ __('Change password') }}</h3>
             <p class="text-sm text-slate-500 mt-1">{{ __('Update the password you use to log in to your account.') }}</p>
@@ -548,7 +639,7 @@
     </div>
 
     {{-- ============ Integrations ============ --}}
-    <div x-show="tab === 'integrations'" x-cloak class="grid sm:grid-cols-2 gap-4">
+    <div x-show="section === 'integrations'" x-cloak class="grid sm:grid-cols-2 gap-4">
         @foreach ([
             ['title' => __('API tokens'), 'desc' => __('Generate personal access tokens to use the Daftari API from your own scripts and integrations.'), 'route' => 'app.settings.api-tokens'],
             ['title' => __('Webhooks'), 'desc' => __('Notify your own systems when invoices are created, sent, or paid.'), 'route' => 'app.settings.webhooks.index'],
@@ -568,7 +659,7 @@
     </div>
 
     {{-- ============ Business Rules ============ --}}
-    <div x-show="tab === 'rules'" x-cloak class="grid sm:grid-cols-2 gap-4">
+    <div x-show="section === 'rules'" x-cloak class="grid sm:grid-cols-2 gap-4">
         @foreach ([
             ['title' => __('Tax rates'), 'desc' => __('The VAT rates available on invoice, bill, and quotation lines.'), 'route' => 'app.tax-rates.index'],
             ['title' => __('Withholding tax'), 'desc' => __('Rate categories applied when paying non-resident suppliers.'), 'route' => 'app.wht-rates.index'],
@@ -585,6 +676,9 @@
                 <a href="{{ route($card['route']) }}" class="mt-4 inline-flex self-start rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Manage') }}</a>
             </div>
         @endforeach
+    </div>
+
+        </div>
     </div>
 </div>
 
