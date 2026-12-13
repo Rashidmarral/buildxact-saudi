@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title') · Daftari</title>
     @php
-        $__favicon = request()->attributes->get('portalClient')?->company?->favicon_path;
+        $__favicon = (request()->attributes->get('portalClient') ?? request()->attributes->get('portalSupplier'))?->company?->favicon_path;
     @endphp
     @if ($__favicon)
         <link rel="icon" href="{{ Storage::url($__favicon) }}">
@@ -22,6 +22,17 @@
                 <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-brand-500 to-brand-700 text-sm text-white shadow-glow">د</span>
                 Daftari
             </a>
+            @if (request()->attributes->get('portalSupplier'))
+                <nav class="flex items-center gap-4 text-sm font-medium text-slate-500">
+                    <a href="{{ route('supplier-portal.dashboard') }}" class="hover:text-brand-700 {{ request()->routeIs('supplier-portal.dashboard') ? 'text-brand-700' : '' }}">{{ __('Dashboard') }}</a>
+                    <a href="{{ route('supplier-portal.bills') }}" class="hover:text-brand-700 {{ request()->routeIs('supplier-portal.bills') ? 'text-brand-700' : '' }}">{{ __('Bills') }}</a>
+                    <a href="{{ route('supplier-portal.payments') }}" class="hover:text-brand-700 {{ request()->routeIs('supplier-portal.payments') ? 'text-brand-700' : '' }}">{{ __('Payments') }}</a>
+                    <form method="POST" action="{{ route('supplier-portal.logout') }}">
+                        @csrf
+                        <button type="submit" class="hover:text-brand-700">{{ __('Sign out') }}</button>
+                    </form>
+                </nav>
+            @endif
             @if (request()->attributes->get('portalClient'))
                 <nav class="flex items-center gap-4 text-sm font-medium text-slate-500">
                     <a href="{{ route('portal.dashboard') }}" class="hover:text-brand-700 {{ request()->routeIs('portal.dashboard') ? 'text-brand-700' : '' }}">{{ __('Dashboard') }}</a>

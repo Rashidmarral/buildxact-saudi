@@ -102,6 +102,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'registration.open' => EnsureRegistrationOpen::class,
             'phone.verified' => EnsurePhoneVerified::class,
             'abilities' => CheckAbilities::class,
+            'supplier.portal' => \App\Http\Middleware\EnsureSupplierPortalSession::class,
             'client.portal' => \App\Http\Middleware\EnsureClientPortalSession::class,
             'password.confirm.admin' => EnsurePasswordConfirmed::class,
             'api.limit' => EnsureWithinApiLimit::class,

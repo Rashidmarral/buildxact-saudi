@@ -266,6 +266,22 @@ Route::prefix('portal')->name('portal.')->group(function () {
     });
 });
 
+// Supplier self-service portal (opt-in per company) — read-only view of the
+// supplier's own bills and the payments made to them, via the same one-time
+// magic-link sign-in the client portal uses.
+Route::prefix('supplier-portal')->name('supplier-portal.')->group(function () {
+    Route::get('login', [\App\Http\Controllers\SupplierPortalController::class, 'showLogin'])->name('login');
+    Route::post('login', [\App\Http\Controllers\SupplierPortalController::class, 'sendLoginLink'])->name('login.send')->middleware('throttle:client-portal-login');
+    Route::get('login/{token}', [\App\Http\Controllers\SupplierPortalController::class, 'authenticate'])->name('authenticate');
+    Route::post('logout', [\App\Http\Controllers\SupplierPortalController::class, 'logout'])->name('logout');
+
+    Route::middleware('supplier.portal')->group(function () {
+        Route::get('/', [\App\Http\Controllers\SupplierPortalController::class, 'dashboard'])->name('dashboard');
+        Route::get('bills', [\App\Http\Controllers\SupplierPortalController::class, 'billList'])->name('bills');
+        Route::get('payments', [\App\Http\Controllers\SupplierPortalController::class, 'payments'])->name('payments');
+    });
+});
+
 // Public payment-gateway plumbing: the hosted-widget page for HyperPay's
 // COPYandPAY flow, and the single webhook endpoint every driver posts (or,
 // for HyperPay's redirect flow, GETs) results to. Deliberately outside any
