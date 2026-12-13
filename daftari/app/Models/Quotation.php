@@ -17,6 +17,21 @@ class Quotation extends Model
     use BelongsToCompany, ComputesDiscount, SoftDeletes;
 
     /** Routes by the document's own number, not the internal id — see Invoice::getRouteKeyName(). */
+    /** The first quotation of this chain (itself when it is the original). */
+    public function revisionRootId(): int
+    {
+        return (int) ($this->revision_of_id ?: $this->id);
+    }
+
+    /** Every quotation in this chain, oldest first (empty collection when never revised). */
+    public function revisionChain(): \Illuminate\Support\Collection
+    {
+        $root = $this->revisionRootId();
+        $chain = static::where(fn ($q) => $q->where('id', $root)->orWhere('revision_of_id', $root))->orderBy('revision_number')->get();
+
+        return $chain->count() > 1 ? $chain : collect();
+    }
+
     public function getRouteKeyName(): string
     {
         return 'quotation_number';
@@ -28,6 +43,7 @@ class Quotation extends Model
         'vat_total', 'total', 'advance_received', 'currency', 'notes', 'terms_sections', 'bank_account_id',
         'approved_by', 'approved_at', 'approval_rejection_reason',
         'accepted_at', 'accepted_by_name', 'accepted_signature', 'accepted_ip',
+        'revision_of_id', 'revision_number',
     ];
 
     protected function casts(): array

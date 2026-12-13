@@ -26,6 +26,12 @@
         @if ($quotation->status !== 'converted')
             <a href="{{ route('app.quotations.edit', $quotation) }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Edit') }}</a>
         @endif
+        @if (in_array($quotation->status, ['issued', 'rejected', 'expired']))
+            <form method="POST" action="{{ route('app.quotations.revise', $quotation) }}" data-confirm="{{ __('Create a new version of this quotation? This one will be kept but marked as superseded.') }}">
+                @csrf
+                <button type="submit" class="rounded-lg border border-brand-200 text-brand-700 px-4 py-2 text-sm font-semibold hover:bg-brand-50">{{ __('Revise') }}</button>
+            </form>
+        @endif
         <form method="POST" action="{{ route('app.quotations.duplicate', $quotation) }}">
             @csrf
             <button type="submit" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Duplicate') }}</button>
@@ -63,6 +69,24 @@
         <button onclick="window.print()" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Print / PDF') }}</button>
     </div>
 </div>
+
+@php $chain = $quotation->revisionChain(); @endphp
+@if ($chain->isNotEmpty())
+    <div class="mb-6 rounded-xl border border-slate-100 bg-white p-4 text-sm print:hidden">
+        <p class="font-semibold text-slate-800 mb-2">{{ __('Version history') }}</p>
+        <ul class="space-y-1">
+            @foreach ($chain as $v)
+                <li class="flex items-center gap-3">
+                    <span class="w-10 text-slate-400">R{{ $v->revision_number }}</span>
+                    @if ($v->id === $quotation->id)<span class="font-medium text-slate-900">{{ $v->quotation_number }} ({{ __('this version') }})</span>
+                    @else<a href="{{ route('app.quotations.show', $v) }}" class="text-brand-700 hover:underline">{{ $v->quotation_number }}</a>@endif
+                    @include('user.quotations.partials.status-badge', ['status' => $v->status])
+                    <span class="text-slate-400">{{ \App\Support\Money::format($v->total) }} · {{ $v->created_at->format('Y-m-d') }}</span>
+                </li>
+            @endforeach
+        </ul>
+    </div>
+@endif
 
 @if ($quotation->status === 'pending_approval' && auth()->user()->hasPermission('approvals'))
     <form id="quotation-reject-issuance-form" method="POST" action="{{ route('app.quotations.reject-issuance', $quotation) }}" class="hidden mb-6 max-w-md rounded-xl border border-red-100 bg-red-50 p-4 print:hidden">

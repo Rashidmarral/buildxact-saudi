@@ -1,5 +1,5 @@
 {{-- Shortcut config + help overlay for resources/js/shortcuts.js. Only what this user can reach. --}}
-@php($qa = $quickActions ?? ['create' => [], 'go' => []])
+@php $qa = $quickActions ?? ["create" => [], "go" => []]; @endphp
 <script type="application/json" id="quick-actions">@json($qa)</script>
 <style>#shortcut-help:not(.hidden){display:flex}</style>
 <div id="shortcut-pending" class="fixed bottom-4 start-4 z-[60] hidden rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white shadow-lg print:hidden" dir="ltr"></div>

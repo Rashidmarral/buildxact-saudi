@@ -7,6 +7,7 @@
         'expired' => 'bg-accent-50 text-accent-700',
         'rejected' => 'bg-red-50 text-red-700',
         'pending_approval' => 'bg-accent-50 text-accent-700',
+        'superseded' => 'bg-slate-100 text-slate-500',
     ];
     $labels = [
         'draft' => __('Draft'),
@@ -16,6 +17,7 @@
         'expired' => __('Expired'),
         'rejected' => __('Rejected'),
         'pending_approval' => __('Pending approval'),
+        'superseded' => __('Superseded'),
     ];
 @endphp
 <span class="inline-block rounded-full px-2.5 py-1 text-xs font-medium {{ $colors[$status] ?? 'bg-slate-100 text-slate-600' }}">

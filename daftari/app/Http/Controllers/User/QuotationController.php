@@ -357,9 +357,53 @@ class QuotationController extends Controller
      */
     public function duplicate(Quotation $quotation)
     {
+        $new = $this->cloneAsDraft($quotation, [], null);
+
+        AuditLog::record('quotation.duplicate', $new, __('Duplicated :source as :number', ['source' => $quotation->quotation_number, 'number' => $new->quotation_number]));
+
+        return redirect()->route('app.quotations.edit', $new)->with('status', __('Duplicated as new draft :number — review it before sending.', ['number' => $new->quotation_number]));
+    }
+
+    /**
+     * A new version of a quotation the client has already seen. The old one
+     * is kept, marked "superseded", so the chain (QT-0007, QT-0007-R2, …)
+     * stays readable; the new draft is what gets edited and re-issued.
+     * Accepted and converted quotations are final, and a superseded one has
+     * already been replaced — none of those can be revised.
+     */
+    public function revise(Quotation $quotation)
+    {
+        if (! in_array($quotation->status, ['issued', 'rejected', 'expired'], true)) {
+            return back()->withErrors(['quotation' => __('Only an issued, rejected or expired quotation can be revised.')]);
+        }
+
+        $new = DB::transaction(function () use ($quotation) {
+            $rootId = $quotation->revisionRootId();
+            $root = $rootId === $quotation->id ? $quotation : Quotation::findOrFail($rootId);
+            $next = (int) Quotation::where(fn ($q) => $q->where('id', $rootId)->orWhere('revision_of_id', $rootId))->max('revision_number') + 1;
+
+            $new = $this->cloneAsDraft($quotation, [
+                'quotation_number' => $root->quotation_number.'-R'.$next,
+                'revision_of_id' => $rootId,
+                'revision_number' => $next,
+            ], $quotation->type);
+
+            $quotation->update(['status' => 'superseded']);
+
+            return $new;
+        });
+
+        AuditLog::record('quotation.revise', $new, __('Revised :source as :number', ['source' => $quotation->quotation_number, 'number' => $new->quotation_number]));
+
+        return redirect()->route('app.quotations.edit', $new)->with('status', __('Revision :number created as a draft — edit it, then issue it. The previous version is kept as superseded.', ['number' => $new->quotation_number]));
+    }
+
+    /** Copy of $quotation as a fresh draft; $overrides replace the generated attributes. */
+    private function cloneAsDraft(Quotation $quotation, array $overrides, ?string $unused): Quotation
+    {
         $company = Auth::user()->company;
 
-        $new = DB::transaction(function () use ($quotation, $company) {
+        return DB::transaction(function () use ($quotation, $company, $overrides) {
             $itemRows = $quotation->items->map(fn (QuotationItem $item) => [
                 'item_id' => $item->item_id,
                 'unit_id' => $item->unit_id,
@@ -377,7 +421,7 @@ class QuotationController extends Controller
                 ? max(1, $quotation->issue_date->diffInDays($quotation->expiry_date))
                 : 30;
 
-            $new = Quotation::create([
+            $new = Quotation::create($overrides + [
                 'client_id' => $quotation->client_id,
                 'project_id' => $quotation->project_id,
                 'bank_account_id' => $quotation->bank_account_id,
@@ -402,10 +446,6 @@ class QuotationController extends Controller
 
             return $new;
         });
-
-        AuditLog::record('quotation.duplicate', $new, __('Duplicated :source as :number', ['source' => $quotation->quotation_number, 'number' => $new->quotation_number]));
-
-        return redirect()->route('app.quotations.edit', $new)->with('status', __('Duplicated as new draft :number — review it before sending.', ['number' => $new->quotation_number]));
     }
 
     public function send(Quotation $quotation)
