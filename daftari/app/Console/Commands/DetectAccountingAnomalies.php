@@ -84,6 +84,7 @@ class DetectAccountingAnomalies extends Command
             ->get()
             ->filter(fn (User $user) => $user->hasPermission('audit'))
             ->each(fn (User $user) => $user->notify(new GenericNotification(
+                category: 'alerts',
                 title: __('Anomaly check found :count issue(s)', ['count' => $count]),
                 body: $body,
                 url: route('app.audit.index'),

@@ -133,6 +133,7 @@ class PurchaseRequisitionController extends Controller
         ]);
 
         User::find($purchaseRequisition->requested_by)?->notify(new GenericNotification(
+            category: 'approvals',
             title: __('Purchase requisition approved'),
             body: __(':number is approved — create a purchase order from it whenever you\'re ready.', ['number' => $purchaseRequisition->requisition_number]),
             url: route('app.purchase-requisitions.index'),
@@ -156,6 +157,7 @@ class PurchaseRequisitionController extends Controller
         ]);
 
         User::find($purchaseRequisition->requested_by)?->notify(new GenericNotification(
+            category: 'approvals',
             title: __('Purchase requisition rejected'),
             body: __(':number was rejected: :reason', ['number' => $purchaseRequisition->requisition_number, 'reason' => $data['rejection_reason']]),
             url: route('app.purchase-requisitions.index'),

@@ -71,6 +71,7 @@ class SendMachineryExpiryReminders extends Command
             ->get()
             ->filter(fn (User $user) => $user->hasPermission('machinery_equipment'))
             ->each(fn (User $user) => $user->notify(new GenericNotification(
+                category: 'reminders',
                 title: $title,
                 body: __(':asset (:code) — :verb :date', ['asset' => $asset->name, 'code' => $asset->asset_code, 'verb' => $verb, 'date' => $date->format('Y-m-d')]),
                 url: route('app.machinery.assets.show', $asset),

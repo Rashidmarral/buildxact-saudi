@@ -102,6 +102,7 @@ class TicketController extends Controller
         AuditLog::record('ticket.reply', $ticket, __('Admin replied on ticket :number', ['number' => $ticket->ticket_number]), companyId: $ticket->company_id);
 
         $ticket->user?->notify(new GenericNotification(
+            category: 'support',
             title: __('New reply on your ticket'),
             body: __(':number: :subject', ['number' => $ticket->ticket_number, 'subject' => $ticket->subject]),
             url: route('app.tickets.show', $ticket),
@@ -212,6 +213,7 @@ class TicketController extends Controller
         );
 
         $ticket->user?->notify(new GenericNotification(
+            category: 'support',
             title: __('Your ticket status changed'),
             body: __(':number is now :status', ['number' => $ticket->ticket_number, 'status' => $ticket->statusLabel()]),
             url: route('app.tickets.show', $ticket),

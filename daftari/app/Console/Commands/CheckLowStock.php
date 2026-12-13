@@ -71,6 +71,7 @@ class CheckLowStock extends Command
             ->get()
             ->filter(fn (User $user) => $user->hasPermission('inventory'))
             ->each(fn (User $user) => $user->notify(new GenericNotification(
+                category: 'alerts',
                 title: __('Low stock alert'),
                 body: $body,
                 url: route('app.inventory.stock'),

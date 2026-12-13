@@ -157,6 +157,7 @@ class ExpenseController extends Controller
         if ($requiresApproval) {
             if ($chainSteps !== null && $chainSteps->isNotEmpty()) {
                 $chain->notifyStepApprovers($chain->currentStep($expense), fn (User $user) => $user->notify(new GenericNotification(
+                    category: 'approvals',
                     title: __('Expense awaiting your approval'),
                     body: __(':amount :currency from :vendor', ['amount' => number_format($expense->gross_amount, 2), 'currency' => $expense->company->currency, 'vendor' => $expense->vendor_name ?: __('Unknown vendor')]),
                     url: route('app.expenses.index'),
@@ -423,6 +424,7 @@ class ExpenseController extends Controller
 
         if ($currentStep && ! $chain->approveStep($currentStep, Auth::user())) {
             $chain->notifyStepApprovers($chain->currentStep($expense), fn (User $user) => $user->notify(new GenericNotification(
+                category: 'approvals',
                 title: __('Expense awaiting your approval'),
                 body: __(':amount :currency from :vendor', ['amount' => number_format($expense->gross_amount, 2), 'currency' => $expense->company->currency, 'vendor' => $expense->vendor_name ?: __('Unknown vendor')]),
                 url: route('app.expenses.index'),
@@ -467,6 +469,7 @@ class ExpenseController extends Controller
 
         if ($expense->creator) {
             $expense->creator->notify(new GenericNotification(
+                category: 'approvals',
                 title: __('Expense rejected'),
                 body: __(':amount :currency was rejected.', ['amount' => number_format($expense->gross_amount, 2), 'currency' => $expense->company->currency]),
                 url: route('app.expenses.index'),
@@ -483,6 +486,7 @@ class ExpenseController extends Controller
             ->get()
             ->filter(fn (User $user) => $user->hasPermission('approvals'))
             ->each(fn (User $user) => $user->notify(new GenericNotification(
+                category: 'approvals',
                 title: __('Expense awaiting approval'),
                 body: __(':amount :currency from :vendor', ['amount' => number_format($expense->gross_amount, 2), 'currency' => $expense->company->currency, 'vendor' => $expense->vendor_name ?: __('Unknown vendor')]),
                 url: route('app.expenses.index'),

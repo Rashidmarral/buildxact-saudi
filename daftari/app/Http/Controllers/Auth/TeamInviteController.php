@@ -50,6 +50,7 @@ class TeamInviteController extends Controller
 
         foreach ($member->company->owners()->where('id', '!=', $member->id)->get() as $owner) {
             $owner->notify(new GenericNotification(
+                category: 'team',
                 title: __('New team member joined'),
                 body: __(':name (:email) accepted their invite.', ['name' => $member->name, 'email' => $member->email]),
                 url: route('app.team.index'),

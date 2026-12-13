@@ -272,6 +272,7 @@ class PurchaseOrderController extends Controller
 
                 if (! $chain->approveStep($currentStep, Auth::user())) {
                     $chain->notifyStepApprovers($chain->currentStep($purchaseOrder), fn (User $user) => $user->notify(new GenericNotification(
+                        category: 'approvals',
                         title: __('Purchase order awaiting your approval'),
                         body: __(':number — :amount :currency', ['number' => $purchaseOrder->po_number, 'amount' => number_format((float) $purchaseOrder->total, 2), 'currency' => $purchaseOrder->company->currency]),
                         url: route('app.purchase-orders.show', $purchaseOrder),
@@ -330,6 +331,7 @@ class PurchaseOrderController extends Controller
 
         if ($purchaseOrder->created_by) {
             User::find($purchaseOrder->created_by)?->notify(new GenericNotification(
+                category: 'approvals',
                 title: __('Purchase order rejected'),
                 body: __('Purchase order :number was rejected.', ['number' => $purchaseOrder->po_number]),
                 url: route('app.purchase-orders.show', $purchaseOrder),
@@ -544,6 +546,7 @@ class PurchaseOrderController extends Controller
             $order->update(['status' => 'pending_approval']);
             $chain->start($order, $steps);
             $chain->notifyStepApprovers($chain->currentStep($order), fn (User $user) => $user->notify(new GenericNotification(
+                category: 'approvals',
                 title: __('Purchase order awaiting your approval'),
                 body: __(':number — :amount :currency', ['number' => $order->po_number, 'amount' => number_format($total, 2), 'currency' => $order->company->currency]),
                 url: route('app.purchase-orders.show', $order),
@@ -571,6 +574,7 @@ class PurchaseOrderController extends Controller
             ->get()
             ->filter(fn (User $user) => $user->hasPermission('approvals'))
             ->each(fn (User $user) => $user->notify(new GenericNotification(
+                category: 'approvals',
                 title: __('Purchase order awaiting approval'),
                 body: __(':number — :amount :currency', ['number' => $order->po_number, 'amount' => number_format($order->total, 2), 'currency' => $order->company->currency]),
                 url: route('app.purchase-orders.show', $order),

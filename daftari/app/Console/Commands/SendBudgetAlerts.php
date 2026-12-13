@@ -60,6 +60,7 @@ class SendBudgetAlerts extends Command
                     ->filter(fn (User $u) => $u->hasPermission('accounting'))
                     ->each(function (User $u) use ($budget, $account, $level, $pct, $actual, $line, &$sent) {
                         $u->notify(new GenericNotification(
+                            category: 'alerts',
                             title: $level === 100 ? __('Budget exceeded: :account', ['account' => $account->name]) : __('Budget at 80%: :account', ['account' => $account->name]),
                             body: __(':name — spent :actual of :budget (:pct%)', ['name' => $budget->name, 'actual' => number_format($actual, 2), 'budget' => number_format((float) $line->amount, 2), 'pct' => number_format($pct, 0)]),
                             url: route('app.budgets.show', $budget),

@@ -100,6 +100,7 @@ class PaymentSettlementService
         foreach ($company->owners as $owner) {
             Mail::to($owner->email)->send(new PaymentReceiptMail($payment, $pdf, $invoice));
             $owner->notify(new GenericNotification(
+                category: 'sales',
                 title: __('Payment received'),
                 body: __(':amount :currency for the :plan plan', [
                     'amount' => number_format($payment->amount, 2),

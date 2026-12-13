@@ -110,6 +110,7 @@ class RecurringBill extends Model
         User::where('company_id', $this->company_id)->get()
             ->filter(fn (User $u) => $u->id === $this->created_by || $u->isOwner())
             ->each(fn (User $u) => $u->notify(new GenericNotification(
+                category: 'reminders',
                 title: __('Draft bill ready to review'),
                 body: __(':title — :number', ['title' => $this->title, 'number' => $bill->bill_number]),
                 url: route('app.bills.show', $bill),

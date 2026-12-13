@@ -300,6 +300,7 @@ class SubscriptionLifecycleService
             foreach ($subscription->company->owners as $owner) {
                 Mail::to($owner->email)->send(new SubscriptionExpiringMail($subscription));
                 $owner->notify(new GenericNotification(
+                    category: 'general',
                     title: $subscription->isTrial() ? __('Your trial is ending soon') : __('Your subscription is renewing soon'),
                     body: __(':plan · ends :date', ['plan' => $subscription->plan->name, 'date' => $subscription->current_period_end->format('Y-m-d')]),
                     url: route('app.billing.index'),

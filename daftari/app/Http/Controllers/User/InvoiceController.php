@@ -785,6 +785,7 @@ class InvoiceController extends Controller
 
             if (! $chain->approveStep($currentStep, Auth::user())) {
                 $chain->notifyStepApprovers($chain->currentStep($invoice), fn (User $user) => $user->notify(new GenericNotification(
+                    category: 'approvals',
                     title: __('Invoice awaiting your approval'),
                     body: __(':amount :currency for :client', ['amount' => number_format((float) $invoice->total, 2), 'currency' => $invoice->currency, 'client' => $invoice->displayClientName()]),
                     url: route('app.invoices.show', $invoice),
@@ -837,6 +838,7 @@ class InvoiceController extends Controller
 
         if ($invoice->created_by) {
             User::find($invoice->created_by)?->notify(new GenericNotification(
+                category: 'approvals',
                 title: __('Invoice rejected'),
                 body: __('Invoice :number was returned to draft for revision.', ['number' => $invoice->invoice_number]),
                 url: route('app.invoices.show', $invoice),
@@ -1179,6 +1181,7 @@ class InvoiceController extends Controller
             $invoice->update(['status' => 'pending_approval']);
             $chain->start($invoice, $steps);
             $chain->notifyStepApprovers($chain->currentStep($invoice), fn (User $user) => $user->notify(new GenericNotification(
+                category: 'approvals',
                 title: __('Invoice awaiting your approval'),
                 body: __(':amount :currency for :client', ['amount' => number_format((float) $invoice->total, 2), 'currency' => $invoice->currency, 'client' => $invoice->displayClientName()]),
                 url: route('app.invoices.show', $invoice),
@@ -1206,6 +1209,7 @@ class InvoiceController extends Controller
             ->get()
             ->filter(fn (User $user) => $user->hasPermission('approvals'))
             ->each(fn (User $user) => $user->notify(new GenericNotification(
+                category: 'approvals',
                 title: __('Invoice awaiting approval'),
                 body: __(':amount :currency for :client', ['amount' => number_format($invoice->total, 2), 'currency' => $invoice->currency, 'client' => $invoice->displayClientName()]),
                 url: route('app.invoices.show', $invoice),

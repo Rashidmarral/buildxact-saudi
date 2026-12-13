@@ -36,6 +36,7 @@ class ExpireQuotations extends Command
             $quotation->update(['status' => 'expired']);
 
             User::find($quotation->created_by)?->notify(new GenericNotification(
+                category: 'sales',
                 title: __('Quotation expired'),
                 body: __('Quotation :number expired without a response and has been marked expired.', ['number' => $quotation->quotation_number]),
                 url: route('app.quotations.show', $quotation),

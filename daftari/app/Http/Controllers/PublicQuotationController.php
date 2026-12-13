@@ -84,6 +84,7 @@ class PublicQuotationController extends Controller
 
         if ($quotation->created_by) {
             User::find($quotation->created_by)?->notify(new GenericNotification(
+                category: 'sales',
                 title: __('Quotation accepted'),
                 body: __(':number was accepted by the client.', ['number' => $quotation->quotation_number]),
                 url: route('app.quotations.show', $quotation),
@@ -110,6 +111,7 @@ class PublicQuotationController extends Controller
 
         if ($quotation->created_by) {
             User::find($quotation->created_by)?->notify(new GenericNotification(
+                category: 'sales',
                 title: __('Quotation declined'),
                 body: __(':number was declined by the client.', ['number' => $quotation->quotation_number]),
                 url: route('app.quotations.show', $quotation),

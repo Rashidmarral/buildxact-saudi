@@ -150,6 +150,7 @@ class RecurringExpense extends Model
             ->get()
             ->filter(fn (User $user) => $user->hasPermission('approvals'))
             ->each(fn (User $user) => $user->notify(new GenericNotification(
+                category: 'approvals',
                 title: __('Expense awaiting approval'),
                 body: __(':amount :currency from :vendor', ['amount' => number_format($expense->gross_amount, 2), 'currency' => $expense->company->currency, 'vendor' => $expense->vendor_name ?: __('Unknown vendor')]),
                 url: route('app.expenses.index'),

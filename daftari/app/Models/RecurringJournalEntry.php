@@ -149,6 +149,7 @@ class RecurringJournalEntry extends Model
             ->get()
             ->filter(fn (User $user) => $user->hasPermission('approvals'))
             ->each(fn (User $user) => $user->notify(new GenericNotification(
+                category: 'approvals',
                 title: __('Journal entry awaiting approval'),
                 body: __(':total — :description', ['total' => $pending->total, 'description' => $pending->description]),
                 url: route('app.journals.pending.index'),

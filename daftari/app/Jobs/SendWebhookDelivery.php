@@ -127,6 +127,7 @@ class SendWebhookDelivery implements ShouldQueue
             ->get()
             ->filter(fn (User $user) => $user->hasPermission('settings'))
             ->each(fn (User $user) => $user->notify(new GenericNotification(
+                category: 'alerts',
                 title: __('Webhook delivery failed'),
                 body: __(':event delivery to :url failed after all retries: :error', [
                     'event' => $this->event,

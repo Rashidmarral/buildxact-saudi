@@ -71,6 +71,7 @@ class SendCompanyDocumentExpiryReminders extends Command
             ->get()
             ->filter(fn (User $user) => $user->hasPermission('settings'))
             ->each(fn (User $user) => $user->notify(new GenericNotification(
+                category: 'reminders',
                 title: $expired ? __('Document expired') : __('Document expiring soon'),
                 body: __(':document — :status :date', [
                     'document' => $label,

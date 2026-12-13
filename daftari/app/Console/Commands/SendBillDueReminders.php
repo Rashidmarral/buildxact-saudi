@@ -55,6 +55,7 @@ class SendBillDueReminders extends Command
                 ->filter(fn (User $u) => $u->hasPermission('purchases'))
                 ->each(function (User $user) use ($parts, &$sent) {
                     $user->notify(new GenericNotification(
+                        category: 'reminders',
                         title: __('Supplier bills need attention'),
                         body: implode(' · ', $parts),
                         url: route('app.bills.index'),

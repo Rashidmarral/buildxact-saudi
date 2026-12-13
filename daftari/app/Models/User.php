@@ -39,6 +39,7 @@ class User extends Authenticatable implements MustVerifyEmailContract
         'two_factor_recovery_codes',
         'two_factor_confirmed_at',
         'two_factor_last_totp_step',
+        'notification_preferences',
     ];
 
     protected $hidden = [
@@ -57,7 +58,21 @@ class User extends Authenticatable implements MustVerifyEmailContract
             'two_factor_secret' => 'encrypted',
             'two_factor_recovery_codes' => 'encrypted:array',
             'two_factor_confirmed_at' => 'datetime',
+            'notification_preferences' => 'array',
         ];
+    }
+
+    /**
+     * Whether this user wants a notification of $category on $channel
+     * ('app' = the in-app bell, 'email'). Unset preferences default to the
+     * bell on and email off, so nobody's existing alerts change.
+     */
+    public function wantsNotification(string $category, string $channel): bool
+    {
+        $prefs = $this->notification_preferences ?? [];
+        $default = $channel === 'app';
+
+        return (bool) ($prefs[$category][$channel] ?? $default);
     }
 
     public function hasTwoFactorEnabled(): bool

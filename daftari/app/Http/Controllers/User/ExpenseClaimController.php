@@ -157,6 +157,7 @@ class ExpenseClaimController extends Controller
 
         AuditLog::record('expense_claim.approve', $expenseClaim, __('Approved expense claim :n', ['n' => $expenseClaim->claim_number]));
         $expenseClaim->submitter?->notify(new GenericNotification(
+            category: 'approvals',
             title: __('Expense claim approved'),
             body: __(':n for :amount was approved and will be paid back.', ['n' => $expenseClaim->claim_number, 'amount' => number_format((float) $expenseClaim->total, 2)]),
             url: route('app.expense-claims.show', $expenseClaim),
@@ -177,6 +178,7 @@ class ExpenseClaimController extends Controller
 
         AuditLog::record('expense_claim.reject', $expenseClaim, __('Rejected expense claim :n', ['n' => $expenseClaim->claim_number]));
         $expenseClaim->submitter?->notify(new GenericNotification(
+            category: 'approvals',
             title: __('Expense claim rejected'),
             body: __(':n was rejected: :reason', ['n' => $expenseClaim->claim_number, 'reason' => $data['rejection_reason']]),
             url: route('app.expense-claims.show', $expenseClaim),
@@ -238,6 +240,7 @@ class ExpenseClaimController extends Controller
         User::where('company_id', $claim->company_id)->where('id', '!=', $claim->submitted_by)->get()
             ->filter(fn (User $u) => $u->hasPermission('approvals'))
             ->each(fn (User $u) => $u->notify(new GenericNotification(
+                category: 'approvals',
                 title: __('Expense claim awaiting approval'),
                 body: __(':n from :who for :amount', ['n' => $claim->claim_number, 'who' => $claim->submitter?->name, 'amount' => number_format((float) $claim->total, 2)]),
                 url: route('app.expense-claims.show', $claim),

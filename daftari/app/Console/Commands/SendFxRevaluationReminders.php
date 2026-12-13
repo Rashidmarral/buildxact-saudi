@@ -85,6 +85,7 @@ class SendFxRevaluationReminders extends Command
             ->get()
             ->filter(fn (User $user) => $user->hasPermission('accounting'))
             ->each(fn (User $user) => $user->notify(new GenericNotification(
+                category: 'reminders',
                 title: __('FX revaluation is due'),
                 body: __('You have an open foreign-currency balance this month — review and post this period\'s unrealized FX revaluation.'),
                 url: route('app.fx-revaluations.create'),

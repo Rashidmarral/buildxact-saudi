@@ -1212,6 +1212,7 @@ class ZatcaSyncService
             ->get()
             ->filter(fn (User $user) => $user->hasPermission('zatca'))
             ->each(fn (User $user) => $user->notify(new GenericNotification(
+                category: 'alerts',
                 title: __('ZATCA sync failed'),
                 body: $body,
                 url: route('app.zatca.dashboard'),

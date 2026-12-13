@@ -447,6 +447,7 @@ class QuotationController extends Controller
 
         if ($quotation->created_by) {
             User::find($quotation->created_by)?->notify(new GenericNotification(
+                category: 'approvals',
                 title: __('Quotation rejected'),
                 body: __('Quotation :number was returned to draft for revision.', ['number' => $quotation->quotation_number]),
                 url: route('app.quotations.show', $quotation),
@@ -780,6 +781,7 @@ class QuotationController extends Controller
             ->get()
             ->filter(fn (User $user) => $user->hasPermission('approvals'))
             ->each(fn (User $user) => $user->notify(new GenericNotification(
+                category: 'approvals',
                 title: __('Quotation awaiting approval'),
                 body: __(':amount :currency for :client', ['amount' => number_format($quotation->total, 2), 'currency' => $quotation->currency, 'client' => $quotation->displayClientName()]),
                 url: route('app.quotations.show', $quotation),

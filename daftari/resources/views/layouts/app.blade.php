@@ -481,6 +481,7 @@
                             </div>
                             <div class="border-t border-slate-50 px-4 pt-2">
                                 <a href="{{ route('app.notifications.index') }}" class="block py-1 text-center text-xs font-semibold text-brand-700 hover:underline">{{ __('View all notifications') }}</a>
+                                <a href="{{ route('app.notification-preferences.edit') }}" class="block py-1 text-center text-xs text-slate-400 hover:text-slate-600">{{ __('Notification preferences') }}</a>
                             </div>
                         </div>
                     </div>

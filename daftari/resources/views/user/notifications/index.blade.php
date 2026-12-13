@@ -8,6 +8,7 @@
         <h1 class="text-2xl font-bold text-slate-900">{{ __('Notifications') }}</h1>
         <p class="text-sm text-slate-500 mt-1">{{ __('Updates about your account, billing, and team.') }}</p>
     </div>
+    <a href="{{ route('app.notification-preferences.edit') }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Preferences') }}</a>
     @if (Auth::user()->unreadNotifications->isNotEmpty())
         <form method="POST" action="{{ route('app.notifications.read-all') }}">
             @csrf
