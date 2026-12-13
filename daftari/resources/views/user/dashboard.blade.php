@@ -10,6 +10,20 @@
             <h1 class="mt-1 text-xl font-bold text-white sm:text-2xl">{{ __('Welcome back, :name', ['name' => explode(' ', Auth::user()->name)[0]]) }}</h1>
             <p class="mt-1 text-sm text-brand-200">{{ \App\Support\PlatformFormat::date(now()) }}</p>
         </div>
+        <div x-data="{ open: false }" class="relative">
+            <button type="button" @click="open = !open" class="rounded-lg bg-white/10 px-3 py-2 text-xs font-semibold text-white hover:bg-white/20">{{ __('Customize dashboard') }}</button>
+            <form method="POST" action="{{ route('app.dashboard.preferences') }}" x-show="open" x-cloak @click.outside="open = false" class="absolute end-0 z-30 mt-2 w-64 rounded-xl border border-slate-200 bg-white p-4 text-start shadow-xl">
+                @csrf
+                <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">{{ __('Show on my dashboard') }}</p>
+                @foreach (\App\Http\Controllers\User\DashboardController::SECTIONS as $key => $label)
+                    <label class="flex items-center gap-2 py-1 text-sm text-slate-700">
+                        <input type="checkbox" name="visible[]" value="{{ $key }}" @checked(! in_array($key, $hiddenSections)) class="rounded border-slate-300 text-brand-600 focus:ring-brand-500">
+                        {{ __($label) }}
+                    </label>
+                @endforeach
+                <button class="mt-3 w-full rounded-lg bg-brand-600 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Save') }}</button>
+            </form>
+        </div>
         <div class="hidden h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/10 text-accent-300 shadow-glow sm:flex">
             @include('partials.icon', ['name' => 'dashboard', 'class' => 'h-6 w-6'])
         </div>
@@ -77,7 +91,7 @@
     </div>
 @endif
 
-<div class="grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4">
+<div class="@if (in_array('stats', $hiddenSections)) hidden @endif grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4">
     {{--
         Professional-portal design pass: this used to pull a different
         hue from the rainbow for almost every card (teal, cyan, violet,
@@ -125,7 +139,7 @@
 </div>
 
 <div class="mt-6 grid gap-5 lg:grid-cols-3">
-    <div class="rounded-2xl border border-slate-100 bg-white p-6 shadow-card lg:col-span-2">
+    <div class="@if (in_array('sales_purchases', $hiddenSections)) hidden @endif rounded-2xl border border-slate-100 bg-white p-6 shadow-card lg:col-span-2">
         <h2 class="mb-1 font-semibold text-slate-900">{{ __('Sales & Purchases') }}</h2>
         <p class="mb-4 text-sm text-slate-500">{{ __('Last 7 days.') }}</p>
         <div class="h-72">
@@ -133,7 +147,7 @@
         </div>
     </div>
 
-    <div class="rounded-2xl border border-slate-100 bg-white p-6 shadow-card">
+    <div class="@if (in_array('top_items', $hiddenSections)) hidden @endif rounded-2xl border border-slate-100 bg-white p-6 shadow-card">
         <h2 class="mb-1 font-semibold text-slate-900">{{ __('Top Selling Products') }}</h2>
         <p class="mb-4 text-sm text-slate-500">{{ __('Last 30 days.') }}</p>
         @if ($charts['topItems']->isEmpty())
@@ -147,7 +161,7 @@
 </div>
 
 <div class="mt-5 grid gap-5 lg:grid-cols-3">
-    <div class="rounded-2xl border border-slate-100 bg-white p-6 shadow-card lg:col-span-2">
+    <div class="@if (in_array('payment_flow', $hiddenSections)) hidden @endif rounded-2xl border border-slate-100 bg-white p-6 shadow-card lg:col-span-2">
         <h2 class="mb-1 font-semibold text-slate-900">{{ __('Payment Sent & Received') }}</h2>
         <p class="mb-4 text-sm text-slate-500">{{ __('Last 7 days.') }}</p>
         @if (array_sum($charts['paymentFlow']['received']) + array_sum($charts['paymentFlow']['sent']) <= 0)
@@ -159,7 +173,7 @@
         @endif
     </div>
 
-    <div class="rounded-2xl border border-slate-100 bg-white p-6 shadow-card">
+    <div class="@if (in_array('top_customers', $hiddenSections)) hidden @endif rounded-2xl border border-slate-100 bg-white p-6 shadow-card">
         <h2 class="mb-1 font-semibold text-slate-900">{{ __('Top Customers') }}</h2>
         <p class="mb-4 text-sm text-slate-500">{{ __('Last 90 days.') }}</p>
         @if ($charts['topCustomers']->isEmpty())
@@ -173,7 +187,7 @@
 </div>
 
 <div class="mt-5 grid gap-5 lg:grid-cols-2">
-    <div class="rounded-2xl border border-slate-100 bg-white p-6 shadow-card">
+    <div class="@if (in_array('payment_methods', $hiddenSections)) hidden @endif rounded-2xl border border-slate-100 bg-white p-6 shadow-card">
         <h2 class="mb-1 font-semibold text-slate-900">{{ __('Sales by Payment Method') }}</h2>
         <p class="mb-4 text-sm text-slate-500">{{ __('Last 90 days.') }}</p>
         @php($paymentLabels = ['cash' => __('Cash'), 'bank_transfer' => __('Bank transfer'), 'card' => __('Card'), 'other' => __('Other')])
@@ -197,7 +211,7 @@
         @endif
     </div>
 
-    <div class="rounded-2xl border border-slate-100 bg-white p-6 shadow-card">
+    <div class="@if (in_array('aging', $hiddenSections)) hidden @endif rounded-2xl border border-slate-100 bg-white p-6 shadow-card">
         <h2 class="mb-1 font-semibold text-slate-900">{{ __('Receivables Aging') }}</h2>
         <p class="mb-4 text-sm text-slate-500">{{ __('Outstanding invoice balances by how overdue they are.') }}</p>
         @php($agingLabels = ['current' => __('Current'), '1_30' => __('1–30 days'), '31_60' => __('31–60 days'), '61_plus' => __('61+ days')])
@@ -219,7 +233,7 @@
 </div>
 
 @if ($charts['anyModuleEnabled'])
-    <div class="mt-8 flex items-center gap-2">
+    <div class="@if (in_array('modules', $hiddenSections)) hidden @endif mt-8 flex items-center gap-2">
         <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-brand-700 to-brand-900 text-white">
             @include('partials.icon', ['name' => 'dashboard', 'class' => 'h-4 w-4'])
         </span>
@@ -420,7 +434,7 @@
     @endif
 </div>
 
-<div class="mt-5 overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-card">
+<div class="@if (in_array('recent_invoices', $hiddenSections)) hidden @endif mt-5 overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-card">
     <div class="flex items-center justify-between border-b border-slate-100 px-6 py-4">
         <h2 class="font-semibold text-slate-900">{{ __('Recent invoices') }}</h2>
         <a href="{{ route('app.invoices.create') }}" class="flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline">

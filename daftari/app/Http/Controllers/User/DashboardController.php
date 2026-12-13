@@ -31,6 +31,34 @@ use Illuminate\Support\Facades\Auth;
 
 class DashboardController extends Controller
 {
+    /** Sections a user can switch off on their own dashboard (key => label). */
+    public const SECTIONS = [
+        'stats' => 'Key figures',
+        'sales_purchases' => 'Sales & Purchases',
+        'top_items' => 'Top Selling Products',
+        'payment_flow' => 'Payment Sent & Received',
+        'top_customers' => 'Top Customers',
+        'payment_methods' => 'Sales by Payment Method',
+        'aging' => 'Receivables Aging',
+        'modules' => 'Your Modules',
+        'recent_invoices' => 'Recent invoices',
+    ];
+
+    public function savePreferences(\Illuminate\Http\Request $request)
+    {
+        $data = $request->validate([
+            'visible' => ['nullable', 'array'],
+            'visible.*' => ['string', \Illuminate\Validation\Rule::in(array_keys(self::SECTIONS))],
+        ]);
+
+        $visible = $data['visible'] ?? [];
+        $hidden = array_values(array_diff(array_keys(self::SECTIONS), $visible));
+
+        $request->user()->update(['dashboard_hidden' => $hidden ?: null]);
+
+        return redirect()->route('app.dashboard')->with('status', __('Dashboard preferences saved.'));
+    }
+
     public function index()
     {
         $company = Auth::user()->company;
@@ -165,7 +193,9 @@ class DashboardController extends Controller
             ? $custodyAccounts->sum(fn ($a) => $a->currentBalance())
             : null;
 
-        return view('user.dashboard', compact('company', 'stats', 'recentInvoices', 'aging', 'checklist', 'charts', 'vatDue', 'zatcaSlaWarning'));
+        $hiddenSections = array_values(array_intersect((array) Auth::user()->dashboard_hidden, array_keys(self::SECTIONS)));
+
+        return view('user.dashboard', compact('company', 'stats', 'recentInvoices', 'aging', 'checklist', 'charts', 'vatDue', 'zatcaSlaWarning', 'hiddenSections'));
     }
 
     /**

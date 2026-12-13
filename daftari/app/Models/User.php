@@ -40,6 +40,7 @@ class User extends Authenticatable implements MustVerifyEmailContract
         'two_factor_confirmed_at',
         'two_factor_last_totp_step',
         'notification_preferences',
+        'dashboard_hidden',
     ];
 
     protected $hidden = [
@@ -59,6 +60,7 @@ class User extends Authenticatable implements MustVerifyEmailContract
             'two_factor_recovery_codes' => 'encrypted:array',
             'two_factor_confirmed_at' => 'datetime',
             'notification_preferences' => 'array',
+            'dashboard_hidden' => 'array',
         ];
     }
 
