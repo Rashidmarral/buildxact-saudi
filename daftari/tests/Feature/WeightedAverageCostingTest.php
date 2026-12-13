@@ -82,6 +82,6 @@ class WeightedAverageCostingTest extends TestCase
 
         $this->actingAs($owner)->put(route('app.settings.update'), $base + ['inventory_costing_method' => 'weighted_average'])->assertSessionHasNoErrors();
         $this->assertSame('weighted_average', $company->fresh()->inventory_costing_method);
-        $this->put(route('app.settings.update'), $base + ['inventory_costing_method' => 'fifo'])->assertSessionHasErrors('inventory_costing_method');
+        $this->put(route('app.settings.update'), $base + ['inventory_costing_method' => 'lifo'])->assertSessionHasErrors('inventory_costing_method');
     }
 }

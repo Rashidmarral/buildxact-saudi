@@ -951,6 +951,7 @@ class InvoiceController extends Controller
         DB::transaction(function () use ($invoice, $ledger) {
             if ($invoice->stock_deducted) {
                 $this->applyStock($invoice, 1);
+                app(\App\Services\Inventory\FifoCosting::class)->restore($invoice);
                 $invoice->stock_deducted = false;
             }
 

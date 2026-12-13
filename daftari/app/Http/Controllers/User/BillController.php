@@ -578,7 +578,15 @@ class BillController extends Controller
                 $line->item->update(['purchase_price' => round(($oldValue + $receivedCost) / ($onHand + $baseQuantity), 2)]);
             }
 
+            if ($direction === 1 && \App\Services\Inventory\FifoCosting::enabled($bill->company)) {
+                app(\App\Services\Inventory\FifoCosting::class)->receive($bill, $line, $line->item, $baseQuantity);
+            }
+
             $stock->increment('quantity', $baseQuantity * $direction);
+        }
+
+        if ($direction === -1) {
+            app(\App\Services\Inventory\FifoCosting::class)->voidReceipt($bill);
         }
     }
 

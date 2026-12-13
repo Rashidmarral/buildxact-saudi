@@ -329,8 +329,9 @@
                     <select name="inventory_costing_method" class="rounded-lg border border-slate-200">
                         <option value="standard" @selected(old('inventory_costing_method', $company->inventory_costing_method) === 'standard')>{{ __('Standard cost (the item\'s purchase price — you update it)') }}</option>
                         <option value="weighted_average" @selected(old('inventory_costing_method', $company->inventory_costing_method) === 'weighted_average')>{{ __('Weighted average (updates automatically when a bill receives stock)') }}</option>
+                        <option value="fifo" @selected(old('inventory_costing_method', $company->inventory_costing_method) === 'fifo')>{{ __('FIFO (first in, first out — oldest purchase cost is sold first)') }}</option>
                     </select>
-                    <p class="text-xs text-slate-400">{{ __('With weighted average, each posted bill that receives stock blends its cost into the item\'s purchase price using the quantity already on hand, so cost of goods sold and stock value follow real purchase prices. It applies to bills posted from now on; it does not restate past sales.') }}</p>
+                    <p class="text-xs text-slate-400">{{ __('With weighted average, each posted bill that receives stock blends its cost into the item\'s purchase price using the quantity already on hand, so cost of goods sold and stock value follow real purchase prices. It applies to bills posted from now on; it does not restate past sales.') }} {{ __('With FIFO, each invoice uses up the oldest purchase layers first and cost of goods sold is what those units actually cost. Stock without a purchase layer (opening stock, adjustments, returns, stock from before you switched) is costed at the item\'s purchase price, which FIFO keeps at the oldest layer on hand.') }}</p>
                 </div>
                 <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-2">
                     <label class="block text-sm font-medium text-slate-700">{{ __('Overtime pay multiplier') }}</label>

@@ -37,7 +37,7 @@ class Company extends Model
      * and every existing company's (and test's) unchanged prior
      * behaviour.
      */
-    public const COSTING_METHODS = ['standard', 'weighted_average'];
+    public const COSTING_METHODS = ['standard', 'weighted_average', 'fifo'];
 
     public const ROUNDING_MODES = ['half_up', 'half_even', 'always_up', 'always_down'];
 

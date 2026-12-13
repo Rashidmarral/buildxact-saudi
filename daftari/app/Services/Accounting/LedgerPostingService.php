@@ -663,9 +663,11 @@ class LedgerPostingService
         // whatever this particular invoice's line price was.
         if ($invoice->stock_deducted) {
             $invoice->loadMissing('items.item');
-            $cogsAmount = round((float) $invoice->items
-                ->filter(fn ($line) => $line->item?->track_inventory)
-                ->sum(fn ($line) => $line->item->baseQuantityFor((float) $line->quantity, $line->unit_id) * (float) ($line->item->purchase_price ?? 0)), 2);
+            $cogsAmount = \App\Services\Inventory\FifoCosting::enabled($company)
+                ? app(\App\Services\Inventory\FifoCosting::class)->consume($invoice)
+                : round((float) $invoice->items
+                    ->filter(fn ($line) => $line->item?->track_inventory)
+                    ->sum(fn ($line) => $line->item->baseQuantityFor((float) $line->quantity, $line->unit_id) * (float) ($line->item->purchase_price ?? 0)), 2);
 
             if ($cogsAmount > 0) {
                 $cogs = $this->account($company, 'COGS_DEFAULT');
