@@ -26,6 +26,53 @@ class InventoryController extends Controller
         return view('user.inventory.stock', compact('stocks'));
     }
 
+    /**
+     * Stock that hasn't sold for N days: cash sitting on a shelf. "Sold" =
+     * on a non-draft, non-cancelled invoice line or a completed POS sale.
+     * Items first created inside the window are left out (they haven't had
+     * a fair chance to sell yet).
+     */
+    public function slowMoving(Request $request)
+    {
+        $days = in_array((int) $request->query('days'), [30, 60, 90, 180, 365], true) ? (int) $request->query('days') : 90;
+        $cutoff = now()->subDays($days)->startOfDay();
+
+        $onHand = ItemStock::query()->selectRaw('item_id, SUM(quantity) as qty')->groupBy('item_id')->pluck('qty', 'item_id');
+
+        $invoiceLast = \DB::table('invoice_items')
+            ->join('invoices', 'invoices.id', '=', 'invoice_items.invoice_id')
+            ->where('invoices.company_id', \Auth::user()->company_id)
+            ->whereNotIn('invoices.status', ['draft', 'cancelled'])
+            ->whereNull('invoices.deleted_at')
+            ->whereNotNull('invoice_items.item_id')
+            ->groupBy('invoice_items.item_id')
+            ->selectRaw('invoice_items.item_id, MAX(invoices.issue_date) as last_sold')
+            ->pluck('last_sold', 'item_id');
+
+        $posLast = \DB::table('pos_sale_items')
+            ->join('pos_sales', 'pos_sales.id', '=', 'pos_sale_items.pos_sale_id')
+            ->where('pos_sales.company_id', \Auth::user()->company_id)
+            ->where('pos_sales.status', 'completed')
+            ->whereNotNull('pos_sale_items.item_id')
+            ->groupBy('pos_sale_items.item_id')
+            ->selectRaw('pos_sale_items.item_id, MAX(pos_sales.created_at) as last_sold')
+            ->pluck('last_sold', 'item_id');
+
+        $rows = Item::where('track_inventory', true)->whereIn('id', $onHand->filter(fn ($q) => (float) $q > 0)->keys())->get()
+            ->map(function (Item $item) use ($onHand, $invoiceLast, $posLast, $cutoff) {
+                $dates = array_filter([$invoiceLast[$item->id] ?? null, $posLast[$item->id] ?? null]);
+                $last = $dates ? \Illuminate\Support\Carbon::parse(max($dates)) : null;
+                $qty = (float) $onHand[$item->id];
+
+                return ['item' => $item, 'qty' => $qty, 'value' => round($qty * (float) ($item->purchase_price ?? 0), 2), 'last_sold' => $last,
+                    'days' => $last ? (int) $last->diffInDays(now()) : null, 'is_slow' => ($last === null || $last->lt($cutoff)) && $item->created_at->lt($cutoff)];
+            })
+            ->filter(fn ($r) => $r['is_slow'])
+            ->sortByDesc('value')->values();
+
+        return view('user.inventory.slow-moving', ['rows' => $rows, 'days' => $days, 'totalValue' => $rows->sum('value')]);
+    }
+
     public function valuation()
     {
         $stocks = ItemStock::with('item', 'warehouse')
