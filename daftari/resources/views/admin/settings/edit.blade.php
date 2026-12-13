@@ -3,37 +3,85 @@
 @section('title', __('Platform settings'))
 
 @section('content')
-<div x-data="{ tab: 'general' }" class="max-w-4xl">
+<div x-data="{
+    tab: 'general',
+    valid: ['general','identity','branding','signup','maintenance','features','mail','storage','integrations','system'],
+    init() {
+        const saved = (location.hash || '').slice(1) || sessionStorage.getItem('admin.settings.tab');
+        if (saved && this.valid.includes(saved)) this.tab = saved;
+    },
+    go(key) {
+        this.tab = key;
+        sessionStorage.setItem('admin.settings.tab', key);
+        history.replaceState(null, '', '#' + key);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+}" class="max-w-6xl">
 
-    <div class="flex flex-wrap items-center gap-3 mb-6">
-        <a href="{{ route('admin.settings.payment-gateways') }}" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Payment gateways') }}</a>
-        <a href="{{ route('admin.certificates.index') }}" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Certificates & compliance documents') }}</a>
-        <a href="{{ route('admin.currencies.index') }}" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Currencies') }}</a>
-        <a href="{{ route('admin.backups.index') }}" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Backups') }}</a>
+    <div class="mb-6">
+        <h2 class="text-xl font-bold text-slate-900">{{ __('Platform settings') }}</h2>
+        <p class="text-sm text-slate-500 mt-1">{{ __('Defaults, identity, sign-up, email, storage and system tools for the whole platform.') }}</p>
     </div>
 
-    <div class="flex gap-1 border-b border-slate-200 mb-6 overflow-x-auto">
-        @foreach ([
-            'general' => __('General'),
-            'identity' => __('Platform Identity'),
-            'branding' => __('Branding'),
-            'signup' => __('Signup'),
-            'maintenance' => __('Maintenance'),
-            'features' => __('Features'),
-            'mail' => __('Email'),
-            'storage' => __('Storage'),
-            'integrations' => __('Integrations'),
-            'system' => __('System'),
-        ] as $key => $label)
-            <button type="button" @click="tab = '{{ $key }}'"
-                :class="tab === '{{ $key }}' ? 'border-brand-600 text-brand-700' : 'border-transparent text-slate-500 hover:text-slate-700'"
-                class="whitespace-nowrap px-4 py-2.5 text-sm font-semibold border-b-2 -mb-px transition-colors">{{ $label }}</button>
-        @endforeach
-    </div>
+    <div class="flex flex-col lg:flex-row gap-8">
+    <nav class="lg:w-60 lg:shrink-0" aria-label="{{ __('Settings sections') }}">
+        <div class="lg:sticky lg:top-4 flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible pb-2 lg:pb-0">
+            <div class="hidden lg:block px-3 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400 first:pt-0">{{ __('Platform') }}</div>
+            <button type="button" @click="go('general')" :class="tab === 'general' ? 'bg-brand-50 text-brand-700 font-semibold' : 'text-slate-600 hover:bg-slate-100'" class="flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors text-start">
+                <svg class="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M10.343 3.94c.09-.542.56-.94 1.11-.94h1.093c.55 0 1.02.398 1.11.94l.149.894c.07.424.384.764.78.93.398.164.855.142 1.205-.108l.737-.527a1.125 1.125 0 011.45.12l.773.774c.39.389.44 1.002.12 1.45l-.527.737c-.25.35-.272.806-.107 1.204.165.397.505.71.93.78l.893.15c.543.09.94.56.94 1.109v1.094c0 .55-.397 1.02-.94 1.11l-.893.149c-.425.07-.765.383-.93.78-.165.398-.143.854.107 1.204l.527.738c.32.447.269 1.06-.12 1.45l-.774.773a1.125 1.125 0 01-1.449.12l-.738-.527c-.35-.25-.806-.272-1.203-.107-.397.165-.71.505-.781.929l-.149.894c-.09.542-.56.94-1.11.94h-1.094c-.55 0-1.019-.398-1.11-.94l-.148-.894c-.071-.424-.384-.764-.781-.93-.398-.164-.854-.142-1.204.108l-.738.527c-.447.32-1.06.269-1.45-.12l-.773-.774a1.125 1.125 0 01-.12-1.45l.527-.737c.25-.35.273-.806.108-1.204-.165-.397-.505-.71-.93-.78l-.894-.15c-.542-.09-.94-.56-.94-1.109v-1.094c0-.55.398-1.02.94-1.11l.894-.149c.424-.07.765-.383.93-.78.165-.398.143-.854-.107-1.204l-.527-.738a1.125 1.125 0 01.12-1.45l.773-.773a1.125 1.125 0 011.45-.12l.737.527c.35.25.807.272 1.204.107.397-.165.71-.505.78-.929l.15-.894z M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                <span>{{ __('General') }}</span>
+            </button>
+            <button type="button" @click="go('identity')" :class="tab === 'identity' ? 'bg-brand-50 text-brand-700 font-semibold' : 'text-slate-600 hover:bg-slate-100'" class="flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors text-start">
+                <svg class="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 9h3.75M15 12h3.75M15 15h3.75M4.5 19.5h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5zm6-10.125a1.875 1.875 0 11-3.75 0 1.875 1.875 0 013.75 0zm1.294 6.336a6.721 6.721 0 01-3.17.789 6.721 6.721 0 01-3.168-.789 3.376 3.376 0 016.338 0z"/></svg>
+                <span>{{ __('Platform Identity') }}</span>
+            </button>
+            <button type="button" @click="go('branding')" :class="tab === 'branding' ? 'bg-brand-50 text-brand-700 font-semibold' : 'text-slate-600 hover:bg-slate-100'" class="flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors text-start">
+                <svg class="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9.53 16.122a3 3 0 00-5.78 1.128 2.25 2.25 0 01-2.4 2.245 4.5 4.5 0 008.4-2.245c0-.399-.078-.78-.22-1.128zm0 0a15.998 15.998 0 003.388-1.62m-5.043-.025a15.994 15.994 0 011.622-3.395m3.42 3.42a15.995 15.995 0 004.764-4.648l3.876-5.814a1.151 1.151 0 00-1.597-1.597L14.146 6.32a15.996 15.996 0 00-4.649 4.763m3.42 3.42a6.776 6.776 0 00-3.42-3.42"/></svg>
+                <span>{{ __('Branding') }}</span>
+            </button>
+            <button type="button" @click="go('signup')" :class="tab === 'signup' ? 'bg-brand-50 text-brand-700 font-semibold' : 'text-slate-600 hover:bg-slate-100'" class="flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors text-start">
+                <svg class="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M18 7.5v3m0 0v3m0-3h3m-3 0h-3m-2.25-4.125a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zM3 19.235v-.11a6.375 6.375 0 0112.75 0v.109A12.318 12.318 0 019.374 21c-2.331 0-4.512-.645-6.374-1.766z"/></svg>
+                <span>{{ __('Signup') }}</span>
+            </button>
+            <button type="button" @click="go('features')" :class="tab === 'features' ? 'bg-brand-50 text-brand-700 font-semibold' : 'text-slate-600 hover:bg-slate-100'" class="flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors text-start">
+                <svg class="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/></svg>
+                <span>{{ __('Features') }}</span>
+            </button>
+            <div class="hidden lg:block px-3 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400 first:pt-0">{{ __('Operations') }}</div>
+            <button type="button" @click="go('maintenance')" :class="tab === 'maintenance' ? 'bg-brand-50 text-brand-700 font-semibold' : 'text-slate-600 hover:bg-slate-100'" class="flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors text-start">
+                <svg class="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17L17.25 21A2.652 2.652 0 0021 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766M11.42 15.17l-4.655 5.653a2.548 2.548 0 11-3.586-3.586l6.837-5.63m5.108-.233c.55-.164 1.163-.188 1.743-.14a4.5 4.5 0 004.486-6.336l-3.276 3.277a3.004 3.004 0 01-2.25-2.25l3.276-3.276a4.5 4.5 0 00-6.336 4.486c.091 1.076-.071 2.264-.904 2.95l-.102.085m-1.745 1.437L5.909 7.5H4.5L2.25 3.75l1.5-1.5L7.5 4.5v1.409l4.26 4.26m-1.745 1.437l1.745-1.437m6.615 8.206L15.75 15.75M4.867 19.125h.008v.008h-.008v-.008z"/></svg>
+                <span>{{ __('Maintenance') }}</span>
+            </button>
+            <button type="button" @click="go('system')" :class="tab === 'system' ? 'bg-brand-50 text-brand-700 font-semibold' : 'text-slate-600 hover:bg-slate-100'" class="flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors text-start">
+                <svg class="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5.25 14.25h13.5m-13.5 0a3 3 0 01-3-3m3 3a3 3 0 100 6h13.5a3 3 0 100-6m-16.5-3a3 3 0 013-3h13.5a3 3 0 013 3m-19.5 0a4.5 4.5 0 01.9-2.7L5.737 5.1a3.375 3.375 0 012.7-1.35h7.126c1.062 0 2.062.5 2.7 1.35l2.587 3.45a4.5 4.5 0 01.9 2.7m0 0a3 3 0 01-3 3m0 3h.008v.008h-.008v-.008zm0-6h.008v.008h-.008v-.008zm-3 6h.008v.008h-.008v-.008zm0-6h.008v.008h-.008v-.008z"/></svg>
+                <span>{{ __('System') }}</span>
+            </button>
+            <div class="hidden lg:block px-3 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400 first:pt-0">{{ __('Delivery') }}</div>
+            <button type="button" @click="go('mail')" :class="tab === 'mail' ? 'bg-brand-50 text-brand-700 font-semibold' : 'text-slate-600 hover:bg-slate-100'" class="flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors text-start">
+                <svg class="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75"/></svg>
+                <span>{{ __('Email') }}</span>
+            </button>
+            <button type="button" @click="go('storage')" :class="tab === 'storage' ? 'bg-brand-50 text-brand-700 font-semibold' : 'text-slate-600 hover:bg-slate-100'" class="flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors text-start">
+                <svg class="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 0v3.75m-16.5-3.75v3.75m16.5 0v3.75C20.25 16.153 16.556 18 12 18s-8.25-1.847-8.25-4.125v-3.75m16.5 0c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125"/></svg>
+                <span>{{ __('Storage') }}</span>
+            </button>
+            <button type="button" @click="go('integrations')" :class="tab === 'integrations' ? 'bg-brand-50 text-brand-700 font-semibold' : 'text-slate-600 hover:bg-slate-100'" class="flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors text-start">
+                <svg class="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244"/></svg>
+                <span>{{ __('Integrations') }}</span>
+            </button>
+            <div class="hidden lg:block px-3 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{{ __('Related') }}</div>
+            <a href="{{ route('admin.settings.payment-gateways') }}" class="flex items-center justify-between gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100">{{ __('Payment gateways') }} <span class="text-slate-300">&rsaquo;</span></a>
+            <a href="{{ route('admin.certificates.index') }}" class="flex items-center justify-between gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100">{{ __('Certificates & compliance documents') }} <span class="text-slate-300">&rsaquo;</span></a>
+            <a href="{{ route('admin.currencies.index') }}" class="flex items-center justify-between gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100">{{ __('Currencies') }} <span class="text-slate-300">&rsaquo;</span></a>
+            <a href="{{ route('admin.backups.index') }}" class="flex items-center justify-between gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-100">{{ __('Backups') }} <span class="text-slate-300">&rsaquo;</span></a>
+        </div>
+    </nav>
+
+        <div class="min-w-0 flex-1 space-y-6">
 
     {{-- ============ General ============ --}}
     <div x-show="tab === 'general'" x-cloak>
-        <form method="POST" action="{{ route('admin.settings.general.update') }}" class="bg-white rounded-xl border border-slate-100 p-6 space-y-4">
+        <form method="POST" action="{{ route('admin.settings.general.update') }}" class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 space-y-4">
             @csrf
             <div>
                 <h3 class="font-semibold text-slate-900 mb-1">{{ __('General') }}</h3>
@@ -124,7 +172,7 @@
 
     {{-- ============ Platform Identity ============ --}}
     <div x-show="tab === 'identity'" x-cloak>
-        <form method="POST" action="{{ route('admin.settings.identity.update') }}" enctype="multipart/form-data" class="bg-white rounded-xl border border-slate-100 p-6 space-y-4">
+        <form method="POST" action="{{ route('admin.settings.identity.update') }}" enctype="multipart/form-data" class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 space-y-4">
             @csrf
             <div>
                 <h3 class="font-semibold text-slate-900 mb-1">{{ __('Platform Identity') }}</h3>
@@ -258,7 +306,7 @@
 
     {{-- ============ Branding ============ --}}
     <div x-show="tab === 'branding'" x-cloak>
-        <form method="POST" action="{{ route('admin.settings.branding') }}" enctype="multipart/form-data" class="bg-white rounded-xl border border-slate-100 p-6 space-y-4">
+        <form method="POST" action="{{ route('admin.settings.branding') }}" enctype="multipart/form-data" class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 space-y-4">
             @csrf
             <div>
                 <h3 class="font-semibold text-slate-900 mb-1">{{ __('Branding') }}</h3>
@@ -332,7 +380,7 @@
 
     {{-- ============ Signup ============ --}}
     <div x-show="tab === 'signup'" x-cloak>
-        <form method="POST" action="{{ route('admin.settings.signup.update') }}" class="bg-white rounded-xl border border-slate-100 p-6 space-y-4">
+        <form method="POST" action="{{ route('admin.settings.signup.update') }}" class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 space-y-4">
             @csrf
             <div>
                 <h3 class="font-semibold text-slate-900 mb-1">{{ __('Signup') }}</h3>
@@ -406,7 +454,7 @@
 
     {{-- ============ Maintenance ============ --}}
     <div x-show="tab === 'maintenance'" x-cloak>
-        <form method="POST" action="{{ route('admin.settings.maintenance.update') }}" class="bg-white rounded-xl border border-slate-100 p-6 space-y-4">
+        <form method="POST" action="{{ route('admin.settings.maintenance.update') }}" class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 space-y-4">
             @csrf
             <div>
                 <h3 class="font-semibold text-slate-900 mb-1">{{ __('Maintenance') }}</h3>
@@ -446,7 +494,7 @@
 
     {{-- ============ Features ============ --}}
     <div x-show="tab === 'features'" x-cloak>
-        <form method="POST" action="{{ route('admin.settings.features.update') }}" class="bg-white rounded-xl border border-slate-100 p-6 space-y-4">
+        <form method="POST" action="{{ route('admin.settings.features.update') }}" class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 space-y-4">
             @csrf
             <div>
                 <h3 class="font-semibold text-slate-900 mb-1">{{ __('Features') }}</h3>
@@ -481,7 +529,7 @@
 
     {{-- ============ Email / SMTP ============ --}}
     <div x-show="tab === 'mail'" x-cloak x-data="{ enabled: {{ old('mail_smtp_enabled', $settings['mail_smtp_enabled']) ? 'true' : 'false' }} }" class="space-y-6">
-        <form method="POST" action="{{ route('admin.settings.mail.update') }}" class="bg-white rounded-xl border border-slate-100 p-6 space-y-4">
+        <form method="POST" action="{{ route('admin.settings.mail.update') }}" class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 space-y-4">
             @csrf
             <div>
                 <h3 class="font-semibold text-slate-900 mb-1">{{ __('Email') }}</h3>
@@ -552,7 +600,7 @@
 
     {{-- ============ Storage ============ --}}
     <div x-show="tab === 'storage'" x-cloak x-data="{ driver: '{{ old('storage_driver', $settings['storage_driver']) }}' }">
-        <form method="POST" action="{{ route('admin.settings.storage.update') }}" class="bg-white rounded-xl border border-slate-100 p-6 space-y-4">
+        <form method="POST" action="{{ route('admin.settings.storage.update') }}" class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 space-y-4">
             @csrf
             <div>
                 <h3 class="font-semibold text-slate-900 mb-1">{{ __('Storage') }}</h3>
@@ -608,7 +656,7 @@
 
     {{-- ============ Integrations ============ --}}
     <div x-show="tab === 'integrations'" x-cloak>
-        <form method="POST" action="{{ route('admin.settings.integrations.update') }}" class="bg-white rounded-xl border border-slate-100 p-6 space-y-4">
+        <form method="POST" action="{{ route('admin.settings.integrations.update') }}" class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 space-y-4">
             @csrf
             <div>
                 <h3 class="font-semibold text-slate-900 mb-1">{{ __('Wathq (Ministry of Commerce)') }}</h3>
@@ -647,6 +695,9 @@
                     </form>
                 @endforeach
             </div>
+        </div>
+    </div>
+
         </div>
     </div>
 </div>
