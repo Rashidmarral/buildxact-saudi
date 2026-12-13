@@ -586,6 +586,14 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::post('leave', [ConsolidationController::class, 'leave'])->name('leave');
     });
 
+    Route::middleware('permission:reports')->prefix('scheduled-reports')->name('scheduled-reports.')->group(function () {
+        $c = \App\Http\Controllers\User\ScheduledReportController::class;
+        Route::get('/', [$c, 'index'])->name('index');
+        Route::post('/', [$c, 'store'])->name('store');
+        Route::post('{scheduledReport}/toggle', [$c, 'toggle'])->name('toggle');
+        Route::post('{scheduledReport}/send', [$c, 'sendNow'])->middleware('throttle:6,1')->name('send-now');
+        Route::delete('{scheduledReport}', [$c, 'destroy'])->name('destroy');
+    });
     Route::middleware('permission:reports')->get('documents', [DocumentArchiveController::class, 'index'])->name('documents.index');
 
     Route::middleware('permission:audit')->prefix('audit')->name('audit.')->group(function () {
