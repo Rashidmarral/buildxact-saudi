@@ -47,6 +47,48 @@ class ItemController extends Controller
      * record at a time. Exports exactly the checked rows, independent of
      * the current filter.
      */
+    /**
+     * Printable sheet of barcode labels for the selected items. Posted from
+     * the items list (ids[]) and re-posted by the sheet's own settings bar
+     * (copies, columns, what to show). An item prints its barcode, else its
+     * SKU; items with neither are listed as skipped rather than silently
+     * dropped. Capped so a runaway copies value can't build a huge page.
+     */
+    public function labels(Request $request)
+    {
+        $ids = $this->validatedBulkIds($request);
+        $opts = $request->validate([
+            'copies' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'columns' => ['nullable', 'integer', 'min:1', 'max:6'],
+            'show_name' => ['nullable', 'boolean'],
+            'show_price' => ['nullable', 'boolean'],
+        ]);
+        $settings = [
+            'copies' => (int) ($opts['copies'] ?? 1),
+            'columns' => (int) ($opts['columns'] ?? 3),
+            'show_name' => $request->has('copies') ? $request->boolean('show_name') : true,
+            'show_price' => $request->boolean('show_price'),
+        ];
+
+        $labels = collect();
+        $skipped = collect();
+        foreach (Item::whereIn('id', $ids)->orderBy('name')->get() as $item) {
+            $code = trim((string) ($item->barcode ?: $item->sku));
+            if (! \App\Support\Code128Svg::canEncode($code)) {
+                $skipped->push($item);
+
+                continue;
+            }
+            $labels->push(['item' => $item, 'code' => $code]);
+        }
+
+        if ($labels->count() * $settings['copies'] > 1000) {
+            return back()->with('error', __('That would print more than 1,000 labels. Select fewer items or fewer copies.'));
+        }
+
+        return view('user.items.labels', ['labels' => $labels, 'skipped' => $skipped, 'ids' => $ids, 'settings' => $settings]);
+    }
+
     public function bulkExport(Request $request)
     {
         $ids = $this->validatedBulkIds($request);

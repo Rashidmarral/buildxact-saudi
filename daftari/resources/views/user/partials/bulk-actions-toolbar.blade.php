@@ -19,6 +19,9 @@
 <div x-show="selected.length > 0" x-cloak class="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-brand-200 bg-brand-50 px-4 py-2 text-sm">
     <span class="font-medium text-brand-800" x-text="selected.length + ' {{ __('selected') }}'"></span>
     <button type="submit" form="{{ $formId }}" formaction="{{ $exportRoute }}" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-slate-300">{{ __('Export selected (CSV)') }}</button>
+    @isset($labelsRoute)
+        <button type="submit" form="{{ $formId }}" formaction="{{ $labelsRoute }}" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-slate-300">{{ __('Print barcode labels') }}</button>
+    @endisset
     @isset($destroyRoute)
         <button type="submit" form="{{ $formId }}" formaction="{{ $destroyRoute }}" data-confirm="{{ $destroyConfirm }}" class="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50">{{ $destroyLabel }}</button>
     @endisset
