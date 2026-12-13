@@ -822,6 +822,9 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
     Route::middleware('permission:inventory')->group(function () {
         Route::resource('warehouses', WarehouseController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::post('warehouses/{warehouse}/make-default', [WarehouseController::class, 'makeDefault'])->name('warehouses.make-default');
+        Route::get('opening-stock-import', [\App\Http\Controllers\User\OpeningStockImportController::class, 'show'])->name('opening-stock.import');
+        Route::post('opening-stock-import', [\App\Http\Controllers\User\OpeningStockImportController::class, 'import'])->name('opening-stock.import.store');
+        Route::get('opening-stock-import/template', [\App\Http\Controllers\User\OpeningStockImportController::class, 'template'])->name('opening-stock.import.template');
         Route::resource('stock-adjustments', StockAdjustmentController::class)->only(['index', 'store']);
         Route::post('stock-adjustments/{stockAdjustment}/revoke', [StockAdjustmentController::class, 'revoke'])->name('stock-adjustments.revoke');
         Route::get('physical-counts', [PhysicalCountController::class, 'index'])->name('physical-counts.index');
@@ -837,6 +840,9 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
     });
 
     Route::middleware(['permission:payroll', 'module:payroll'])->group(function () {
+        Route::get('employees-import', [\App\Http\Controllers\User\EmployeeImportController::class, 'show'])->name('employees.import');
+        Route::post('employees-import', [\App\Http\Controllers\User\EmployeeImportController::class, 'import'])->name('employees.import.store');
+        Route::get('employees-import/template', [\App\Http\Controllers\User\EmployeeImportController::class, 'template'])->name('employees.import.template');
         Route::get('employees/end-of-service-estimate', [EmployeeController::class, 'endOfServiceEstimate'])->name('employees.end-of-service-estimate');
         Route::resource('employees', EmployeeController::class)->except(['show']);
         Route::post('employees/{employee}/terminate', [EmployeeController::class, 'terminate'])->name('employees.terminate');

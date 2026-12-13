@@ -11,7 +11,10 @@
         <p class="text-sm text-slate-500 mt-1">{{ __('Correct counted stock quantities') }}</p>
     </div>
     @if ($canAdjust)
+        <div class="flex items-center gap-2">
+        <a href="{{ route('app.opening-stock.import') }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Import opening stock') }}</a>
         <button type="button" onclick="document.getElementById('adjust-modal').showModal()" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('+ Record adjustment') }}</button>
+        </div>
     @else
         <a href="{{ route('app.items.index') }}" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Go to Items') }}</a>
     @endif
