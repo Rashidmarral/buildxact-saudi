@@ -47,4 +47,4 @@ Schedule::command('company-documents:send-expiry-reminders')->dailyAt('07:20')->
 Schedule::command('audit:detect-anomalies')->dailyAt('07:30')->withoutOverlapping();
 Schedule::command('backup:run')->dailyAt('03:00')->withoutOverlapping();
 Schedule::command('statements:send-scheduled')->dailyAt('08:10')->withoutOverlapping();
-Schedule::command('model:prune', ['--model' => [\App\Models\EmailLog::class]])->dailyAt('03:30');
+Schedule::command('model:prune', ['--model' => [\App\Models\EmailLog::class]])->dailyAt('03:30')->withoutOverlapping();
