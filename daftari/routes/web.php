@@ -827,6 +827,8 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
 
         Route::resource('payroll', PayrollRunController::class)->only(['index', 'create', 'store', 'show'])->parameters(['payroll' => 'payrollRun']);
         Route::post('payroll/{payrollRun}/items/{item}', [PayrollRunController::class, 'updateItem'])->name('payroll.items.update');
+        Route::get('nitaqat', [\App\Http\Controllers\User\NitaqatController::class, 'index'])->name('nitaqat.index');
+        Route::put('nitaqat', [\App\Http\Controllers\User\NitaqatController::class, 'update'])->name('nitaqat.update');
         Route::get('attendance', [\App\Http\Controllers\User\AttendanceController::class, 'index'])->name('attendance.index');
         Route::post('attendance', [\App\Http\Controllers\User\AttendanceController::class, 'store'])->name('attendance.store');
         Route::get('employee-loans', [\App\Http\Controllers\User\EmployeeLoanController::class, 'index'])->name('employee-loans.index');
@@ -836,6 +838,8 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
         Route::post('payroll/{payrollRun}/mark-paid', [PayrollRunController::class, 'markPaid'])->name('payroll.mark-paid');
         Route::post('payroll/{payrollRun}/cancel', [PayrollRunController::class, 'cancel'])->name('payroll.cancel');
         Route::get('payroll/{payrollRun}/wps', [PayrollRunController::class, 'downloadWps'])->name('payroll.wps');
+        Route::post('payroll/{payrollRun}/items/{item}/email-payslip', [PayrollRunController::class, 'emailPayslip'])->middleware('throttle:20,1')->name('payroll.items.email-payslip');
+        Route::post('payroll/{payrollRun}/email-payslips', [PayrollRunController::class, 'emailAllPayslips'])->middleware('throttle:10,1')->name('payroll.email-payslips');
         Route::get('payroll/{payrollRun}/items/{item}/payslip', [PayrollRunController::class, 'payslipPdf'])->middleware('throttle:pdf')->name('payroll.items.payslip');
 
         Route::get('leave-requests', [LeaveRequestController::class, 'index'])->name('leave-requests.index');

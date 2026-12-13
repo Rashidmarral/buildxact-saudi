@@ -28,6 +28,10 @@
                     <button type="submit" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">{{ __('Mark as paid') }}</button>
                 </form>
             @endif
+            <form method="POST" action="{{ route('app.payroll.email-payslips', $payrollRun) }}" data-confirm="{{ __('Email every employee on this run their payslip?') }}">
+                @csrf
+                <button type="submit" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Email all payslips') }}</button>
+            </form>
             <a href="{{ route('app.payroll.wps', $payrollRun) }}" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Download WPS file') }}</a>
         @endif
         @if (in_array($payrollRun->status, ['draft', 'approved']))
@@ -106,6 +110,9 @@
                     <td class="px-4 py-3 text-end">
                         @if ($payrollRun->status !== 'draft')
                             <a href="{{ route('app.payroll.items.payslip', [$payrollRun, $item]) }}" class="text-xs text-brand-700 hover:underline">{{ __('Payslip') }}</a>
+                            @if ($item->employee->email)
+                                <form method="POST" action="{{ route('app.payroll.items.email-payslip', [$payrollRun, $item]) }}" class="inline">@csrf<button type="submit" class="ms-2 text-xs text-brand-700 hover:underline">{{ __('Email') }}</button></form>
+                            @endif
                         @endif
                     </td>
                 </tr>

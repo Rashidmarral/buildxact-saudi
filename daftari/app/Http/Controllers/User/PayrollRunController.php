@@ -314,6 +314,61 @@ class PayrollRunController extends Controller
         ]);
     }
 
+    /** Email one employee their payslip (payroll run must be past draft). */
+    public function emailPayslip(PayrollRun $payrollRun, PayrollRunItem $item, MpdfRenderer $renderer, \App\Services\CompanyMailService $mailService)
+    {
+        abort_unless($item->payroll_run_id === $payrollRun->id, 404);
+
+        if ($payrollRun->status === 'draft') {
+            return back()->withErrors(['payslip' => __('Approve the payroll run before emailing payslips.')]);
+        }
+
+        $item->loadMissing('employee');
+        if (! $item->employee->email) {
+            return back()->withErrors(['payslip' => __(':name has no email address on file.', ['name' => $item->employee->full_name])]);
+        }
+
+        $this->sendPayslip($payrollRun, $item, $renderer, $mailService);
+
+        return back()->with('status', __('Payslip emailed to :email.', ['email' => $item->employee->email]));
+    }
+
+    /** Email every employee on the run their payslip; reports who was skipped for lack of an email. */
+    public function emailAllPayslips(PayrollRun $payrollRun, MpdfRenderer $renderer, \App\Services\CompanyMailService $mailService)
+    {
+        if ($payrollRun->status === 'draft') {
+            return back()->withErrors(['payslip' => __('Approve the payroll run before emailing payslips.')]);
+        }
+
+        $sent = 0;
+        $skipped = [];
+        foreach ($payrollRun->items()->with('employee')->get() as $item) {
+            if (! $item->employee?->email) {
+                $skipped[] = $item->employee?->full_name ?? '#'.$item->id;
+
+                continue;
+            }
+            $this->sendPayslip($payrollRun, $item, $renderer, $mailService);
+            $sent++;
+        }
+
+        $message = __(':count payslip(s) emailed.', ['count' => $sent]);
+        if ($skipped) {
+            $message .= ' '.__('Skipped (no email on file): :names.', ['names' => implode(', ', $skipped)]);
+        }
+
+        return back()->with('status', $message);
+    }
+
+    private function sendPayslip(PayrollRun $payrollRun, PayrollRunItem $item, MpdfRenderer $renderer, \App\Services\CompanyMailService $mailService): void
+    {
+        $company = $payrollRun->company;
+        $pdf = $renderer->render('user.payroll.payslip-pdf', ['payrollRun' => $payrollRun, 'item' => $item, 'company' => $company]);
+
+        $mailService->applyFor($company);
+        \Illuminate\Support\Facades\Mail::to($item->employee->email)->send(new \App\Mail\PayslipMail($item->employee, $payrollRun, $company, $pdf));
+    }
+
     /** Spread each employee's withheld loan deduction over their active loans, oldest first. */
     private function recordLoanRepayments(PayrollRun $payrollRun): void
     {

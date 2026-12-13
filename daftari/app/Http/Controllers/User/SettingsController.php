@@ -110,6 +110,8 @@ class SettingsController extends Controller
             'overtime_multiplier' => ['nullable', 'numeric', 'min:1', 'max:5'],
             'inventory_costing_method' => ['nullable', Rule::in(Company::COSTING_METHODS)],
             'late_fee_enabled' => ['nullable', 'boolean'],
+            'auto_statements_enabled' => ['nullable', 'boolean'],
+            'auto_statements_day' => ['nullable', 'integer', 'min:1', 'max:28'],
             'late_fee_type' => ['nullable', 'in:fixed,percent'],
             'late_fee_value' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
             'late_fee_grace_days' => ['nullable', 'integer', 'min:0', 'max:365'],
@@ -156,7 +158,7 @@ class SettingsController extends Controller
             $data['stamp_path'] = $request->file('stamp')->store('stamps', 'public');
         }
 
-        foreach (['late_fee_value' => 0, 'late_fee_grace_days' => 0, 'late_fee_vat_rate' => 15, 'late_fee_enabled' => false, 'late_fee_type' => 'fixed', 'price_lists_enabled' => false, 'show_payment_terms' => false, 'goods_receipts_enabled' => false, 'line_discounts_enabled' => false, 'rounding_tolerance' => 0, 'overtime_multiplier' => 1.5, 'inventory_costing_method' => 'standard'] as $key => $default) {
+        foreach (['late_fee_value' => 0, 'late_fee_grace_days' => 0, 'late_fee_vat_rate' => 15, 'late_fee_enabled' => false, 'auto_statements_enabled' => false, 'auto_statements_day' => 1, 'late_fee_type' => 'fixed', 'price_lists_enabled' => false, 'show_payment_terms' => false, 'goods_receipts_enabled' => false, 'line_discounts_enabled' => false, 'rounding_tolerance' => 0, 'overtime_multiplier' => 1.5, 'inventory_costing_method' => 'standard'] as $key => $default) {
             if (array_key_exists($key, $data) && $data[$key] === null) {
                 $data[$key] = $default;
             }

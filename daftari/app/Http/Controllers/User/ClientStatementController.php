@@ -92,22 +92,16 @@ class ClientStatementController extends Controller
     }
 
     /**
-     * "the document a company actually hands to a client chasing
-     * payment" was download-only until now — this mirrors
-     * InvoiceController::emailInvoice() exactly: same PDF, same mailable
-     * shape, same missing-email guard.
+     * The PDF + closing balance a statement email carries. Shared by the
+     * manual "email statement" button and the scheduled monthly send so
+     * both always produce the identical document.
+     *
+     * @return array{pdf: string, closingBalance: float, currency: string}
      */
-    public function email(Client $client, Request $request, MpdfRenderer $renderer, \App\Services\CompanyMailService $mailService)
+    public function buildEmailPayload(Client $client, \App\Models\Company $company, Request $request, MpdfRenderer $renderer): array
     {
-        $recipient = $client->email;
-
-        if (! $recipient) {
-            return back()->withErrors(['client' => __('This client has no email address on file. Add one on the client record first.')]);
-        }
-
         $period = $this->resolvePeriod($request);
         $project = $request->filled('project_id') ? Project::find($request->integer('project_id')) : null;
-        $company = Auth::user()->company;
         $currency = $this->resolveCurrency($request, $this->availableCurrencies($client, $company), $company);
         $data = $this->buildStatement($client, $period, $project, $currency, $company);
 
@@ -122,8 +116,28 @@ class ClientStatementController extends Controller
             'template' => $company->defaultTemplateFor('client_statement'),
         ] + $data);
 
+        return ['pdf' => $pdf, 'closingBalance' => (float) $data['closingBalance'], 'currency' => $currency];
+    }
+
+    /**
+     * "the document a company actually hands to a client chasing
+     * payment" was download-only until now — this mirrors
+     * InvoiceController::emailInvoice() exactly: same PDF, same mailable
+     * shape, same missing-email guard.
+     */
+    public function email(Client $client, Request $request, MpdfRenderer $renderer, \App\Services\CompanyMailService $mailService)
+    {
+        $recipient = $client->email;
+
+        if (! $recipient) {
+            return back()->withErrors(['client' => __('This client has no email address on file. Add one on the client record first.')]);
+        }
+
+        $company = Auth::user()->company;
+        ['pdf' => $pdf, 'closingBalance' => $closingBalance, 'currency' => $currency] = $this->buildEmailPayload($client, $company, $request, $renderer);
+
         $mailService->applyFor($company);
-        Mail::to($recipient)->send(new StatementMail($client, $company, $data['closingBalance'], $pdf, $currency));
+        Mail::to($recipient)->send(new StatementMail($client, $company, $closingBalance, $pdf, $currency));
 
         return back()->with('status', __('Statement emailed to :email.', ['email' => $recipient]));
     }

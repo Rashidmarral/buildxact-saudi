@@ -5947,5 +5947,21 @@
     "Delete this saved view?": "حذف هذا العرض المحفوظ؟",
     "Saved view deleted.": "تم حذف العرض المحفوظ.",
     "Views can only be saved on list pages.": "يمكن حفظ العروض في صفحات القوائم فقط.",
-    "Apply at least one filter or search before saving a view.": "طبّق فلتراً أو بحثاً واحداً على الأقل قبل حفظ العرض."
+    "Apply at least one filter or search before saving a view.": "طبّق فلتراً أو بحثاً واحداً على الأقل قبل حفظ العرض.",
+    "Saudization (Nitaqat)": "التوطين (نطاقات)",
+    "Saudization %": "نسبة التوطين",
+    "Active employees": "الموظفون النشطون",
+    "Band thresholds (minimum Saudi %)": "حدود النطاقات (الحد الأدنى لنسبة السعوديين)",
+    "Save thresholds": "حفظ الحدود",
+    "Nitaqat thresholds saved.": "تم حفظ حدود نطاقات.",
+    "Low green": "أخضر منخفض",
+    "Mid green": "أخضر متوسط",
+    "High green": "أخضر مرتفع",
+    "Platinum": "بلاتيني",
+    "Email all payslips": "إرسال جميع قسائم الرواتب بالبريد",
+    "Email every employee on this run their payslip?": "إرسال قسيمة الراتب بالبريد لكل موظف في هذه الدورة؟",
+    "Approve the payroll run before emailing payslips.": "اعتمد دورة الرواتب قبل إرسال القسائم بالبريد.",
+    "Email monthly statements automatically to clients who owe money": "إرسال كشوف الحساب الشهرية تلقائياً للعملاء الذين عليهم مستحقات",
+    "Send on day": "الإرسال في اليوم",
+    "of each month (clients need an email on file)": "من كل شهر (يلزم وجود بريد إلكتروني للعميل)"
 }

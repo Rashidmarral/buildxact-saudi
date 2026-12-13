@@ -46,3 +46,4 @@ Schedule::command('machinery:send-expiry-reminders')->dailyAt('07:15')->withoutO
 Schedule::command('company-documents:send-expiry-reminders')->dailyAt('07:20')->withoutOverlapping();
 Schedule::command('audit:detect-anomalies')->dailyAt('07:30')->withoutOverlapping();
 Schedule::command('backup:run')->dailyAt('03:00')->withoutOverlapping();
+Schedule::command('statements:send-scheduled')->dailyAt('08:10')->withoutOverlapping();
