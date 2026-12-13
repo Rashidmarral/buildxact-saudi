@@ -46,6 +46,31 @@ class PurchaseOrderItem extends Model
             ->sum('quantity');
     }
 
+    public function goodsReceiptItems(): HasMany
+    {
+        return $this->hasMany(GoodsReceiptItem::class);
+    }
+
+    /** Quantity received on non-void goods receipts. */
+    public function receivedQuantity(): float
+    {
+        return (float) $this->goodsReceiptItems()
+            ->whereHas('goodsReceipt', fn ($q) => $q->where('status', '!=', 'void'))
+            ->sum('quantity');
+    }
+
+    /** Ordered quantity not yet received. */
+    public function receivableQuantity(): float
+    {
+        return max(0, round((float) $this->quantity - $this->receivedQuantity(), 2));
+    }
+
+    /** Received but not yet billed — the most a bill may cover under 3-way matching. */
+    public function billableReceivedQuantity(): float
+    {
+        return max(0, round($this->receivedQuantity() - $this->billedQuantity(), 2));
+    }
+
     public function remainingQuantity(): float
     {
         return max(0, round((float) $this->quantity - $this->billedQuantity(), 2));

@@ -98,6 +98,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'feature' => EnsurePlanFeature::class,
             'module' => EnsureModuleEnabled::class,
             'price_lists_enabled' => \App\Http\Middleware\EnsurePriceListsEnabled::class,
+            'goods_receipts_enabled' => \App\Http\Middleware\EnsureGoodsReceiptsEnabled::class,
             'registration.open' => EnsureRegistrationOpen::class,
             'phone.verified' => EnsurePhoneVerified::class,
             'abilities' => CheckAbilities::class,

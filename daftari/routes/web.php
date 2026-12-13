@@ -149,6 +149,7 @@ use App\Http\Controllers\User\ProjectSiteDiaryEntryController;
 use App\Http\Controllers\User\ProjectTaskController;
 use App\Http\Controllers\User\ProjectTimesheetController;
 use App\Http\Controllers\User\ProjectWorkOrderController;
+use App\Http\Controllers\User\GoodsReceiptController;
 use App\Http\Controllers\User\PurchaseOrderController;
 use App\Http\Controllers\User\PurchaseRequisitionController;
 use App\Http\Controllers\User\PurchaseReturnController;
@@ -765,6 +766,13 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
             Route::post('purchase-orders/{purchaseOrder}/void', [PurchaseOrderController::class, 'void'])->name('purchase-orders.void');
             Route::get('purchase-orders/{purchaseOrder}/bill', [PurchaseOrderController::class, 'billForm'])->name('purchase-orders.bill-form');
             Route::post('purchase-orders/{purchaseOrder}/bill', [PurchaseOrderController::class, 'storeBill'])->name('purchase-orders.bill-store');
+            Route::middleware('goods_receipts_enabled')->group(function () {
+                Route::get('goods-receipts', [GoodsReceiptController::class, 'index'])->name('goods-receipts.index');
+                Route::get('purchase-orders/{purchaseOrder}/receive', [GoodsReceiptController::class, 'create'])->name('goods-receipts.create');
+                Route::post('purchase-orders/{purchaseOrder}/receive', [GoodsReceiptController::class, 'store'])->name('goods-receipts.store');
+                Route::get('goods-receipts/{goodsReceipt}', [GoodsReceiptController::class, 'show'])->name('goods-receipts.show');
+                Route::post('goods-receipts/{goodsReceipt}/void', [GoodsReceiptController::class, 'void'])->name('goods-receipts.void');
+            });
             Route::post('purchase-orders/{purchaseOrder}/attachments', [PurchaseOrderController::class, 'storeAttachment'])->name('purchase-orders.attachments.store');
             Route::delete('purchase-orders/{purchaseOrder}/attachments/{attachment}', [PurchaseOrderController::class, 'destroyAttachment'])->name('purchase-orders.attachments.destroy');
             Route::get('purchase-orders/{purchaseOrder}/pdf', [PurchaseOrderController::class, 'downloadPdf'])->middleware('throttle:pdf')->name('purchase-orders.pdf');

@@ -60,6 +60,11 @@ class PurchaseOrder extends Model
         return $this->belongsTo(Bill::class, 'converted_bill_id');
     }
 
+    public function goodsReceipts(): HasMany
+    {
+        return $this->hasMany(GoodsReceipt::class);
+    }
+
     public function items(): HasMany
     {
         return $this->hasMany(PurchaseOrderItem::class);

@@ -423,6 +423,12 @@ class PurchaseOrderController extends Controller
             if (! $poItem || (float) $row['quantity'] - $poItem->remainingQuantity() > 0.01) {
                 return back()->withErrors(['items' => __('One or more lines bill more than the remaining ordered quantity.')])->withInput();
             }
+
+            // 3-way match: with goods receipts on, a bill may only cover goods
+            // that have actually been received and not yet billed.
+            if (Auth::user()->company->goods_receipts_enabled && (float) $row['quantity'] - $poItem->billableReceivedQuantity() > 0.01) {
+                return back()->withErrors(['items' => __('One or more lines bill more than has been received. Record a goods receipt first.')])->withInput();
+            }
         }
 
         $bill = DB::transaction(function () use ($purchaseOrder, $data, $rows) {

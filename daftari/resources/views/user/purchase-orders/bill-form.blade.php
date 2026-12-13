@@ -50,7 +50,7 @@
 
     <div class="bg-white rounded-xl border border-slate-100 p-6">
         <h2 class="font-semibold text-slate-900 mb-1">{{ __('Lines to bill') }}</h2>
-        <p class="text-sm text-slate-500 mb-4">{{ __('Quantity is capped at what remains unbilled on each line.') }}</p>
+        <p class="text-sm text-slate-500 mb-4">{{ auth()->user()->company->goods_receipts_enabled ? __('Quantity is capped at what has been received and not yet billed on each line (3-way match).') : __('Quantity is capped at what remains unbilled on each line.') }}</p>
 
         <div class="overflow-x-auto">
             <table class="w-full text-sm">
@@ -67,7 +67,12 @@
                 </thead>
                 <tbody id="items-body">
                     @foreach ($order->items as $index => $item)
-                        @php $remaining = $item->remainingQuantity(); @endphp
+                        @php
+                            $remaining = $item->remainingQuantity();
+                            if (auth()->user()->company->goods_receipts_enabled) {
+                                $remaining = min($remaining, $item->billableReceivedQuantity());
+                            }
+                        @endphp
                         <tr class="border-b border-slate-50 last:border-0 {{ $remaining <= 0.01 ? 'opacity-40' : '' }}" data-row>
                             <td class="py-2 pe-3">
                                 {{ $item->description }}

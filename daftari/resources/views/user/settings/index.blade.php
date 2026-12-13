@@ -168,6 +168,11 @@
                     <p class="text-xs text-slate-400">{{ __('Off by default. When on, every item line gets a discount box (a fixed amount per unit or a percentage), and the PDF shows the original price, the discount and the price charged for discounted lines. Documents that already have line discounts keep working if you switch this off.') }}</p>
                 </div>
                 <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-2">
+                    <input type="hidden" name="goods_receipts_enabled" value="0">
+                    <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="goods_receipts_enabled" value="1" class="rounded border-slate-300" @checked(old('goods_receipts_enabled', $company->goods_receipts_enabled))> {{ __('Record goods receipts and match bills to them (3-way match)') }}</label>
+                    <p class="text-xs text-slate-400">{{ __('Off by default. When on, you can record what arrived against a purchase order, and a bill raised from that order can only cover goods already received. Receipts do not post to the ledger or move stock; stock still arrives when the bill is posted.') }}</p>
+                </div>
+                <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-2">
                     <input type="hidden" name="show_payment_terms" value="0">
                     <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="show_payment_terms" value="1" class="rounded border-slate-300" @checked(old('show_payment_terms', $company->show_payment_terms))> {{ __('Show a "Payment terms" selector (Net 15, Net 30, ...) on invoices') }}</label>
                     <p class="text-xs text-slate-400">{{ __('Off by default. When off, the selector is hidden and the due date still follows the client\'s payment terms, or the company default, and stays editable.') }}</p>
