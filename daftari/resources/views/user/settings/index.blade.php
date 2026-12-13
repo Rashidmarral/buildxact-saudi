@@ -374,6 +374,11 @@
                     <p class="text-xs text-slate-400">{{ __('Checked when an invoice is sent and at the POS. "Available" is the warehouse stock minus what confirmed sales orders have already promised to other customers.') }}</p>
                 </div>
                 <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-2">
+                    <input type="hidden" name="customer_po_enabled" value="0">
+                    <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="customer_po_enabled" value="1" class="rounded border-slate-300" @checked(old('customer_po_enabled', $company->customer_po_enabled))> {{ __('Use a customer PO number on invoices') }}</label>
+                    <p class="text-xs text-slate-400">{{ __('Off by default. When on, invoices get a "Customer PO number" field and it is printed on the invoice. When off, the field and the printed line are hidden.') }}</p>
+                </div>
+                <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-2">
                     <input type="hidden" name="price_lists_enabled" value="0">
                     <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="price_lists_enabled" value="1" class="rounded border-slate-300" @checked(old('price_lists_enabled', $company->price_lists_enabled))> {{ __('Use customer price lists (wholesale, VIP, ...)') }}</label>
                     <p class="text-xs text-slate-400">{{ __('Off by default. When on, an Items › Price Lists page appears, clients can be assigned a list, and invoices and quotations default to that list\'s price for the client. Leave it off to always use standard item prices.') }}</p>

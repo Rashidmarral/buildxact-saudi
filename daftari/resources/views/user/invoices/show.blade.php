@@ -163,7 +163,7 @@
         'bank_account' => $invoice->bankAccount ?? $invoice->company->defaultBankAccount(),
         'salesperson' => $invoice->salesperson,
         'notes' => $invoice->notes,
-        'customer_po' => $invoice->customer_po,
+        'customer_po' => $invoice->company->customer_po_enabled ? $invoice->customer_po : null,
     ];
 @endphp
 <div class="bg-white rounded-xl border border-slate-100 p-8 print:border-0 print:shadow-none">

@@ -679,7 +679,7 @@ class Invoice extends Model
             'bank_account' => $bankAccount,
             'salesperson' => $this->salesperson,
             'notes' => $this->notes,
-            'customer_po' => $this->customer_po,
+            'customer_po' => $this->company->customer_po_enabled ? $this->customer_po : null,
         ];
 
         return [

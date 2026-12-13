@@ -563,7 +563,7 @@ class InvoiceController extends Controller
                 'currency' => $currency,
                 'exchange_rate' => $currency === $company->currency ? 1 : ($data['exchange_rate'] ?? 1),
                 'notes' => $data['notes'] ?? null,
-                'customer_po' => $data['customer_po'] ?? null,
+                'customer_po' => array_key_exists('customer_po', $data) ? $data['customer_po'] : $invoice->customer_po,
             ]);
 
             $invoice->items()->delete();
