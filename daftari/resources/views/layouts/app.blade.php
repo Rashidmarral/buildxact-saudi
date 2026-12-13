@@ -298,6 +298,7 @@
                         @include('partials.nav-subitem', ['route' => 'app.reports.income-statement-by-month', 'label' => __('Profit & Loss by Month')])
                         @include('partials.nav-subitem', ['route' => 'app.reports.expenses', 'label' => __('Expense Report')])
                         @include('partials.nav-subitem', ['route' => 'app.reports.cash-flow', 'label' => __('Cash Flow')])
+                        @include('partials.nav-subitem', ['route' => 'app.reports.financial-ratios', 'label' => __('Financial Ratios & KPIs')])
                         @include('partials.nav-subitem', ['route' => 'app.reports.trial-balance', 'label' => __('Trial Balance')])
                         @include('partials.nav-subitem', ['route' => 'app.reports.trial-balance-detailed', 'label' => __('Trial Balance (Detailed)')])
                         @include('partials.nav-subitem', ['route' => 'app.reports.general-ledger', 'label' => __('General Ledger')])
