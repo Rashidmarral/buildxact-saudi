@@ -668,6 +668,7 @@
     <div x-show="section === 'integrations'" x-cloak class="grid sm:grid-cols-2 gap-4">
         @foreach ([
             ['title' => __('API tokens'), 'desc' => __('Generate personal access tokens to use the Daftari API from your own scripts and integrations.'), 'route' => 'app.settings.api-tokens'],
+            ['title' => __('Import invoices, bills & payments'), 'desc' => __('Move open documents over from another system, with a preview before anything is saved.'), 'route' => 'app.document-import.show'],
             ['title' => __('Tags'), 'desc' => __('Manage the labels you put on clients, suppliers, items, invoices and bills.'), 'route' => 'app.tags.index'],
             ['title' => __('API documentation'), 'desc' => __('Every endpoint, its fields, authentication, rate limits and webhook signing — with copy-ready examples.'), 'route' => 'app.settings.api-docs'],
             ['title' => __('Data & privacy'), 'desc' => __('Export all company data, and answer a person\'s request to see or erase their personal data (PDPL).'), 'route' => 'app.settings.privacy'],

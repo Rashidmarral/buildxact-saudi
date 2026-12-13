@@ -343,6 +343,10 @@ Route::middleware('auth')->group(function () {
 // User panel
 Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.allowed', 'company.active', 'verified', 'phone.verified', 'demo.guard', 'impersonation.timeout'])->group(function () {
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard')->middleware('permission:dashboard');
+    Route::get('import/documents', [\App\Http\Controllers\User\DocumentImportController::class, 'show'])->name('document-import.show');
+    Route::get('import/documents/{type}/template', [\App\Http\Controllers\User\DocumentImportController::class, 'template'])->name('document-import.template');
+    Route::post('import/documents/preview', [\App\Http\Controllers\User\DocumentImportController::class, 'preview'])->middleware('throttle:20,1')->name('document-import.preview');
+    Route::post('import/documents/commit', [\App\Http\Controllers\User\DocumentImportController::class, 'commit'])->middleware('throttle:10,1')->name('document-import.commit');
     Route::get('tags', [\App\Http\Controllers\User\TagController::class, 'index'])->name('tags.index');
     Route::post('tags/sync/{type}/{id}', [\App\Http\Controllers\User\TagController::class, 'sync'])->name('tags.sync');
     Route::put('tags/{tag}', [\App\Http\Controllers\User\TagController::class, 'update'])->name('tags.update');

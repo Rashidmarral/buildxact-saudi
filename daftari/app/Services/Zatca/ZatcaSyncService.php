@@ -139,6 +139,7 @@ class ZatcaSyncService
         return Invoice::where('company_id', $company->id)
             ->where('currency', $company->currency)
             ->whereNotIn('status', ['draft', 'cancelled'])
+            ->where('is_imported', false)
             ->when(! $company->zatca_sync_b2b, fn ($q) => $q->where('type', '!=', 'standard'))
             ->when(! $company->zatca_sync_b2c, fn ($q) => $q->where('type', '!=', 'simplified'))
             ->whereDoesntHave('zatcaInvoiceLogs', fn ($q) => $q->whereIn('status', ['cleared', 'reported']))
@@ -354,6 +355,15 @@ class ZatcaSyncService
 
     private function rejectUnsubmittable(Invoice $invoice): ?ZatcaInvoiceLog
     {
+        if ($invoice->is_imported) {
+            return new ZatcaInvoiceLog([
+                'company_id' => $invoice->company_id,
+                'invoice_id' => $invoice->id,
+                'status' => 'failed',
+                'error_message' => __('This invoice was imported from another system, where it was already issued. It is not submitted to ZATCA from here.'),
+            ]);
+        }
+
         if (in_array($invoice->status, ['draft', 'cancelled'], true)) {
             return new ZatcaInvoiceLog([
                 'company_id' => $invoice->company_id,
