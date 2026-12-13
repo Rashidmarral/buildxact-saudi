@@ -1188,6 +1188,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
         Route::post('settings/sms', [SmsSettingsController::class, 'update'])->name('settings.sms.update');
         Route::post('settings/sms/test', [SmsSettingsController::class, 'test'])->name('settings.sms.test');
 
+        Route::get('settings/email-history', [\App\Http\Controllers\User\EmailHistoryController::class, 'index'])->name('settings.email-history');
         Route::get('settings/mail', [MailSettingsController::class, 'show'])->name('settings.mail');
         Route::post('settings/mail', [MailSettingsController::class, 'update'])->name('settings.mail.update');
         Route::post('settings/mail/test', [MailSettingsController::class, 'test'])->name('settings.mail.test');
