@@ -357,6 +357,13 @@
                     <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="show_payment_terms" value="1" class="rounded border-slate-300" @checked(old('show_payment_terms', $company->show_payment_terms))> {{ __('Show a "Payment terms" selector (Net 15, Net 30, ...) on invoices') }}</label>
                     <p class="text-xs text-slate-400">{{ __('Off by default. When off, the selector is hidden and the due date still follows the client\'s payment terms, or the company default, and stays editable.') }}</p>
                 </div>
+                @if (auth()->user()->isOwner())
+                <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-2">
+                    <label class="block text-sm font-medium text-slate-700">{{ __('Allowed sign-in IP addresses') }}</label>
+                    <textarea name="ip_allowlist" rows="3" dir="ltr" placeholder="203.0.113.7&#10;10.1.0.0/16" class="w-full rounded-lg border border-slate-200 font-mono text-sm">{{ old('ip_allowlist', $company->ip_allowlist) }}</textarea>
+                    <p class="text-xs text-slate-400">{{ __('One IP address or range per line. Leave empty to allow sign-in from anywhere. When set, every user of this company must sign in from a listed address, and sessions from other addresses are ended. Your own current address is :ip — it must be on the list.', ['ip' => request()->ip()]) }}</p>
+                </div>
+                @endif
                 <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-2">
                     <label class="block text-sm font-medium text-slate-700">{{ __('Overselling control') }}</label>
                     <select name="stock_control" class="rounded-lg border border-slate-200">

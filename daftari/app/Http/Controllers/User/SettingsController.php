@@ -104,6 +104,17 @@ class SettingsController extends Controller
             'default_payment_terms_days' => ['nullable', 'integer', 'min:0', 'max:365'],
             'price_lists_enabled' => ['nullable', 'boolean'],
             'stock_control' => ['nullable', 'in:off,warn,block'],
+            'ip_allowlist' => ['nullable', 'string', 'max:2000', function ($attribute, $value, $fail) use ($request) {
+                if (! Auth::user()->isOwner()) {
+                    return;
+                }
+                if ($bad = \App\Support\IpAllowlist::invalid($value)) {
+                    $fail(__('Not a valid IP address or range: :list', ['list' => implode(', ', $bad)]));
+                } elseif (! \App\Support\IpAllowlist::allows($value, (string) $request->ip())) {
+                    // Saving a list that excludes the saver would lock the owner out on the next click.
+                    $fail(__('Your current address (:ip) is not in this list — add it first, or you would lock yourself out.', ['ip' => $request->ip()]));
+                }
+            }],
             'show_payment_terms' => ['nullable', 'boolean'],
             'goods_receipts_enabled' => ['nullable', 'boolean'],
             'line_discounts_enabled' => ['nullable', 'boolean'],
@@ -164,6 +175,14 @@ class SettingsController extends Controller
             if (array_key_exists($key, $data) && $data[$key] === null) {
                 $data[$key] = $default;
             }
+        }
+
+        // Only the owner may change who can sign in — anyone else with the
+        // Settings permission could otherwise lock the owner out.
+        if (! Auth::user()->isOwner()) {
+            unset($data['ip_allowlist']);
+        } elseif (array_key_exists('ip_allowlist', $data)) {
+            $data['ip_allowlist'] = implode("\n", \App\Support\IpAllowlist::entries($data['ip_allowlist'])) ?: null;
         }
 
         $company->update($data);

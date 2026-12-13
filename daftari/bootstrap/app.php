@@ -89,6 +89,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => EnsureRole::class,
             'company.active' => EnsureCompanyActive::class,
+            'ip.allowed' => \App\Http\Middleware\EnsureIpAllowed::class,
             'api.company.active' => EnsureApiCompanyActive::class,
             'api.feature' => EnsureApiFeatureEnabled::class,
             'company.member' => EnsureUserBelongsToCompany::class,

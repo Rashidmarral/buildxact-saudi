@@ -341,7 +341,7 @@ Route::middleware('auth')->group(function () {
 });
 
 // User panel
-Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'company.active', 'verified', 'phone.verified', 'demo.guard', 'impersonation.timeout'])->group(function () {
+Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.allowed', 'company.active', 'verified', 'phone.verified', 'demo.guard', 'impersonation.timeout'])->group(function () {
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard')->middleware('permission:dashboard');
 
     Route::get('search', [GlobalSearchController::class, 'search'])->name('search');
