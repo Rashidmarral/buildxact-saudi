@@ -1,9 +1,13 @@
 @component('mail::message')
 # {{ __('Statement of Account') }}
 
+@if (! empty($customBody))
+{!! $customBody !!}
+@else
 {{ __('Dear :name,', ['name' => $client->name]) }}
 
 {{ __('Please find attached your statement of account from :company.', ['company' => $company->name]) }}
+@endif
 
 @component('mail::table')
 | | |

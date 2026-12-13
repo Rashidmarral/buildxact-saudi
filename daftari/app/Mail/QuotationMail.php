@@ -4,6 +4,8 @@ namespace App\Mail;
 
 use App\Mail\Concerns\AppliesTenantMailConfig;
 use App\Models\Quotation;
+use App\Services\EmailTemplateService;
+use App\Support\Money;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
@@ -39,7 +41,7 @@ class QuotationMail extends Mailable implements ShouldQueue
 
         return new Envelope(
             from: new Address(config('mail.from.address'), $company->name),
-            subject: __(':type :number from :company', ['type' => $typeLabel, 'number' => $this->quotation->quotation_number, 'company' => $company->name]),
+            subject: $this->customTemplate()['subject'] ?? __(':type :number from :company', ['type' => $typeLabel, 'number' => $this->quotation->quotation_number, 'company' => $company->name]),
         );
     }
 
@@ -52,8 +54,24 @@ class QuotationMail extends Mailable implements ShouldQueue
                 'company' => $this->quotation->company,
                 'client' => $this->quotation->client,
                 'typeLabel' => $this->quotation->type === 'proforma' ? __('Proforma Invoice') : __('Quotation'),
+                'customBody' => $this->customTemplate()['body'] ?? null,
             ],
         );
+    }
+
+    private function customTemplate(): ?array
+    {
+        $q = $this->quotation;
+
+        return app(EmailTemplateService::class)->render($q->company, 'quotation', [
+            'client_name' => $q->client?->name,
+            'company_name' => $q->company->name,
+            'document_type' => $q->type === 'proforma' ? __('Proforma Invoice') : __('Quotation'),
+            'quotation_number' => $q->quotation_number,
+            'issue_date' => $q->issue_date?->format('Y-m-d'),
+            'expiry_date' => $q->expiry_date?->format('Y-m-d'),
+            'total' => Money::format($q->total),
+        ]);
     }
 
     public function attachments(): array

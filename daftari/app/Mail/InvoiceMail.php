@@ -4,6 +4,8 @@ namespace App\Mail;
 
 use App\Mail\Concerns\AppliesTenantMailConfig;
 use App\Models\Invoice;
+use App\Services\EmailTemplateService;
+use App\Support\Money;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
@@ -43,7 +45,7 @@ class InvoiceMail extends Mailable implements ShouldQueue
 
         return new Envelope(
             from: new Address(config('mail.from.address'), $company->name),
-            subject: __('Invoice :number from :company', ['number' => $this->invoice->invoice_number, 'company' => $company->name]),
+            subject: $this->customTemplate()['subject'] ?? __('Invoice :number from :company', ['number' => $this->invoice->invoice_number, 'company' => $company->name]),
         );
     }
 
@@ -55,8 +57,24 @@ class InvoiceMail extends Mailable implements ShouldQueue
                 'invoice' => $this->invoice,
                 'company' => $this->invoice->company,
                 'client' => $this->invoice->client,
+                'customBody' => $this->customTemplate()['body'] ?? null,
             ],
         );
+    }
+
+    private function customTemplate(): ?array
+    {
+        $invoice = $this->invoice;
+
+        return app(EmailTemplateService::class)->render($invoice->company, 'invoice', [
+            'client_name' => $invoice->client?->name,
+            'company_name' => $invoice->company->name,
+            'invoice_number' => $invoice->invoice_number,
+            'issue_date' => $invoice->issue_date?->format('Y-m-d'),
+            'due_date' => $invoice->due_date?->format('Y-m-d'),
+            'total' => Money::format($invoice->total),
+            'balance_due' => Money::format(abs($invoice->balanceDue())),
+        ]);
     }
 
     public function attachments(): array

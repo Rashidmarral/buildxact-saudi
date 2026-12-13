@@ -5,6 +5,8 @@ namespace App\Mail;
 use App\Mail\Concerns\AppliesTenantMailConfig;
 use App\Models\Client;
 use App\Models\Company;
+use App\Services\EmailTemplateService;
+use App\Support\Money;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
@@ -46,7 +48,7 @@ class StatementMail extends Mailable implements ShouldQueue
 
         return new Envelope(
             from: new Address(config('mail.from.address'), $this->company->name),
-            subject: __('Statement of Account from :company', ['company' => $this->company->name]),
+            subject: $this->customTemplate()['subject'] ?? __('Statement of Account from :company', ['company' => $this->company->name]),
         );
     }
 
@@ -59,8 +61,18 @@ class StatementMail extends Mailable implements ShouldQueue
                 'company' => $this->company,
                 'closingBalance' => $this->closingBalance,
                 'currency' => $this->currency ?? $this->company->currency,
+                'customBody' => $this->customTemplate()['body'] ?? null,
             ],
         );
+    }
+
+    private function customTemplate(): ?array
+    {
+        return app(EmailTemplateService::class)->render($this->company, 'statement', [
+            'client_name' => $this->client->name,
+            'company_name' => $this->company->name,
+            'balance' => Money::format(abs($this->closingBalance), $this->currency ?? $this->company->currency),
+        ]);
     }
 
     public function attachments(): array

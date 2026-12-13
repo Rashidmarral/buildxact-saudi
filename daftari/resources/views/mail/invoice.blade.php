@@ -1,9 +1,13 @@
 @component('mail::message')
 # {{ __('Invoice :number', ['number' => $invoice->invoice_number]) }}
 
+@if (! empty($customBody))
+{!! $customBody !!}
+@else
 {{ __('Dear :name,', ['name' => $client->name]) }}
 
 {{ __('Please find attached invoice :number from :company.', ['number' => $invoice->invoice_number, 'company' => $company->name]) }}
+@endif
 
 @component('mail::table')
 | | |

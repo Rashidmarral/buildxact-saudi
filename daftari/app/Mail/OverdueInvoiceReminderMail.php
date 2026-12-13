@@ -4,6 +4,8 @@ namespace App\Mail;
 
 use App\Mail\Concerns\AppliesTenantMailConfig;
 use App\Models\Invoice;
+use App\Services\EmailTemplateService;
+use App\Support\Money;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
@@ -43,7 +45,7 @@ class OverdueInvoiceReminderMail extends Mailable implements ShouldQueue
 
         return new Envelope(
             from: new Address(config('mail.from.address'), $company->name),
-            subject: $subjects[$this->tier] ?? $subjects[1],
+            subject: $this->customTemplate()['subject'] ?? ($subjects[$this->tier] ?? $subjects[1]),
         );
     }
 
@@ -57,7 +59,25 @@ class OverdueInvoiceReminderMail extends Mailable implements ShouldQueue
                 'client' => $this->invoice->client,
                 'tier' => $this->tier,
                 'daysOverdue' => $this->invoice->daysOverdue(),
+                'customBody' => $this->customTemplate()['body'] ?? null,
             ],
         );
+    }
+
+    private function customTemplate(): ?array
+    {
+        $invoice = $this->invoice;
+        $key = 'reminder_'.min(3, max(1, $this->tier));
+
+        return app(EmailTemplateService::class)->render($invoice->company, $key, [
+            'client_name' => $invoice->client?->name,
+            'company_name' => $invoice->company->name,
+            'invoice_number' => $invoice->invoice_number,
+            'issue_date' => $invoice->issue_date?->format('Y-m-d'),
+            'due_date' => $invoice->due_date?->format('Y-m-d'),
+            'total' => Money::format($invoice->total),
+            'balance_due' => Money::format(abs($invoice->balanceDue())),
+            'days_overdue' => $invoice->daysOverdue(),
+        ]);
     }
 }

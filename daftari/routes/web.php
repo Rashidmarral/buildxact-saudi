@@ -149,6 +149,7 @@ use App\Http\Controllers\User\ProjectSiteDiaryEntryController;
 use App\Http\Controllers\User\ProjectTaskController;
 use App\Http\Controllers\User\ProjectTimesheetController;
 use App\Http\Controllers\User\ProjectWorkOrderController;
+use App\Http\Controllers\User\EmailTemplateController;
 use App\Http\Controllers\User\GoodsReceiptController;
 use App\Http\Controllers\User\PurchaseOrderController;
 use App\Http\Controllers\User\PurchaseRequisitionController;
@@ -1111,6 +1112,9 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
         Route::get('roles/{role}', [RoleController::class, 'show'])->name('roles.show');
     });
 
+    Route::get('email-templates', [EmailTemplateController::class, 'index'])->name('email-templates.index')->middleware('permission:settings');
+    Route::put('email-templates/{key}', [EmailTemplateController::class, 'update'])->name('email-templates.update')->middleware('permission:settings');
+    Route::delete('email-templates/{key}', [EmailTemplateController::class, 'reset'])->name('email-templates.reset')->middleware('permission:settings');
     Route::put('settings', [SettingsController::class, 'update'])->name('settings.update')->middleware('permission:settings');
     Route::get('settings', [SettingsController::class, 'index'])->name('settings.index')->middleware('permission:settings');
     Route::put('settings/password', [SettingsController::class, 'updatePassword'])->name('settings.password');

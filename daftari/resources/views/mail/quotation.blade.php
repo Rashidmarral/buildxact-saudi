@@ -1,9 +1,13 @@
 @component('mail::message')
 # {{ $typeLabel }} {{ $quotation->quotation_number }}
 
+@if (! empty($customBody))
+{!! $customBody !!}
+@else
 {{ __('Dear :name,', ['name' => $client->name]) }}
 
 {{ __('Please find attached :type :number from :company.', ['type' => strtolower($typeLabel), 'number' => $quotation->quotation_number, 'company' => $company->name]) }}
+@endif
 
 @component('mail::table')
 | | |
