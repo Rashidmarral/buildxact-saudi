@@ -25,7 +25,7 @@ class SendOverdueInvoiceReminders extends Command
     protected $description = 'Email clients an escalating reminder (7/14/30 days overdue) as their invoice payment falls further behind';
 
     /** Days overdue required to reach each ladder tier. */
-    private const LADDER = [
+    public const LADDER = [
         3 => 30,
         2 => 14,
         1 => 7,
@@ -63,7 +63,7 @@ class SendOverdueInvoiceReminders extends Command
         return self::SUCCESS;
     }
 
-    private function tierFor(int $daysOverdue): ?int
+    public function tierFor(int $daysOverdue): ?int
     {
         foreach (self::LADDER as $tier => $threshold) {
             if ($daysOverdue >= $threshold) {

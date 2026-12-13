@@ -162,6 +162,79 @@ class InvoiceController extends Controller
             : __(':deleted invoice(s) deleted.', ['deleted' => $deleted]));
     }
 
+    /** Most invoices one bulk send will render and mail in a single request. */
+    private const BULK_MAIL_LIMIT = 25;
+
+    /** Emails the PDF of each selected issued invoice to its client. */
+    public function bulkEmail(Request $request, MpdfRenderer $renderer, CompanyMailService $mailService)
+    {
+        $invoices = Invoice::with('client', 'company')->whereIn('id', $this->validatedBulkIds($request))->get();
+
+        if ($invoices->count() > self::BULK_MAIL_LIMIT) {
+            return back()->withErrors(['invoice' => __('Select at most :n invoices at a time to email.', ['n' => self::BULK_MAIL_LIMIT])]);
+        }
+
+        $sent = 0;
+        $skipped = [];
+
+        foreach ($invoices as $invoice) {
+            $why = match (true) {
+                in_array($invoice->status, ['draft', 'cancelled', 'pending_approval'], true) => __('not issued'),
+                ! $invoice->client?->email => __('client has no email'),
+                $invoice->requiresZatcaClearanceBeforeDelivery() => __('not yet cleared by ZATCA'),
+                default => null,
+            };
+
+            if ($why) {
+                $skipped[] = $invoice->invoice_number.' ('.$why.')';
+
+                continue;
+            }
+
+            $mailService->applyFor($invoice->company);
+            Mail::to($invoice->client->email)->send(new InvoiceMail($invoice, $renderer->render('documents.print.pdf', $invoice->pdfData())));
+            $sent++;
+        }
+
+        AuditLog::record('invoice.bulk_email', null, __('Emailed :n invoice(s) in bulk', ['n' => $sent]));
+
+        return back()->with('status', __(':n invoice(s) emailed.', ['n' => $sent]).($skipped ? ' '.__('Skipped: :list.', ['list' => implode(', ', $skipped)]) : ''));
+    }
+
+    /** Sends a payment reminder for each selected overdue invoice, whatever its place on the automatic ladder. */
+    public function bulkRemind(Request $request, CompanyMailService $mailService)
+    {
+        $invoices = Invoice::with('client', 'company')->whereIn('id', $this->validatedBulkIds($request))->get();
+        $ladder = app(\App\Console\Commands\SendOverdueInvoiceReminders::class);
+
+        $sent = 0;
+        $skipped = [];
+
+        foreach ($invoices as $invoice) {
+            $why = match (true) {
+                ! $invoice->isOverdue() => __('not overdue'),
+                ! $invoice->client?->email => __('client has no email'),
+                default => null,
+            };
+
+            if ($why) {
+                $skipped[] = $invoice->invoice_number.' ('.$why.')';
+
+                continue;
+            }
+
+            $tier = $ladder->tierFor($invoice->daysOverdue()) ?? 1;
+            $mailService->applyFor($invoice->company);
+            Mail::to($invoice->client->email)->send(new \App\Mail\OverdueInvoiceReminderMail($invoice, $tier));
+            $invoice->update(['last_reminder_sent_at' => now(), 'last_reminder_tier' => max($tier, (int) $invoice->last_reminder_tier)]);
+            $sent++;
+        }
+
+        AuditLog::record('invoice.bulk_remind', null, __('Sent :n payment reminder(s) in bulk', ['n' => $sent]));
+
+        return back()->with('status', __(':n reminder(s) sent.', ['n' => $sent]).($skipped ? ' '.__('Skipped: :list.', ['list' => implode(', ', $skipped)]) : ''));
+    }
+
     private function validatedBulkIds(Request $request): array
     {
         return $request->validate(['ids' => ['required', 'array', 'min:1'], 'ids.*' => ['integer']])['ids'];

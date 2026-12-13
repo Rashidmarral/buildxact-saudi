@@ -22,6 +22,9 @@
     @isset($labelsRoute)
         <button type="submit" form="{{ $formId }}" formaction="{{ $labelsRoute }}" class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-slate-300">{{ __('Print barcode labels') }}</button>
     @endisset
+    @foreach (($extraActions ?? []) as $action)
+        <button type="submit" form="{{ $formId }}" formaction="{{ $action['route'] }}" @if (! empty($action['confirm'])) data-confirm="{{ $action['confirm'] }}" @endif class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-slate-300">{{ $action['label'] }}</button>
+    @endforeach
     @isset($destroyRoute)
         <button type="submit" form="{{ $formId }}" formaction="{{ $destroyRoute }}" data-confirm="{{ $destroyConfirm }}" class="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50">{{ $destroyLabel }}</button>
     @endisset

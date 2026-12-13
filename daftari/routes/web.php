@@ -416,6 +416,8 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::resource('invoices', InvoiceController::class);
         Route::post('invoices/bulk-export', [InvoiceController::class, 'bulkExport'])->name('invoices.bulk-export');
         Route::post('invoices/bulk-destroy', [InvoiceController::class, 'bulkDestroy'])->name('invoices.bulk-destroy');
+        Route::post('invoices/bulk-email', [InvoiceController::class, 'bulkEmail'])->middleware('throttle:6,1')->name('invoices.bulk-email');
+        Route::post('invoices/bulk-remind', [InvoiceController::class, 'bulkRemind'])->middleware('throttle:6,1')->name('invoices.bulk-remind');
         Route::post('invoices/{invoice}/duplicate', [InvoiceController::class, 'duplicate'])->name('invoices.duplicate');
         Route::post('invoices/{invoice}/send', [InvoiceController::class, 'send'])->name('invoices.send');
         Route::post('invoices/{invoice}/approve', [InvoiceController::class, 'approve'])->name('invoices.approve');

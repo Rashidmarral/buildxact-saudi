@@ -39,6 +39,10 @@
         @include('user.partials.bulk-actions-toolbar', [
             'formId' => 'bulk-invoices',
             'exportRoute' => route('app.invoices.bulk-export'),
+            'extraActions' => [
+                ['route' => route('app.invoices.bulk-email'), 'label' => __('Email selected'), 'confirm' => __('Email the PDF of each selected invoice to its client?')],
+                ['route' => route('app.invoices.bulk-remind'), 'label' => __('Send payment reminder'), 'confirm' => __('Send a payment reminder for each selected overdue invoice?')],
+            ],
             'destroyRoute' => route('app.invoices.bulk-destroy'),
             'destroyLabel' => __('Delete selected'),
             'destroyConfirm' => __('Delete the selected invoices? Only draft, non-ZATCA-locked invoices will be removed.'),
