@@ -697,6 +697,9 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::resource('bank-account-types', BankAccountTypeController::class)->except(['show']);
         Route::post('bank-accounts/{bankAccount}/transfer-gl-opening-balance', [BankAccountController::class, 'transferGlOpeningBalance'])->name('bank-accounts.transfer-gl-opening-balance');
         Route::get('bank-transactions', [BankAccountController::class, 'transactions'])->name('bank-transactions.index');
+        Route::get('cheques', [\App\Http\Controllers\User\ChequeRegisterController::class, 'index'])->name('cheques.index');
+        Route::post('cheques/{direction}/{voucher}/clear', [\App\Http\Controllers\User\ChequeRegisterController::class, 'clear'])->name('cheques.clear');
+        Route::post('cheques/{direction}/{voucher}/bounce', [\App\Http\Controllers\User\ChequeRegisterController::class, 'bounce'])->name('cheques.bounce');
         Route::get('cash-custody', [CashCustodyController::class, 'index'])->name('cash-custody.index');
         Route::get('cash-custody/report', [CashCustodyController::class, 'report'])->name('cash-custody.report');
         Route::get('cash-custody/report/pdf', [CashCustodyController::class, 'pdf'])->middleware('throttle:pdf')->name('cash-custody.pdf');

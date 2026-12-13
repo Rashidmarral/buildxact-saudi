@@ -25,13 +25,13 @@ class PaymentVoucher extends Model
         'party_name_ar', 'party_vat_number', 'party_phone', 'party_email', 'party_address',
         'settles_opening_balance', 'is_supplier_advance', 'is_customer_refund', 'amount', 'wht_amount', 'method', 'reference', 'notes', 'notes_ar', 'status',
         'approved_by', 'approved_at', 'rejection_reason',
-        'cheque_number', 'cheque_date', 'cheque_cleared_at',
+        'cheque_number', 'cheque_date', 'cheque_cleared_at', 'cheque_bounced_at',
     ];
 
     protected function casts(): array
     {
         return [
-            'settles_opening_balance' => 'boolean', 'is_supplier_advance' => 'boolean', 'is_customer_refund' => 'boolean','date' => 'date', 'wht_amount' => 'decimal:2', 'approved_at' => 'datetime', 'cheque_date' => 'date', 'cheque_cleared_at' => 'date'];
+            'settles_opening_balance' => 'boolean', 'is_supplier_advance' => 'boolean', 'is_customer_refund' => 'boolean','date' => 'date', 'wht_amount' => 'decimal:2', 'approved_at' => 'datetime', 'cheque_date' => 'date', 'cheque_cleared_at' => 'date', 'cheque_bounced_at' => 'date'];
     }
 
     public function isUnclearedCheque(): bool
