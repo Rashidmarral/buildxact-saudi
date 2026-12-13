@@ -7,6 +7,8 @@
     <h1 class="text-lg font-semibold text-slate-900">{{ __('API tokens') }}</h1>
     <p class="text-sm text-slate-500 mt-1">{{ __('Personal access tokens let external scripts and integrations act on your account through the Daftari API. Treat a token like a password — anyone who has it can access your data.') }}</p>
 
+    <p class="mt-2 text-sm"><a href="{{ route('app.settings.api-docs') }}" class="font-semibold text-brand-700 hover:underline">{{ __('Read the API documentation →') }}</a></p>
+
     @if ($tokens->isEmpty())
         <p class="mt-6 text-sm text-slate-400">{{ __('No API tokens yet.') }}</p>
     @else

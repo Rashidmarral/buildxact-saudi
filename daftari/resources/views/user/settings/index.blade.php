@@ -647,6 +647,7 @@
     <div x-show="section === 'integrations'" x-cloak class="grid sm:grid-cols-2 gap-4">
         @foreach ([
             ['title' => __('API tokens'), 'desc' => __('Generate personal access tokens to use the Daftari API from your own scripts and integrations.'), 'route' => 'app.settings.api-tokens'],
+            ['title' => __('API documentation'), 'desc' => __('Every endpoint, its fields, authentication, rate limits and webhook signing — with copy-ready examples.'), 'route' => 'app.settings.api-docs'],
             ['title' => __('Email history'), 'desc' => __('See which emails your company sent — invoices, statements, reminders — and to whom.'), 'route' => 'app.settings.email-history'],
             ['title' => __('Webhooks'), 'desc' => __('Notify your own systems when invoices are created, sent, or paid.'), 'route' => 'app.settings.webhooks.index'],
             ['title' => __('Payment gateways'), 'desc' => __('Let clients pay your invoices online with mada, cards, Apple Pay, or STC Pay.'), 'route' => 'app.settings.payment-gateways'],
