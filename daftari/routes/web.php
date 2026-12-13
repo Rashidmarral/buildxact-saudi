@@ -347,6 +347,8 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
     Route::get('search', [GlobalSearchController::class, 'search'])->name('search');
 
     Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::get('recycle-bin', [\App\Http\Controllers\User\RecycleBinController::class, 'index'])->name('recycle-bin.index');
+    Route::post('recycle-bin/{type}/{id}/restore', [\App\Http\Controllers\User\RecycleBinController::class, 'restore'])->whereNumber('id')->name('recycle-bin.restore');
     Route::post('saved-views', [SavedViewController::class, 'store'])->name('saved-views.store');
     Route::delete('saved-views/{savedView}', [SavedViewController::class, 'destroy'])->name('saved-views.destroy');
     Route::get('notification-preferences', [NotificationPreferenceController::class, 'edit'])->name('notification-preferences.edit');
