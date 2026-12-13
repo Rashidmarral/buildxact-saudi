@@ -3,6 +3,7 @@
 @section('title', __('Clients'))
 
 @section('content')
+@include('user.partials.saved-views')
 @php($canSeeStatements = app(\App\Services\Features\FeatureAccessService::class)->enabled(auth()->user()->company, 'client_statements'))
 <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
     <p class="text-sm text-slate-500">{{ __('Manage the clients you invoice.') }}</p>

@@ -3,6 +3,7 @@
 @section('title', __('Sales Orders'))
 
 @section('content')
+@include('user.partials.saved-views')
 <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
     <form method="GET" class="flex gap-2"><input name="q" value="{{ request('q') }}" placeholder="{{ __('Search order, PO or customer') }}" class="rounded-lg border border-slate-200 text-sm"><button class="rounded-lg border border-slate-200 px-3 py-1.5 text-sm">{{ __('Search') }}</button></form>
     <a href="{{ route('app.sales-orders.create') }}" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('+ New sales order') }}</a>

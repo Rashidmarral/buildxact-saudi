@@ -125,6 +125,7 @@ use App\Http\Controllers\User\MailSettingsController;
 use App\Http\Controllers\User\ManualJournalEntryController;
 use App\Http\Controllers\User\ModuleRequestController;
 use App\Http\Controllers\User\NotificationController;
+use App\Http\Controllers\User\SavedViewController;
 use App\Http\Controllers\User\NotificationPreferenceController;
 use App\Http\Controllers\User\OpeningBalanceController;
 use App\Http\Controllers\User\OwnerReimbursementController;
@@ -330,6 +331,8 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'compa
     Route::get('search', [GlobalSearchController::class, 'search'])->name('search');
 
     Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::post('saved-views', [SavedViewController::class, 'store'])->name('saved-views.store');
+    Route::delete('saved-views/{savedView}', [SavedViewController::class, 'destroy'])->name('saved-views.destroy');
     Route::get('notification-preferences', [NotificationPreferenceController::class, 'edit'])->name('notification-preferences.edit');
     Route::put('notification-preferences', [NotificationPreferenceController::class, 'update'])->name('notification-preferences.update');
     Route::post('notifications/{notification}/read', [NotificationController::class, 'read'])->name('notifications.read');

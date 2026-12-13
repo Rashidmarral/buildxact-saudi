@@ -5933,5 +5933,19 @@
     "Add another line": "إضافة سطر آخر",
     "No items yet": "لا توجد أصناف بعد",
     "Discount / unit": "الخصم / الوحدة",
-    "lines": "أسطر"
+    "lines": "أسطر",
+    "Notification preferences": "تفضيلات الإشعارات",
+    "Notification preferences saved.": "تم حفظ تفضيلات الإشعارات.",
+    "Preferences": "التفضيلات",
+    "Back to notifications": "العودة إلى الإشعارات",
+    "Alert type": "نوع التنبيه",
+    "In-app bell": "جرس التطبيق",
+    "Save preferences": "حفظ التفضيلات",
+    "Saved views": "العروض المحفوظة",
+    "Save current filters": "حفظ الفلاتر الحالية",
+    "View name": "اسم العرض",
+    "Delete this saved view?": "حذف هذا العرض المحفوظ؟",
+    "Saved view deleted.": "تم حذف العرض المحفوظ.",
+    "Views can only be saved on list pages.": "يمكن حفظ العروض في صفحات القوائم فقط.",
+    "Apply at least one filter or search before saving a view.": "طبّق فلتراً أو بحثاً واحداً على الأقل قبل حفظ العرض."
 }

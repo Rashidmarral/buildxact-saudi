@@ -3,6 +3,7 @@
 @section('title', __('Journals'))
 
 @section('content')
+@include('user.partials.saved-views')
 @include('user.accounting.partials.tabs')
 
 <div class="flex flex-wrap items-center justify-between gap-3 mb-6">

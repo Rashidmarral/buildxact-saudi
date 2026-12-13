@@ -3,6 +3,7 @@
 @section('title', __('Credit notes'))
 
 @section('content')
+@include('user.partials.saved-views')
 <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
     <div>
         <h1 class="text-2xl font-bold text-slate-900">{{ __('Credit notes') }}</h1>

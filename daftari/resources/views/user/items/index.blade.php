@@ -3,6 +3,7 @@
 @section('title', __('Items'))
 
 @section('content')
+@include('user.partials.saved-views')
 <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
     <p class="text-sm text-slate-500">{{ __('Your reusable catalog of products and services.') }}</p>
     <div class="flex items-center gap-2">

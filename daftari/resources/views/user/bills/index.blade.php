@@ -3,6 +3,7 @@
 @section('title', __('Bills'))
 
 @section('content')
+@include('user.partials.saved-views')
 <div class="flex flex-wrap items-center gap-2 mb-6 text-sm">
     <a href="{{ route('app.bills.index') }}" class="rounded-lg px-3 py-1.5 bg-slate-900 text-white">{{ __('Bills') }}</a>
     <a href="{{ route('app.purchase-orders.index') }}" class="rounded-lg px-3 py-1.5 text-slate-600 hover:bg-slate-100">{{ __('Purchase orders') }}</a>
