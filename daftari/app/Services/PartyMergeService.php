@@ -43,7 +43,7 @@ class PartyMergeService
         ['customs_declarations', 'supplier_id'], ['purchase_returns', 'supplier_id'], ['purchase_orders', 'supplier_id'], ['machinery_hire_in_contracts', 'supplier_id'],
         ['company_letters', 'supplier_id'], ['bills', 'supplier_id'], ['payment_vouchers', 'supplier_id'], ['receipt_vouchers', 'supplier_id'],
         ['subcontractor_deductions', 'supplier_id'], ['subcontracts', 'supplier_id'], ['recurring_bills', 'supplier_id'], ['supplier_ratings', 'supplier_id'],
-        ['goods_receipts', 'supplier_id'],
+        ['goods_receipts', 'supplier_id'], ['supplier_contacts', 'supplier_id'],
     ];
 
     public const SUPPLIER_DROP = [['supplier_portal_logins', 'supplier_id']];

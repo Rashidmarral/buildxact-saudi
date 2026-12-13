@@ -111,10 +111,12 @@ class SupplierController extends Controller
 
         $data = $this->validated($request);
         $customFields = $data['custom_fields'] ?? [];
-        unset($data['custom_fields']);
+        $contacts = $data['contacts'] ?? [];
+        unset($data['custom_fields'], $data['contacts']);
 
-        $supplier = DB::transaction(function () use ($data, $customFields) {
+        $supplier = DB::transaction(function () use ($data, $customFields, $contacts) {
             $supplier = Supplier::create($data);
+            $this->syncContacts($supplier, $contacts);
             $supplier->syncCustomFieldValues($customFields);
             $this->syncOpeningBalance($supplier);
 
@@ -141,10 +143,13 @@ class SupplierController extends Controller
     {
         $data = $this->validated($request, $supplier);
         $customFields = $data['custom_fields'] ?? [];
-        unset($data['custom_fields']);
+        $contacts = $data['contacts'] ?? [];
+        unset($data['custom_fields'], $data['contacts']);
 
-        DB::transaction(function () use ($supplier, $data, $customFields) {
+        DB::transaction(function () use ($supplier, $data, $customFields, $contacts) {
             $supplier->update($data);
+            $supplier->contacts()->delete();
+            $this->syncContacts($supplier, $contacts);
             $supplier->syncCustomFieldValues($customFields);
             $this->syncOpeningBalance($supplier->refresh());
         });
@@ -241,6 +246,16 @@ class SupplierController extends Controller
         return redirect()->route('app.suppliers.import')->with('import_result', $result);
     }
 
+    private function syncContacts(Supplier $supplier, array $contacts): void
+    {
+        foreach ($contacts as $contact) {
+            if (empty($contact['name'])) {
+                continue;
+            }
+            $supplier->contacts()->create(['name' => $contact['name'], 'phone' => $contact['phone'] ?? null, 'email' => $contact['email'] ?? null]);
+        }
+    }
+
     private function validated(Request $request, ?Supplier $supplier = null): array
     {
         $companyId = Auth::user()->company_id;
@@ -271,6 +286,10 @@ class SupplierController extends Controller
             'notes' => ['nullable', 'string', 'max:2000'],
             'lead_source' => ['nullable', 'string', 'max:100'],
             'next_follow_up_date' => ['nullable', 'date'],
+            'contacts' => ['nullable', 'array'],
+            'contacts.*.name' => ['nullable', 'string', 'max:255'],
+            'contacts.*.phone' => ['nullable', 'string', 'max:30'],
+            'contacts.*.email' => ['nullable', 'email', 'max:255'],
             'custom_fields' => ['nullable', 'array'],
             'custom_fields.*' => ['nullable', 'string', 'max:2000'],
         ]);

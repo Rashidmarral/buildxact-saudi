@@ -72,6 +72,11 @@ class Supplier extends Model
      * payment vouchers flagged as settling it. A credit (negative) opening
      * balance is returned unchanged — only a positive one can be paid down.
      */
+    public function contacts(): HasMany
+    {
+        return $this->hasMany(SupplierContact::class);
+    }
+
     public function ratings(): HasMany
     {
         return $this->hasMany(SupplierRating::class);

@@ -254,6 +254,12 @@
         </div>
     </div>
 
+    <div class="bg-white rounded-xl border border-slate-100 p-6">
+        <h3 class="font-semibold text-slate-900 mb-4">{{ __('Additional contacts') }}</h3>
+        <div id="contacts-body" class="space-y-3"></div>
+        <button type="button" id="add-contact" class="mt-3 text-sm font-semibold text-brand-700 hover:underline">{{ __('+ Add new contact') }}</button>
+    </div>
+
     @include('partials.custom-fields')
 
     <div class="flex gap-3">
@@ -269,6 +275,29 @@
 @endif
 
 <script>
+(function () {
+    const body = document.getElementById('contacts-body');
+    let index = 0;
+    const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+    function addRow(name = '', phone = '', email = '') {
+        const i = index++;
+        const row = document.createElement('div');
+        row.className = 'grid grid-cols-12 gap-3 items-center';
+        row.innerHTML = `
+            <input type="text" name="contacts[${i}][name]" placeholder="${@json(__('Name'))}" value="${esc(name)}" class="col-span-4 rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
+            <input type="text" name="contacts[${i}][phone]" placeholder="${@json(__('Phone'))}" value="${esc(phone)}" class="col-span-3 rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
+            <input type="email" name="contacts[${i}][email]" placeholder="${@json(__('Email'))}" value="${esc(email)}" class="col-span-4 rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
+            <button type="button" class="col-span-1 text-slate-400 hover:text-red-600" data-remove>&times;</button>
+        `;
+        row.querySelector('[data-remove]').addEventListener('click', () => row.remove());
+        body.appendChild(row);
+    }
+
+    document.getElementById('add-contact').addEventListener('click', () => addRow());
+    const existing = @json($supplier->exists ? $supplier->contacts()->get(['name', 'phone', 'email']) : []);
+    existing.forEach(c => addRow(c.name || '', c.phone || '', c.email || ''));
+})();
 (function () {
     const nameLabel = document.getElementById('name-label');
     const companyText = @json(__('Company name'));
