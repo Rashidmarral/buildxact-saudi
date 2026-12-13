@@ -155,6 +155,7 @@
                         @include('partials.nav-subitem', ['route' => 'app.bank-account-types.index', 'label' => __('Account Types')])
                         @include('partials.nav-subitem', ['route' => 'app.receipt-vouchers.index', 'label' => __('Receipt Vouchers (money in)')])
                         @include('partials.nav-subitem', ['route' => 'app.payment-vouchers.index', 'label' => __('Payment Vouchers (money out)')])
+                        @include('partials.nav-subitem', ['route' => 'app.recurring-payments.index', 'label' => __('Recurring Payments')])
                         @include('partials.nav-subitem', ['route' => 'app.cheques.index', 'label' => __('Cheque register')])
                         @include('partials.nav-subitem', ['route' => 'app.payment-runs.index', 'label' => __('Payment Run')])
                         @include('partials.nav-subitem', ['route' => 'app.petty-cash.index', 'label' => __('Petty Cash')])

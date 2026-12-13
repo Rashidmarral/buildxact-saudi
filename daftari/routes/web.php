@@ -716,6 +716,9 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::resource('bank-account-types', BankAccountTypeController::class)->except(['show']);
         Route::post('bank-accounts/{bankAccount}/transfer-gl-opening-balance', [BankAccountController::class, 'transferGlOpeningBalance'])->name('bank-accounts.transfer-gl-opening-balance');
         Route::get('bank-transactions', [BankAccountController::class, 'transactions'])->name('bank-transactions.index');
+        Route::resource('recurring-payments', \App\Http\Controllers\User\RecurringPaymentVoucherController::class)->parameters(['recurring-payments' => 'recurringPayment'])->only(['index', 'create', 'store', 'destroy']);
+        Route::post('recurring-payments/{recurringPayment}/pause', [\App\Http\Controllers\User\RecurringPaymentVoucherController::class, 'pause'])->name('recurring-payments.pause');
+        Route::post('recurring-payments/{recurringPayment}/resume', [\App\Http\Controllers\User\RecurringPaymentVoucherController::class, 'resume'])->name('recurring-payments.resume');
         Route::get('cheques', [\App\Http\Controllers\User\ChequeRegisterController::class, 'index'])->name('cheques.index');
         Route::post('cheques/{direction}/{voucher}/clear', [\App\Http\Controllers\User\ChequeRegisterController::class, 'clear'])->name('cheques.clear');
         Route::post('cheques/{direction}/{voucher}/bounce', [\App\Http\Controllers\User\ChequeRegisterController::class, 'bounce'])->name('cheques.bounce');
