@@ -246,6 +246,7 @@ class InvoiceController extends Controller
                 'currency' => $data['currency'] ?? $company->currency,
                 'exchange_rate' => ($data['currency'] ?? $company->currency) === $company->currency ? 1 : ($data['exchange_rate'] ?? 1),
                 'notes' => $data['notes'] ?? null,
+                'customer_po' => $data['customer_po'] ?? null,
             ]);
 
             $this->syncItems($invoice, $data['items']);
@@ -562,6 +563,7 @@ class InvoiceController extends Controller
                 'currency' => $currency,
                 'exchange_rate' => $currency === $company->currency ? 1 : ($data['exchange_rate'] ?? 1),
                 'notes' => $data['notes'] ?? null,
+                'customer_po' => $data['customer_po'] ?? null,
             ]);
 
             $invoice->items()->delete();
@@ -653,6 +655,7 @@ class InvoiceController extends Controller
                 'currency' => $invoice->currency,
                 'exchange_rate' => $invoice->exchange_rate,
                 'notes' => $invoice->notes,
+                'customer_po' => $invoice->customer_po,
             ]);
 
             $this->syncItems($new, $itemRows);
@@ -1223,6 +1226,10 @@ class InvoiceController extends Controller
             return;
         }
 
+        if ($invoice->warehouse_id && ! $invoice->stock_deducted) {
+            app(\App\Services\StockAvailability::class)->guardInvoice($invoice);
+        }
+
         DB::transaction(function () use ($invoice, $ledger) {
             $invoice->update(['status' => 'sent']);
             $invoice->capturePartySnapshot();
@@ -1393,6 +1400,7 @@ class InvoiceController extends Controller
             'payment_status' => ['nullable', 'in:unpaid,paid,partially_paid'],
             'amount_paid' => ['nullable', 'numeric', 'min:0.01'],
             'notes' => ['nullable', 'string', 'max:2000'],
+            'customer_po' => ['nullable', 'string', 'max:100'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.item_id' => ['nullable', Rule::exists('items', 'id')->where('company_id', $companyId)],
             'items.*.unit_id' => ['nullable', Rule::exists('units', 'id')->where('company_id', $companyId)],

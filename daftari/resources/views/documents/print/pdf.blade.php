@@ -377,6 +377,10 @@
         </tr>
     </table>
 
+    @if (!empty($doc['customer_po']))
+        <div style="margin-top: 12px; font-size: 9.5pt;"><span style="font-weight: bold;">{{ $lbl('Customer PO') }}:</span> <span class="muted">{{ $doc['customer_po'] }}</span></div>
+    @endif
+
     @if (!empty($doc['salesperson']))
         <div style="margin-top: 12px; font-size: 9.5pt;">
             <div style="font-weight: bold;">{{ $lbl('Sales Executive') }}</div>

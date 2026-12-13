@@ -386,6 +386,10 @@
         </div>
     </div>
 
+    @if (!empty($doc['customer_po']))
+        <p class="mt-6 text-sm"><span class="font-semibold text-slate-800">{{ $lbl('Customer PO') }}:</span> <span class="text-slate-600">{{ $doc['customer_po'] }}</span></p>
+    @endif
+
     @if (!empty($doc['salesperson']))
         <div class="mt-6 text-sm">
             <p class="font-semibold text-slate-800">{{ $lbl('Sales Executive') }}</p>

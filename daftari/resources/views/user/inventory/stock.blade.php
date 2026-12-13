@@ -15,6 +15,7 @@
                     <th class="px-6 py-3 font-medium">{{ __('Item') }}</th>
                     <th class="px-6 py-3 font-medium">{{ __('Warehouse') }}</th>
                     <th class="px-6 py-3 font-medium">{{ __('Quantity on hand') }}</th>
+                    @if ($reserved)<th class="px-6 py-3 font-medium">{{ __('Reserved (orders)') }}</th>@endif
                     <th class="px-6 py-3 font-medium">{{ __('Reorder point') }}</th>
                     <th class="px-6 py-3"></th>
                 </tr>
@@ -26,6 +27,7 @@
                         <td class="px-6 py-3 font-medium text-slate-800">{{ $stock->item->display_name }}</td>
                         <td class="px-6 py-3 text-slate-500">{{ $stock->warehouse->name }}</td>
                         <td class="px-6 py-3 {{ $low ? 'text-amber-700 font-semibold' : 'text-slate-700' }}">{{ rtrim(rtrim(number_format($stock->quantity, 2), '0'), '.') }} {{ $stock->item->unit }}</td>
+                        @if ($reserved)<td class="px-6 py-3 text-slate-500">{{ rtrim(rtrim(number_format($reserved[$stock->item_id] ?? 0, 2), '0'), '.') ?: '0' }}</td>@endif
                         <td class="px-6 py-3 text-slate-500">{{ $stock->item->reorder_point ?? '—' }}</td>
                         <td class="px-6 py-3">
                             @if ($low)

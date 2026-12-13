@@ -75,6 +75,7 @@ class PosSaleService
                 ]);
 
                 if ($item->track_inventory && $register->warehouse_id) {
+                    app(\App\Services\StockAvailability::class)->guardSale($company, $item, $register->warehouse_id, $quantity);
                     $this->adjustStock($item->id, $register->warehouse_id, -$quantity);
                 }
 

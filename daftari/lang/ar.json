@@ -5981,5 +5981,8 @@
     "Settings sections": "أقسام الإعدادات",
     "Related": "ذات صلة",
     "Delivery": "التوصيل",
-    "Platform": "المنصة"
+    "Platform": "المنصة",
+    "Customer PO": "أمر شراء العميل",
+    "Customer PO number": "رقم أمر شراء العميل",
+    "Optional — printed on the invoice": "اختياري — يُطبع على الفاتورة"
 }

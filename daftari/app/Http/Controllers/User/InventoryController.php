@@ -23,7 +23,15 @@ class InventoryController extends Controller
             ->paginate($this->resolvePerPage($request))
             ->withQueryString();
 
-        return view('user.inventory.stock', compact('stocks'));
+        $svc = app(\App\Services\StockAvailability::class);
+        $reserved = [];
+        if ($svc->mode(\Auth::user()->company) !== 'off') {
+            foreach ($stocks->pluck('item_id')->unique() as $itemId) {
+                $reserved[$itemId] = $svc->reserved($itemId);
+            }
+        }
+
+        return view('user.inventory.stock', compact('stocks', 'reserved'));
     }
 
     /**

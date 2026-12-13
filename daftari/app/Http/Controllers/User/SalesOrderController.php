@@ -143,7 +143,7 @@ class SalesOrderController extends Controller
                 'branch_id' => $company->default_branch_id, 'created_by' => Auth::id(), 'invoice_number' => $company->nextInvoiceNumber(),
                 'type' => 'standard', 'status' => 'draft', 'issue_date' => now()->toDateString(),
                 'due_date' => now()->addDays((int) ($salesOrder->client->payment_terms_days ?? 30))->toDateString(),
-                'currency' => $salesOrder->currency, 'notes' => trim(($salesOrder->customer_po ? __('Customer PO: :po', ['po' => $salesOrder->customer_po])."\n" : '').__('Sales order :n', ['n' => $salesOrder->order_number])),
+                'currency' => $salesOrder->currency, 'customer_po' => $salesOrder->customer_po, 'notes' => __('Sales order :n', ['n' => $salesOrder->order_number]),
             ]);
 
             foreach ($lines as $sort => [$line, $qty]) {

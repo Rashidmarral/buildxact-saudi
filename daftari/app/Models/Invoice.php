@@ -39,7 +39,7 @@ class Invoice extends Model
     protected $fillable = [
         'company_id', 'client_id', 'quotation_id', 'sales_order_id', 'applies_prepayment_invoice_id', 'branch_id', 'salesperson_id', 'project_id', 'machinery_asset_id', 'created_by', 'invoice_number', 'type',
         'status', 'issue_date', 'due_date', 'subtotal', 'discount_total', 'discount_type', 'discount_value', 'retention_rate', 'retention_amount',
-        'vat_total', 'total', 'amount_paid', 'currency', 'exchange_rate', 'notes', 'qr_code', 'bank_account_id', 'warehouse_id', 'stock_deducted',
+        'vat_total', 'total', 'amount_paid', 'currency', 'exchange_rate', 'notes', 'qr_code', 'bank_account_id', 'warehouse_id', 'stock_deducted', 'customer_po',
         'last_reminder_sent_at', 'last_reminder_tier', 'late_fee_invoice_id', 'late_fee_for_invoice_id', 'approved_by', 'approved_at', 'rejection_reason',
     ];
 
@@ -679,6 +679,7 @@ class Invoice extends Model
             'bank_account' => $bankAccount,
             'salesperson' => $this->salesperson,
             'notes' => $this->notes,
+            'customer_po' => $this->customer_po,
         ];
 
         return [

@@ -573,6 +573,9 @@
                 @if (session('status'))
                     <div class="mb-6 animate-fade-up rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800 shadow-soft print:hidden">{{ session('status') }}</div>
                 @endif
+                @if (session('warning'))
+                    <div class="mb-6 animate-fade-up rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 shadow-soft print:hidden">{{ session('warning') }}</div>
+                @endif
                 @if (session('error'))
                     <div class="mb-6 animate-fade-up rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 shadow-soft print:hidden">{{ session('error') }}</div>
                 @endif
