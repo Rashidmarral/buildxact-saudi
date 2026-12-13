@@ -188,5 +188,5 @@
         </ul>
     @endif
 </div>
-@include('partials.document-comments', ['model' => $purchaseOrder])
+@include('partials.document-comments', ['model' => $order])
 @endsection
