@@ -154,7 +154,7 @@ class PublicInvoiceController extends Controller
             ])),
             'bank_account' => $bankAccount,
             'salesperson' => $invoice->salesperson,
-            'notes' => $invoice->notes,
+            'notes' => $invoice->notesForPrint(),
         ];
     }
 }

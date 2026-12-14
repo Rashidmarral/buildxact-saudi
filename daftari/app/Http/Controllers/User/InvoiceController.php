@@ -322,6 +322,8 @@ class InvoiceController extends Controller
                 'exchange_rate' => ($data['currency'] ?? $company->currency) === $company->currency ? 1 : ($data['exchange_rate'] ?? 1),
                 'notes' => $data['notes'] ?? null,
                 'customer_po' => $data['customer_po'] ?? null,
+                'early_discount_percent' => $company->early_payment_discount_enabled ? ($data['early_discount_percent'] ?? null) : null,
+                'early_discount_days' => $company->early_payment_discount_enabled ? ($data['early_discount_days'] ?? null) : null,
             ]);
 
             $this->syncItems($invoice, $data['items']);
@@ -639,6 +641,8 @@ class InvoiceController extends Controller
                 'exchange_rate' => $currency === $company->currency ? 1 : ($data['exchange_rate'] ?? 1),
                 'notes' => $data['notes'] ?? null,
                 'customer_po' => array_key_exists('customer_po', $data) ? $data['customer_po'] : $invoice->customer_po,
+                'early_discount_percent' => $invoice->company->early_payment_discount_enabled ? ($data['early_discount_percent'] ?? null) : $invoice->early_discount_percent,
+                'early_discount_days' => $invoice->company->early_payment_discount_enabled ? ($data['early_discount_days'] ?? null) : $invoice->early_discount_days,
             ]);
 
             $invoice->items()->delete();
@@ -1503,6 +1507,8 @@ class InvoiceController extends Controller
             'amount_paid' => ['nullable', 'numeric', 'min:0.01'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'customer_po' => ['nullable', 'string', 'max:100'],
+            'early_discount_percent' => ['nullable', 'numeric', 'min:0', 'max:50'],
+            'early_discount_days' => ['nullable', 'integer', 'min:1', 'max:365'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.item_id' => ['nullable', Rule::exists('items', 'id')->where('company_id', $companyId)],
             'items.*.unit_id' => ['nullable', Rule::exists('units', 'id')->where('company_id', $companyId)],

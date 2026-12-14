@@ -40,7 +40,7 @@ class Invoice extends Model
     protected $fillable = [
         'company_id', 'client_id', 'quotation_id', 'sales_order_id', 'applies_prepayment_invoice_id', 'branch_id', 'salesperson_id', 'project_id', 'machinery_asset_id', 'created_by', 'invoice_number', 'type',
         'status', 'issue_date', 'due_date', 'subtotal', 'discount_total', 'discount_type', 'discount_value', 'retention_rate', 'retention_amount',
-        'vat_total', 'total', 'amount_paid', 'currency', 'exchange_rate', 'notes', 'qr_code', 'bank_account_id', 'warehouse_id', 'stock_deducted', 'customer_po', 'is_imported',
+        'vat_total', 'total', 'amount_paid', 'currency', 'exchange_rate', 'notes', 'qr_code', 'bank_account_id', 'warehouse_id', 'stock_deducted', 'customer_po', 'is_imported', 'early_discount_percent', 'early_discount_days',
         'last_reminder_sent_at', 'last_reminder_tier', 'disputed_at', 'dispute_reason', 'disputed_by', 'late_fee_invoice_id', 'late_fee_for_invoice_id', 'approved_by', 'approved_at', 'rejection_reason',
     ];
 
@@ -398,6 +398,46 @@ class Invoice extends Model
         return (float) $this->debitNotes->where('status', 'issued')->sum('total');
     }
 
+    /** Offer terms printed on the invoice, e.g. "2% discount if paid within 10 days (by 2026-05-12)". */
+    public function earlyDiscountTerms(): ?string
+    {
+        if (! $this->company?->early_payment_discount_enabled || (float) $this->early_discount_percent <= 0 || (int) $this->early_discount_days <= 0) {
+            return null;
+        }
+
+        return __(':percent% discount if paid within :days days (by :date).', [
+            'percent' => rtrim(rtrim(number_format((float) $this->early_discount_percent, 2), '0'), '.'),
+            'days' => (int) $this->early_discount_days,
+            'date' => $this->earlyDiscountDeadline()?->format('Y-m-d'),
+        ]);
+    }
+
+    public function earlyDiscountDeadline(): ?\Illuminate\Support\Carbon
+    {
+        return $this->issue_date && (int) $this->early_discount_days > 0
+            ? \Illuminate\Support\Carbon::parse($this->issue_date)->addDays((int) $this->early_discount_days)
+            : null;
+    }
+
+    /** The offer can still be taken: terms exist, the deadline has not passed, nothing is paid or credited yet. */
+    public function earlyDiscountAvailable(): bool
+    {
+        return $this->earlyDiscountTerms() !== null
+            && in_array($this->status, ['sent', 'partially_paid'], true)
+            && ! $this->earlyDiscountDeadline()->endOfDay()->isPast()
+            && (float) $this->amount_paid <= 0.004
+            && $this->creditedTotal() <= 0.004
+            && $this->balanceDue() > 0.01;
+    }
+
+    /** Notes as printed: the customer's own notes plus the early-payment offer, when there is one. */
+    public function notesForPrint(): ?string
+    {
+        $terms = $this->earlyDiscountTerms();
+
+        return $terms ? trim(($this->notes ? $this->notes."\n" : '').$terms) : $this->notes;
+    }
+
     public function remainingCreditableTotal(): float
     {
         return round((float) $this->total - $this->creditedTotal(), 2);
@@ -681,7 +721,7 @@ class Invoice extends Model
             ),
             'bank_account' => $bankAccount,
             'salesperson' => $this->salesperson,
-            'notes' => $this->notes,
+            'notes' => $this->notesForPrint(),
             'customer_po' => $this->company->customer_po_enabled ? $this->customer_po : null,
         ];
 

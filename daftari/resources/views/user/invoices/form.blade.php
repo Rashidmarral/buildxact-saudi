@@ -250,6 +250,17 @@ $initialTermsPreset = in_array($initialTermsDays, $presetTermsDays, true) ? (str
         <label class="block text-sm font-medium text-slate-700">{{ __('Customer PO number') }}</label>
         <input type="text" name="customer_po" maxlength="100" value="{{ old('customer_po', $invoice->customer_po) }}" placeholder="{{ __('Optional — printed on the invoice') }}" class="mt-1 mb-4 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500 sm:max-w-sm">
         @endif
+        @if (auth()->user()->company->early_payment_discount_enabled)
+        @php $ec = auth()->user()->company; @endphp
+        <label class="block text-sm font-medium text-slate-700">{{ __('Early-payment discount') }}</label>
+        <div class="mt-1 mb-4 flex flex-wrap items-center gap-2 text-sm text-slate-600">
+            <input type="number" step="0.01" min="0" max="50" name="early_discount_percent" value="{{ old('early_discount_percent', $invoice->exists ? $invoice->early_discount_percent : $ec->early_discount_percent) }}" class="w-24 rounded-lg border border-slate-200" placeholder="%">
+            % {{ __('if paid within') }}
+            <input type="number" min="1" max="365" name="early_discount_days" value="{{ old('early_discount_days', $invoice->exists ? $invoice->early_discount_days : $ec->early_discount_days) }}" class="w-24 rounded-lg border border-slate-200" placeholder="{{ __('days') }}">
+            {{ __('days of the issue date') }}
+            <span class="text-xs text-slate-400">{{ __('Leave empty for no offer.') }}</span>
+        </div>
+        @endif
         <label class="block text-sm font-medium text-slate-700">{{ __('Notes') }}</label>
         <textarea name="notes" id="pv-notes" rows="3" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">{{ old('notes', $invoice->notes) }}</textarea>
     </div>

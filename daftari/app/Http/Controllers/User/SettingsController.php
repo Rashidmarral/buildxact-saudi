@@ -104,6 +104,9 @@ class SettingsController extends Controller
             'default_payment_terms_days' => ['nullable', 'integer', 'min:0', 'max:365'],
             'price_lists_enabled' => ['nullable', 'boolean'],
             'customer_po_enabled' => ['nullable', 'boolean'],
+            'early_payment_discount_enabled' => ['nullable', 'boolean'],
+            'early_discount_percent' => ['nullable', 'numeric', 'min:0', 'max:50'],
+            'early_discount_days' => ['nullable', 'integer', 'min:1', 'max:365'],
             'stock_control' => ['nullable', 'in:off,warn,block'],
             'ip_allowlist' => ['nullable', 'string', 'max:2000', function ($attribute, $value, $fail) use ($request) {
                 if (! Auth::user()->isOwner()) {
@@ -172,7 +175,7 @@ class SettingsController extends Controller
             $data['stamp_path'] = $request->file('stamp')->store('stamps', 'public');
         }
 
-        foreach (['late_fee_value' => 0, 'late_fee_grace_days' => 0, 'late_fee_vat_rate' => 15, 'late_fee_enabled' => false, 'auto_statements_enabled' => false, 'supplier_portal_enabled' => false, 'auto_statements_day' => 1, 'late_fee_type' => 'fixed', 'price_lists_enabled' => false, 'customer_po_enabled' => false, 'show_payment_terms' => false, 'goods_receipts_enabled' => false, 'line_discounts_enabled' => false, 'rounding_tolerance' => 0, 'overtime_multiplier' => 1.5, 'inventory_costing_method' => 'standard', 'stock_control' => 'off'] as $key => $default) {
+        foreach (['late_fee_value' => 0, 'late_fee_grace_days' => 0, 'late_fee_vat_rate' => 15, 'late_fee_enabled' => false, 'auto_statements_enabled' => false, 'supplier_portal_enabled' => false, 'auto_statements_day' => 1, 'late_fee_type' => 'fixed', 'price_lists_enabled' => false, 'customer_po_enabled' => false, 'early_payment_discount_enabled' => false, 'show_payment_terms' => false, 'goods_receipts_enabled' => false, 'line_discounts_enabled' => false, 'rounding_tolerance' => 0, 'overtime_multiplier' => 1.5, 'inventory_costing_method' => 'standard', 'stock_control' => 'off'] as $key => $default) {
             if (array_key_exists($key, $data) && $data[$key] === null) {
                 $data[$key] = $default;
             }

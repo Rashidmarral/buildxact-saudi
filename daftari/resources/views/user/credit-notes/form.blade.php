@@ -43,7 +43,7 @@
             <select name="reason_type" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
                 <option value="">{{ __('Please select') }}</option>
                 @foreach (\App\Models\CreditNote::REASON_TYPES as $type)
-                    <option value="{{ $type }}" @selected(old('reason_type') === $type)>
+                    <option value="{{ $type }}" @selected(old('reason_type', $earlyDiscountPercent ? 'discount' : null) === $type)>
                         {{ match ($type) {
                             'returned_goods' => __('Returned goods'),
                             'pricing_error' => __('Pricing error'),
@@ -57,7 +57,7 @@
         </div>
         <div class="sm:col-span-3">
             <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Reason for issuance (optional)') }}</label>
-            <textarea name="reason" rows="2" placeholder="{{ __('e.g. returned goods, pricing error') }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">{{ old('reason') }}</textarea>
+            <textarea name="reason" rows="2" placeholder="{{ __('e.g. returned goods, pricing error') }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">{{ old('reason', $earlyDiscountPercent ? __('Early-payment discount taken by the customer') : '') }}</textarea>
         </div>
     </div>
 
@@ -82,13 +82,13 @@
                         <tr class="border-b border-slate-50" data-row>
                             <td class="py-2 pe-3">
                                 <input type="hidden" name="items[{{ $index }}][invoice_item_id]" value="{{ $item->id }}">
-                                <input type="text" name="items[{{ $index }}][description]" value="{{ $item->description }}" required class="w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
+                                <input type="text" name="items[{{ $index }}][description]" value="{{ $earlyDiscountPercent ? __('Early-payment discount :percent% — :item', ['percent' => rtrim(rtrim(number_format($earlyDiscountPercent, 2), '0'), '.'), 'item' => $item->description]) : $item->description }}" required class="w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
                             </td>
                             <td class="py-2 pe-3">
                                 <input type="number" step="0.01" min="0" max="{{ $item->quantity }}" name="items[{{ $index }}][quantity]" value="{{ $item->quantity }}" data-qty class="w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
                             </td>
                             <td class="py-2 pe-3">
-                                <input type="number" step="0.01" min="0" name="items[{{ $index }}][unit_price]" value="{{ $item->unit_price }}" data-price class="w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
+                                <input type="number" step="0.01" min="0" name="items[{{ $index }}][unit_price]" value="{{ $earlyDiscountPercent ? round((float) $item->unit_price * $earlyDiscountPercent / 100, 4) : $item->unit_price }}" data-price class="w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
                             </td>
                             <td class="py-2 pe-3">
                                 <input type="number" step="0.01" min="0" max="100" name="items[{{ $index }}][vat_rate]" value="{{ $item->vat_rate }}" data-vat readonly title="{{ __('The VAT rate is fixed to what this line was originally billed at — a credit note cannot change the tax category of what it corrects.') }}" class="w-full rounded-lg border border-slate-200 bg-slate-50 text-slate-400 text-sm">

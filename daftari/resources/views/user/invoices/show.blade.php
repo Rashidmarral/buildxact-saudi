@@ -124,6 +124,17 @@
         <button type="submit" class="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">{{ __('Confirm rejection') }}</button>
     </form>
 @endif
+@if ($invoice->earlyDiscountAvailable())
+    <div class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800 print:hidden flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <span class="font-semibold">{{ __('Early-payment offer open until :date', ['date' => $invoice->earlyDiscountDeadline()->format('Y-m-d')]) }}</span>
+            <span class="block text-xs text-emerald-700 mt-0.5">{{ $invoice->earlyDiscountTerms() }} {{ __('If the customer takes it, issue the credit note below, then record their reduced payment.') }}</span>
+        </div>
+        @if (auth()->user()->hasPermission('invoices'))
+            <a href="{{ route('app.credit-notes.create', ['invoice_id' => $invoice->id, 'early_discount' => 1]) }}" class="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700">{{ __('Create credit note for the discount') }}</a>
+        @endif
+    </div>
+@endif
 @if ($invoice->disputed_at)
     <div class="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 print:hidden">
         <span class="font-semibold">{{ __('Disputed since :date', ['date' => $invoice->disputed_at->format('Y-m-d')]) }}:</span> {{ $invoice->dispute_reason }}

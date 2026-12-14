@@ -375,6 +375,18 @@
                     <p class="text-xs text-slate-400">{{ __('Checked when an invoice is sent and at the POS. "Available" is the warehouse stock minus what confirmed sales orders have already promised to other customers.') }}</p>
                 </div>
                 <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-2">
+                    <input type="hidden" name="early_payment_discount_enabled" value="0">
+                    <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="early_payment_discount_enabled" value="1" class="rounded border-slate-300" @checked(old('early_payment_discount_enabled', $company->early_payment_discount_enabled))> {{ __('Offer an early-payment discount on invoices (e.g. 2% if paid within 10 days)') }}</label>
+                    <div class="flex flex-wrap items-center gap-2 text-sm text-slate-600">
+                        {{ __('Default for new invoices:') }}
+                        <input type="number" step="0.01" min="0" max="50" name="early_discount_percent" value="{{ old('early_discount_percent', $company->early_discount_percent) }}" class="w-24 rounded-lg border border-slate-200" placeholder="%">
+                        % {{ __('if paid within') }}
+                        <input type="number" min="1" max="365" name="early_discount_days" value="{{ old('early_discount_days', $company->early_discount_days) }}" class="w-24 rounded-lg border border-slate-200" placeholder="{{ __('days') }}">
+                        {{ __('days') }}
+                    </div>
+                    <p class="text-xs text-slate-400">{{ __('Off by default. When on, each invoice carries the offer, the terms are printed in its notes, and while the offer is open the invoice page offers a one-click credit note for the discount, because under Saudi VAT a discount given after the sale is documented with a credit note. The customer then pays the reduced amount.') }}</p>
+                </div>
+                <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-2">
                     <input type="hidden" name="customer_po_enabled" value="0">
                     <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="customer_po_enabled" value="1" class="rounded border-slate-300" @checked(old('customer_po_enabled', $company->customer_po_enabled))> {{ __('Use a customer PO number on invoices') }}</label>
                     <p class="text-xs text-slate-400">{{ __('Off by default. When on, invoices get a "Customer PO number" field and it is printed on the invoice. When off, the field and the printed line are hidden.') }}</p>

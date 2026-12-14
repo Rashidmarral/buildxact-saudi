@@ -76,8 +76,11 @@ class CreditNoteController extends Controller
 
         $company = Auth::user()->company;
 
+        $earlyDiscount = $request->boolean('early_discount') && $invoice->earlyDiscountAvailable() ? (float) $invoice->early_discount_percent : null;
+
         return view('user.credit-notes.form', [
             'invoice' => $invoice,
+            'earlyDiscountPercent' => $earlyDiscount,
             'nextNumberPreview' => $company->credit_note_prefix.'-'.str_pad((string) $company->next_credit_note_number, 5, '0', STR_PAD_LEFT),
         ]);
     }
