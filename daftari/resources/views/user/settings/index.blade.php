@@ -417,6 +417,8 @@
                     <div class="mt-2 flex items-center gap-2 text-sm text-slate-600">{{ __('Send on day') }} <input type="number" min="1" max="28" name="auto_statements_day" value="{{ old('auto_statements_day', $company->auto_statements_day ?? 1) }}" class="w-20 rounded-lg border border-slate-200"> {{ __('of each month (clients need an email on file)') }}</div>
                     <input type="hidden" name="payment_receipt_email" value="0">
                     <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="payment_receipt_email" value="1" class="rounded border-slate-300" @checked(old('payment_receipt_email', $company->payment_receipt_email))> {{ __('Email clients a "payment received" confirmation when a payment is recorded on their invoice') }}</label>
+                    <input type="hidden" name="new_device_alert" value="0">
+                    <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="new_device_alert" value="1" class="rounded border-slate-300" @checked(old('new_device_alert', $company->new_device_alert))> {{ __('Email a user when their account signs in from a new device or browser') }}</label>
                     <input type="hidden" name="duplicate_bill_guard" value="0">
                     <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="duplicate_bill_guard" value="1" class="rounded border-slate-300" @checked(old('duplicate_bill_guard', $company->duplicate_bill_guard))> {{ __('Warn before saving a bill whose supplier reference was already used for that supplier') }}</label>
                     <input type="hidden" name="due_reminder_enabled" value="0">

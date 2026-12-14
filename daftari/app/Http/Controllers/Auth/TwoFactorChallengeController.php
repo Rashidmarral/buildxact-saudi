@@ -91,6 +91,7 @@ class TwoFactorChallengeController extends Controller
         $request->session()->regenerate();
 
         AuditLog::record('auth.login', $user, __('Logged in (two-factor verified)'));
+        app(\App\Services\NewDeviceLoginAlert::class)->check($user, $request);
 
         if ($user->isSuperAdmin() || $user->isAdminStaff()) {
             return redirect()->intended(route('admin.dashboard'));
