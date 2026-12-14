@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class InvoicePayment extends Model
 {
-    protected $fillable = ['invoice_id', 'payment_transaction_id', 'bank_account_id', 'amount', 'exchange_rate', 'paid_at', 'method', 'reference', 'notes'];
+    protected $fillable = ['invoice_id', 'payment_transaction_id', 'bank_account_id', 'amount', 'exchange_rate', 'paid_at', 'method', 'reference', 'notes', 'import_batch_id'];
 
     protected function casts(): array
     {

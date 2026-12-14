@@ -49,4 +49,29 @@
         <a href="{{ route('app.document-import.template', $type) }}" class="text-sm font-semibold text-brand-700 hover:underline">{{ __('Download template') }}</a>
     </form>
 </div>
+@if (isset($batches) && $batches->isNotEmpty())
+<div class="mt-6 rounded-xl border border-slate-100 bg-white p-6">
+    <h2 class="mb-3 text-sm font-semibold text-slate-800">{{ __('Recent imports') }}</h2>
+    <table class="w-full text-sm">
+        <tbody>
+        @foreach ($batches as $batch)
+            <tr class="border-b border-slate-50">
+                <td class="py-2">{{ $batch->created_at->format('Y-m-d H:i') }}</td>
+                <td class="py-2">{{ trans_choice(':count document|:count documents', $batch->documents_count, ['count' => $batch->documents_count]) }}</td>
+                <td class="py-2 text-end">
+                    @if ($batch->undone_at)
+                        <span class="text-xs text-slate-400">{{ __('Undone') }}</span>
+                    @else
+                        <form method="POST" action="{{ route('app.document-import.undo', $batch) }}" data-confirm="{{ __('Undo this import? The documents it created are cancelled or voided with reversing entries. Anything that has since been paid is left in place.') }}">
+                            @csrf
+                            <button class="text-xs font-semibold text-red-600 hover:underline">{{ __('Undo import') }}</button>
+                        </form>
+                    @endif
+                </td>
+            </tr>
+        @endforeach
+        </tbody>
+    </table>
+</div>
+@endif
 @endsection

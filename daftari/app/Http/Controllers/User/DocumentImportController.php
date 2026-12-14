@@ -9,6 +9,8 @@ use App\Models\BankAccount;
 use App\Models\Bill;
 use App\Models\BillItem;
 use App\Models\Client;
+use App\Models\ImportBatch;
+use App\Models\InvoicePayment;
 use App\Models\Invoice;
 use App\Models\InvoiceItem;
 use App\Models\Supplier;
@@ -44,7 +46,10 @@ class DocumentImportController extends Controller
     {
         $type = $this->type($request->query('type', 'invoices'));
 
-        return view('user.document-import.index', ['type' => $type, 'columns' => $this->columns($type)]);
+        return view('user.document-import.index', [
+            'type' => $type, 'columns' => $this->columns($type),
+            'batches' => ImportBatch::where('type', $type)->latest()->limit(10)->get(),
+        ]);
     }
 
     public function template(string $type)
@@ -98,13 +103,14 @@ class DocumentImportController extends Controller
         Cache::forget($this->cacheKey($token));
         $done = 0;
         $failed = [];
+        $batch = ImportBatch::create(['company_id' => $company->id, 'user_id' => Auth::id(), 'type' => $plan['type']]);
 
         foreach ($plan['docs'] as $doc) {
             try {
                 DB::transaction(fn () => match ($plan['type']) {
-                    'invoices' => $this->postInvoice($doc, $company, $ledger),
-                    'bills' => $this->postBill($doc, $company, $ledger),
-                    'payments' => $this->postPayment($doc, $ledger),
+                    'invoices' => $this->postInvoice($doc, $company, $ledger, $batch),
+                    'bills' => $this->postBill($doc, $company, $ledger, $batch),
+                    'payments' => $this->postPayment($doc, $ledger, $batch),
                 });
                 $done++;
             } catch (PeriodLockedException $e) {
@@ -114,11 +120,95 @@ class DocumentImportController extends Controller
             }
         }
 
+        if ($done === 0) {
+            $batch->delete();
+        } else {
+            $batch->update(['documents_count' => $done]);
+        }
+
         AuditLog::record('document_import', null, __('Imported :count :type from CSV', ['count' => $done, 'type' => $plan['type']]));
 
         return redirect()->route('app.document-import.show', ['type' => $plan['type']])
             ->with('status', __(':count imported.', ['count' => $done]).($failed ? ' '.__(':n skipped at posting time — see below.', ['n' => count($failed)]) : ''))
             ->with('import_failures', $failed);
+    }
+
+    /**
+     * Take back an import. Payments come out first (ledger posting removed),
+     * invoices and bills are cancelled/voided with a reversing entry. Anything
+     * that has since moved on — an invoice that now has a payment, a bill that
+     * has been paid, a locked period — is left alone and reported.
+     */
+    public function undo(ImportBatch $batch, LedgerPostingService $ledger)
+    {
+        $this->type($batch->type);
+        abort_if($batch->undone_at, 404);
+        $company = Auth::user()->company;
+        $skipped = [];
+        $undone = 0;
+
+        if ($batch->type === 'payments') {
+            foreach (InvoicePayment::where('import_batch_id', $batch->id)->get() as $payment) {
+                $invoice = Invoice::find($payment->invoice_id);
+                try {
+                    DB::transaction(function () use ($payment, $invoice, $ledger, $company) {
+                        $ledger->deletePosting($company, 'invoice_payment', $payment->id);
+                        $payment->delete();
+                        if ($invoice) {
+                            $invoice->amount_paid = $invoice->invoicePayments()->sum('amount');
+                            $invoice->status = $invoice->isFullyPaid() ? 'paid' : ($invoice->amount_paid > 0 ? 'partially_paid' : 'sent');
+                            $invoice->save();
+                        }
+                    });
+                    $undone++;
+                } catch (\Throwable $e) {
+                    $skipped[] = ($invoice?->invoice_number ?? '#'.$payment->id).': '.($e instanceof PeriodLockedException ? __('falls in a locked accounting period.') : $e->getMessage());
+                }
+            }
+        } elseif ($batch->type === 'invoices') {
+            foreach (Invoice::where('import_batch_id', $batch->id)->where('status', '!=', 'cancelled')->get() as $invoice) {
+                if ($invoice->invoicePayments()->exists() || (float) $invoice->amount_paid > 0) {
+                    $skipped[] = $invoice->invoice_number.': '.__('has payments — remove them first.');
+
+                    continue;
+                }
+                try {
+                    DB::transaction(function () use ($invoice, $ledger) {
+                        $invoice->status = 'cancelled';
+                        $invoice->save();
+                        $ledger->reverse($invoice->company, 'invoice', $invoice->id, __('Invoice :number cancelled', ['number' => $invoice->invoice_number]));
+                    });
+                    $undone++;
+                } catch (\Throwable $e) {
+                    $skipped[] = $invoice->invoice_number.': '.($e instanceof PeriodLockedException ? __('falls in a locked accounting period.') : $e->getMessage());
+                }
+            }
+        } else {
+            foreach (Bill::where('import_batch_id', $batch->id)->where('status', '!=', 'void')->get() as $bill) {
+                if ($bill->billPayments()->exists() || (float) $bill->amount_paid > 0) {
+                    $skipped[] = $bill->bill_number.': '.__('has payments — remove them first.');
+
+                    continue;
+                }
+                try {
+                    DB::transaction(function () use ($bill, $ledger) {
+                        $bill->status = 'void';
+                        $bill->save();
+                        $ledger->reverse($bill->company, 'bill', $bill->id, __('Bill :number voided', ['number' => $bill->bill_number]));
+                    });
+                    $undone++;
+                } catch (\Throwable $e) {
+                    $skipped[] = $bill->bill_number.': '.($e instanceof PeriodLockedException ? __('falls in a locked accounting period.') : $e->getMessage());
+                }
+            }
+        }
+
+        $batch->update(['undone_count' => $batch->undone_count + $undone, 'undone_at' => $skipped ? null : now()]);
+        AuditLog::record('document_import.undo', null, __('Undid an import of :type: :count removed, :skipped left in place', ['type' => $batch->type, 'count' => $undone, 'skipped' => count($skipped)]));
+
+        return redirect()->route('app.document-import.show', ['type' => $batch->type])
+            ->with('status', __(':count removed from the books.', ['count' => $undone]).($skipped ? ' '.__(':n could not be undone — see below.', ['n' => count($skipped)]) : ''))
+            ->with('import_failures', $skipped);
     }
 
     // ---------------------------------------------------------------- planning
@@ -274,7 +364,7 @@ class DocumentImportController extends Controller
 
     // ----------------------------------------------------------------- posting
 
-    private function postInvoice(array $plan, $company, LedgerPostingService $ledger): void
+    private function postInvoice(array $plan, $company, LedgerPostingService $ledger, ImportBatch $batch): void
     {
         $d = $plan['doc'];
 
@@ -285,7 +375,7 @@ class DocumentImportController extends Controller
         $invoice = Invoice::create([
             'company_id' => $company->id, 'client_id' => $d['client_id'], 'branch_id' => $company->default_branch_id, 'created_by' => Auth::id(),
             'invoice_number' => $plan['key'], 'type' => 'standard', 'status' => 'draft', 'issue_date' => $d['date'], 'due_date' => $d['due_date'],
-            'currency' => $company->currency, 'discount_type' => 'fixed', 'discount_value' => 0, 'is_imported' => true,
+            'currency' => $company->currency, 'discount_type' => 'fixed', 'discount_value' => 0, 'is_imported' => true, 'import_batch_id' => $batch->id,
             'notes' => __('Imported from another system.'),
         ]);
 
@@ -301,7 +391,7 @@ class DocumentImportController extends Controller
         $ledger->postInvoiceIssued($invoice);
     }
 
-    private function postBill(array $plan, $company, LedgerPostingService $ledger): void
+    private function postBill(array $plan, $company, LedgerPostingService $ledger, ImportBatch $batch): void
     {
         $d = $plan['doc'];
 
@@ -311,7 +401,7 @@ class DocumentImportController extends Controller
 
         $bill = Bill::create([
             'company_id' => $company->id, 'supplier_id' => $d['supplier_id'], 'branch_id' => $company->default_branch_id, 'created_by' => Auth::id(),
-            'bill_number' => $plan['key'], 'supplier_reference' => $d['supplier_reference'] ?? null, 'status' => 'draft',
+            'bill_number' => $plan['key'], 'supplier_reference' => $d['supplier_reference'] ?? null, 'import_batch_id' => $batch->id, 'status' => 'draft',
             'bill_date' => $d['date'], 'due_date' => $d['due_date'], 'currency' => $company->currency, 'discount_type' => 'fixed', 'discount_value' => 0,
             'notes' => __('Imported from another system.'),
         ]);
@@ -327,7 +417,7 @@ class DocumentImportController extends Controller
         $ledger->postBillPosted($bill);
     }
 
-    private function postPayment(array $plan, LedgerPostingService $ledger): void
+    private function postPayment(array $plan, LedgerPostingService $ledger, ImportBatch $batch): void
     {
         $d = $plan['doc'];
         $invoice = Invoice::whereKey($d['invoice_id'])->lockForUpdate()->firstOrFail();
@@ -337,7 +427,7 @@ class DocumentImportController extends Controller
         }
 
         $payment = $invoice->invoicePayments()->create([
-            'amount' => $d['amount'], 'paid_at' => $d['paid_at'], 'method' => $d['method'], 'reference' => $d['reference'], 'bank_account_id' => $d['bank_account_id'],
+            'amount' => $d['amount'], 'paid_at' => $d['paid_at'], 'method' => $d['method'], 'reference' => $d['reference'], 'bank_account_id' => $d['bank_account_id'], 'import_batch_id' => $batch->id,
         ]);
         $invoice->amount_paid = $invoice->invoicePayments()->sum('amount');
         $invoice->status = $invoice->isFullyPaid() ? 'paid' : 'partially_paid';
