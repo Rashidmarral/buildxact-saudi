@@ -78,8 +78,7 @@ class ApprovalChainService
 
     public function canActOn(ApprovalProgress $step, User $user): bool
     {
-        return $user->isOwner() || $user->isSuperAdmin()
-            || ($step->role_id !== null && $user->roles->contains('id', $step->role_id));
+        return $user->isOwner() || $user->isSuperAdmin() || $user->holdsRole($step->role_id);
     }
 
     /**
@@ -108,8 +107,7 @@ class ApprovalChainService
      */
     public function userHoldsStepRole(ApprovalChainStep $step, User $user): bool
     {
-        return $user->isOwner() || $user->isSuperAdmin()
-            || ($step->role_id !== null && $user->roles->contains('id', $step->role_id));
+        return $user->isOwner() || $user->isSuperAdmin() || $user->holdsRole($step->role_id);
     }
 
     /**
@@ -158,7 +156,7 @@ class ApprovalChainService
     {
         User::where('company_id', $step->company_id)
             ->get()
-            ->filter(fn (User $user) => $user->isOwner() || ($step->role_id !== null && $user->roles->contains('id', $step->role_id)))
+            ->filter(fn (User $user) => $user->isOwner() || $user->holdsRole($step->role_id))
             ->each($notify);
     }
 }

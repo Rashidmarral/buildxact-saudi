@@ -682,6 +682,7 @@
         @foreach ([
             ['title' => __('API tokens'), 'desc' => __('Generate personal access tokens to use the Daftari API from your own scripts and integrations.'), 'route' => 'app.settings.api-tokens'],
             ['title' => __('Import invoices, bills & payments'), 'desc' => __('Move open documents over from another system, with a preview before anything is saved.'), 'route' => 'app.document-import.show'],
+            ['title' => __('Approval delegation'), 'desc' => __('Going on leave? Let a colleague approve in your place for a set period.'), 'route' => 'app.approval-delegations.index'],
             ['title' => __('Tags'), 'desc' => __('Manage the labels you put on clients, suppliers, items, invoices and bills.'), 'route' => 'app.tags.index'],
             ['title' => __('API documentation'), 'desc' => __('Every endpoint, its fields, authentication, rate limits and webhook signing — with copy-ready examples.'), 'route' => 'app.settings.api-docs'],
             ['title' => __('Data & privacy'), 'desc' => __('Export all company data, and answer a person\'s request to see or erase their personal data (PDPL).'), 'route' => 'app.settings.privacy'],

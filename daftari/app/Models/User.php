@@ -140,11 +140,52 @@ class User extends Authenticatable implements MustVerifyEmailContract
 
     public function hasPermission(string $key): bool
     {
+        if ($this->holdsPermission($key)) {
+            return true;
+        }
+
+        // Only approving can be delegated, and only while a delegation is running.
+        return $key === 'approvals' && $this->activeDelegators()->contains(fn (User $d) => $d->holdsPermission('approvals'));
+    }
+
+    /** The permission through the user's own roles only — never through a delegation. */
+    public function holdsPermission(string $key): bool
+    {
         if ($this->isSuperAdmin() || $this->isOwner()) {
             return true;
         }
 
         return $this->roles->contains(fn (Role $role) => $role->hasPermission($key));
+    }
+
+    /** Whether the user holds a role, or is covering for someone who does (approval chain steps). */
+    public function holdsRole(?int $roleId): bool
+    {
+        if ($roleId === null) {
+            return false;
+        }
+
+        return $this->roles->contains('id', $roleId)
+            || $this->activeDelegators()->contains(fn (User $d) => $d->isOwner() || $d->roles->contains('id', $roleId));
+    }
+
+    /** @var \Illuminate\Support\Collection<int, User>|null */
+    private ?\Illuminate\Support\Collection $delegatorsToday = null;
+
+    /** Users who are, today, letting this user approve in their place. */
+    public function activeDelegators(): \Illuminate\Support\Collection
+    {
+        if ($this->delegatorsToday === null) {
+            $this->delegatorsToday = $this->company_id === null ? collect() : User::query()
+                ->whereIn('id', ApprovalDelegation::withoutGlobalScopes()
+                    ->where('company_id', $this->company_id)->where('delegate_id', $this->id)
+                    ->whereDate('starts_on', '<=', today())->whereDate('ends_on', '>=', today())
+                    ->pluck('delegator_id'))
+                ->where('company_id', $this->company_id)->where('status', 'active')
+                ->with('roles')->get();
+        }
+
+        return $this->delegatorsToday;
     }
 
     /**

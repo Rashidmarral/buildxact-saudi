@@ -1191,6 +1191,9 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::get('roles/{role}', [RoleController::class, 'show'])->name('roles.show');
     });
 
+    Route::get('settings/delegations', [\App\Http\Controllers\User\ApprovalDelegationController::class, 'index'])->name('approval-delegations.index');
+    Route::post('settings/delegations', [\App\Http\Controllers\User\ApprovalDelegationController::class, 'store'])->name('approval-delegations.store');
+    Route::delete('settings/delegations/{approvalDelegation}', [\App\Http\Controllers\User\ApprovalDelegationController::class, 'destroy'])->name('approval-delegations.destroy');
     Route::get('email-templates', [EmailTemplateController::class, 'index'])->name('email-templates.index')->middleware('permission:settings');
     Route::put('email-templates/{key}', [EmailTemplateController::class, 'update'])->name('email-templates.update')->middleware('permission:settings');
     Route::delete('email-templates/{key}', [EmailTemplateController::class, 'reset'])->name('email-templates.reset')->middleware('permission:settings');
