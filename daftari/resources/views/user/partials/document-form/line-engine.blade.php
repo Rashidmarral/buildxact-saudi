@@ -87,6 +87,8 @@ function addRow(data, focus) {
         recalc();
     });
 
+    tr.querySelector('[data-role="unit_price"]').addEventListener('input', () => { tr.dataset.manualPrice = '1'; });
+    tr.querySelector('[data-role="quantity"]').addEventListener('input', () => { if (typeof applyBreakPrice === 'function') applyBreakPrice(tr); });
     tr.querySelectorAll('input[type="number"]').forEach(el => el.addEventListener('input', recalc));
     tr.querySelector('[data-role="discount_type"]')?.addEventListener('change', recalc);
     tr.querySelector('[data-role="remove"]').addEventListener('click', () => { tr.remove(); recalc(); });

@@ -374,7 +374,7 @@ function fmt(n) {
     return CURRENCY_SYMBOL + ' ' + (Math.round(n * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-@include('user.partials.item-picker', ['priceMap' => \App\Models\PriceList::clientPriceMap()])
+@include('user.partials.item-picker', ['priceMap' => \App\Models\PriceList::clientPriceMap(), 'breakMap' => \App\Models\PriceList::clientBreakMap()])
 
 @include('user.partials.document-form.line-engine', ['showLineDiscounts' => $showLineDiscounts, 'showCostPrice' => false, 'defaultVat' => \App\Models\TaxRate::defaultRate(auth()->user()->company_id)])
 

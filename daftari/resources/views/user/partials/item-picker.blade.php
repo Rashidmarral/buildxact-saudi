@@ -120,12 +120,27 @@ function itemCellHtml(i, data) {
 
 // Client price lists: [clientId => [itemId => price]] — only sales documents pass this in.
 window.PRICE_MAP = @json($priceMap ?? (object) []);
+window.BREAK_MAP = @json($breakMap ?? (object) []);
 
 function defaultPriceFor(item) {
     const client = document.getElementById('pv-client');
     const list = client ? window.PRICE_MAP[client.value] : null;
 
     return list && list[item.id] !== undefined ? list[item.id] : item.unit_price;
+}
+
+// Quantity breaks: re-price a picked item's line when its quantity changes,
+// unless the user has typed their own price on that line.
+function applyBreakPrice(tr) {
+    if (tr.dataset.manualPrice === '1' || tr.dataset.basePrice === undefined) return;
+    const client = document.getElementById('pv-client');
+    const itemId = tr.querySelector('[data-role="item_id"]')?.value;
+    const tiers = client && itemId ? ((window.BREAK_MAP[client.value] || {})[itemId] || null) : null;
+    if (! tiers) return;
+    const qty = parseFloat(tr.querySelector('[data-role="quantity"]').value) || 0;
+    let price = parseFloat(tr.dataset.basePrice);
+    tiers.forEach(function (t) { if (qty >= t[0]) price = t[1]; });
+    tr.querySelector('[data-role="unit_price"]').value = price;
 }
 
 function wireItemPicker(tr, data) {
@@ -142,6 +157,9 @@ function wireItemPicker(tr, data) {
         input.value = item.name;
         tr.querySelector('[data-role="description"]').value = item.name;
         tr.querySelector('[data-role="unit_price"]').value = defaultPriceFor(item);
+        tr.dataset.basePrice = defaultPriceFor(item);
+        tr.dataset.manualPrice = '0';
+        applyBreakPrice(tr);
         tr.querySelector('[data-role="vat_rate"]').value = (typeof clientVatOverride === 'function' ? clientVatOverride(item.vat_rate) : item.vat_rate);
         populateUnitOptions(tr, item.id, null);
         updateClearVisibility();

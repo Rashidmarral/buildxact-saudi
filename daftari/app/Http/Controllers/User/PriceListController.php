@@ -32,6 +32,7 @@ class PriceListController extends Controller
             'list' => $priceList,
             'items' => Item::where('is_active', true)->orderBy('name')->get(),
             'prices' => $priceList->prices()->pluck('price', 'item_id'),
+            'breakText' => $priceList->breaks()->orderBy('min_quantity')->get()->groupBy('item_id')->map(fn ($rows) => $rows->map(fn ($b) => rtrim(rtrim((string) $b->min_quantity, '0'), '.').':'.rtrim(rtrim((string) $b->price, '0'), '.'))->implode(', ')),
         ]);
     }
 
@@ -43,11 +44,22 @@ class PriceListController extends Controller
             'is_active' => ['nullable', 'boolean'],
             'prices' => ['nullable', 'array'],
             'prices.*' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
+            'breaks' => ['nullable', 'array'],
+            'breaks.*' => ['nullable', 'string', 'max:200'],
         ]);
+
+        $parsedBreaks = [];
+        foreach ($data['breaks'] ?? [] as $itemId => $text) {
+            $tiers = \App\Models\PriceListBreak::parse($text);
+            if ($tiers === null) {
+                return back()->withErrors(['breaks' => __('Quantity breaks must look like 10:45, 100:42 (minimum quantity : unit price, each quantity once, at most 10).')])->withInput();
+            }
+            $parsedBreaks[(int) $itemId] = $tiers;
+        }
 
         $validItemIds = Item::pluck('id')->flip();
 
-        DB::transaction(function () use ($priceList, $data, $validItemIds) {
+        DB::transaction(function () use ($priceList, $data, $validItemIds, $parsedBreaks) {
             $priceList->update(['name' => $data['name'], 'notes' => $data['notes'] ?? null, 'is_active' => (bool) ($data['is_active'] ?? false)]);
 
             foreach ($data['prices'] ?? [] as $itemId => $price) {
@@ -59,6 +71,16 @@ class PriceListController extends Controller
                     $priceList->prices()->where('item_id', $itemId)->delete();
                 } else {
                     $priceList->prices()->updateOrCreate(['item_id' => $itemId], ['price' => $price]);
+                }
+            }
+
+            foreach ($parsedBreaks as $itemId => $tiers) {
+                if (! isset($validItemIds[$itemId])) {
+                    continue;
+                }
+                $priceList->breaks()->where('item_id', $itemId)->delete();
+                foreach ($tiers as [$qty, $price]) {
+                    $priceList->breaks()->create(['item_id' => $itemId, 'min_quantity' => $qty, 'price' => $price]);
                 }
             }
         });

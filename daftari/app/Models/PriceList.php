@@ -27,6 +27,11 @@ class PriceList extends Model
         return $this->hasMany(PriceListItem::class);
     }
 
+    public function breaks(): HasMany
+    {
+        return $this->hasMany(PriceListBreak::class);
+    }
+
     public function clients(): HasMany
     {
         return $this->hasMany(Client::class);
@@ -47,6 +52,32 @@ class PriceList extends Model
 
         foreach (Client::whereIn('price_list_id', $lists->keys())->get(['id', 'price_list_id']) as $client) {
             $map[$client->id] = $lists[$client->price_list_id]->prices->mapWithKeys(fn ($p) => [$p->item_id => (float) $p->price])->all();
+        }
+
+        return $map;
+    }
+
+    /**
+     * [clientId => [itemId => [[minQty, price], ...ascending]]] — quantity
+     * breaks the forms use to re-price a line as its quantity changes.
+     */
+    public static function clientBreakMap(): array
+    {
+        if (! auth()->user()?->company?->price_lists_enabled) {
+            return [];
+        }
+
+        $lists = static::where('is_active', true)->with(['breaks' => fn ($q) => $q->orderBy('min_quantity')])->get()->keyBy('id');
+        $map = [];
+
+        foreach (Client::whereIn('price_list_id', $lists->keys())->get(['id', 'price_list_id']) as $client) {
+            $perItem = [];
+            foreach ($lists[$client->price_list_id]->breaks as $b) {
+                $perItem[$b->item_id][] = [(float) $b->min_quantity, (float) $b->price];
+            }
+            if ($perItem) {
+                $map[$client->id] = $perItem;
+            }
         }
 
         return $map;
