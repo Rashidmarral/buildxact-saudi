@@ -10,7 +10,7 @@ class InventoryCostLayer extends Model
 {
     use BelongsToCompany;
 
-    protected $fillable = ['company_id', 'item_id', 'bill_id', 'received_at', 'unit_cost', 'quantity_received', 'quantity_remaining'];
+    protected $fillable = ['company_id', 'item_id', 'bill_id', 'credit_note_id', 'received_at', 'unit_cost', 'quantity_received', 'quantity_remaining'];
 
     protected function casts(): array
     {

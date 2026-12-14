@@ -713,6 +713,18 @@ class LedgerPostingService
             ['account_id' => $ar->id, 'credit' => $total],
         ];
 
+        // Goods taken back into stock: the cost that was expensed when they were
+        // sold comes back (Dr Inventory, Cr COGS). Base-currency cost, so no rate.
+        $stockCost = round((float) $creditNote->stock_return_cost, 2);
+        if ($stockCost > 0) {
+            $cogs = $this->account($company, 'COGS_DEFAULT');
+            $inventoryAsset = $this->account($company, 'INVENTORY_ASSET');
+            $this->requireAccounts(['COGS_DEFAULT' => $cogs, 'INVENTORY_ASSET' => $inventoryAsset], 'credit note (stock return)');
+
+            $lines[] = ['account_id' => $inventoryAsset->id, 'debit' => $stockCost, 'memo' => __('Goods returned for :number', ['number' => $creditNote->credit_note_number])];
+            $lines[] = ['account_id' => $cogs->id, 'credit' => $stockCost];
+        }
+
         return $this->post($company, 'credit_note', $creditNote->id, __('Credit note :number', ['number' => $creditNote->credit_note_number]), $creditNote->issue_date, $lines);
     }
 

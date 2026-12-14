@@ -29,6 +29,14 @@
     @csrf
     <input type="hidden" name="invoice_id" value="{{ $invoice->id }}">
 
+    @if ($invoice->stock_deducted && $invoice->warehouse_id)
+        <label class="flex items-start gap-3 rounded-xl border border-slate-100 bg-white p-5 text-sm text-slate-700">
+            <input type="checkbox" name="return_stock" value="1" class="mt-0.5 rounded border-slate-300" @checked(old('return_stock'))>
+            <span><span class="font-semibold text-slate-900">{{ __('Return the credited goods to stock') }}</span><br>
+            <span class="text-slate-500">{{ __('Puts the credited quantities back into the invoice\'s warehouse and reverses their cost of goods sold. Tick it when the customer physically returned the items; leave it off for price or discount corrections.') }}</span></span>
+        </label>
+    @endif
+
     <div class="bg-white rounded-xl border border-slate-100 p-6 grid sm:grid-cols-3 gap-5">
         <div>
             <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Credit note number') }}</label>

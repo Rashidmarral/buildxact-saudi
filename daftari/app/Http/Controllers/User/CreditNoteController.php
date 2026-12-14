@@ -102,6 +102,7 @@ class CreditNoteController extends Controller
             'issue_date' => ['required', 'date'],
             'reason' => ['nullable', 'string', 'max:255'],
             'reason_type' => ['nullable', Rule::in(CreditNote::REASON_TYPES)],
+            'return_stock' => ['nullable', 'boolean'],
             'items' => ['required', 'array', 'min:1'],
             // invoice_item_id deliberately stays unscoped here — see
             // CrossTenantLineItemTest / "commercial audit finding A6":
@@ -221,6 +222,14 @@ class CreditNoteController extends Controller
                 }
 
                 $creditNote->recalculateTotals();
+
+                // Optional: take the goods back into the invoice's warehouse and
+                // reverse their cost of goods sold. Must happen before posting so
+                // postCreditNote() sees the cost to reverse.
+                if (! empty($data['return_stock'])) {
+                    $stockReturn = app(\App\Services\Inventory\CreditNoteStockReturn::class);
+                    $stockReturn->apply($creditNote, $invoice, $stockReturn->plan($creditNote->load('items'), $invoice));
+                }
 
                 // Audit finding GL-03: this used to commit outside the
                 // transaction above — a ledger-posting failure (a missing
@@ -346,6 +355,7 @@ class CreditNoteController extends Controller
         }
 
         DB::transaction(function () use ($creditNote, $ledger) {
+            app(\App\Services\Inventory\CreditNoteStockReturn::class)->reverse($creditNote);
             $ledger->reverse($creditNote->company, 'credit_note', $creditNote->id, __('Credit note :number voided', ['number' => $creditNote->credit_note_number]));
             $creditNote->update(['status' => 'void']);
         });

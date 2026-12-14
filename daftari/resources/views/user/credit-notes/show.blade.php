@@ -61,6 +61,9 @@
     ];
 @endphp
 <div class="bg-white rounded-xl border border-slate-100 p-8 print:border-0 print:shadow-none">
+    @if ($creditNote->stock_returned)
+        <p class="mb-3 rounded-lg border border-emerald-100 bg-emerald-50 px-4 py-2 text-sm text-emerald-700 print:hidden">{{ __('Goods returned to stock (cost :cost reversed from cost of goods sold).', ['cost' => \App\Support\Money::format($creditNote->stock_return_cost)]) }}</p>
+    @endif
     <p class="text-sm text-slate-500 mb-4 print:hidden">{{ __('Against invoice') }}: <a href="{{ route('app.invoices.show', $creditNote->invoice) }}" class="text-brand-700 hover:underline">{{ $creditNote->invoice->invoice_number }}</a></p>
     @include('documents.print.body', ['doc' => $doc, 'company' => $creditNote->company, 'template' => $template])
 </div>
