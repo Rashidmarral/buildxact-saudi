@@ -8,6 +8,10 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // A previous attempt on MySQL created this (empty) table before failing on the index name; start clean.
+        Schema::dropIfExists('inventory_cost_consumptions');
+        Schema::dropIfExists('inventory_cost_layers');
+
         Schema::create('inventory_cost_layers', function (Blueprint $table) {
             $table->id();
             $table->foreignId('company_id')->constrained()->cascadeOnDelete();
@@ -18,7 +22,7 @@ return new class extends Migration
             $table->decimal('quantity_received', 14, 4);
             $table->decimal('quantity_remaining', 14, 4);
             $table->timestamps();
-            $table->index(['item_id', 'quantity_remaining', 'received_at']);
+            $table->index(['item_id', 'quantity_remaining', 'received_at'], 'inv_cost_layers_item_fifo_idx'); // explicit: the auto name exceeds MySQL's 64-char limit
         });
 
         Schema::create('inventory_cost_consumptions', function (Blueprint $table) {
