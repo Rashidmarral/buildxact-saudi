@@ -28,6 +28,8 @@ class PublicInvoiceController extends Controller
         // page — see Invoice::requiresZatcaClearanceBeforeDelivery().
         abort_if($invoice->requiresZatcaClearanceBeforeDelivery(), 403);
 
+        $invoice->recordCustomerView(request());
+
         $doc = $this->buildDoc($invoice);
         $template = $invoice->company->defaultTemplateFor('invoice');
 

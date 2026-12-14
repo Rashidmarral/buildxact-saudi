@@ -7,6 +7,14 @@
     <div class="flex items-center gap-3">
         <h2 class="text-lg font-semibold text-slate-900">{{ $invoice->invoice_number }}</h2>
         @include('user.invoices.partials.status-badge', ['status' => $invoice->status, 'amountPaid' => $invoice->amount_paid])
+        @if ($invoice->view_count > 0)
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-700" title="{{ __('First opened :first, last opened :last', ['first' => $invoice->first_viewed_at?->format('Y-m-d H:i'), 'last' => $invoice->last_viewed_at?->format('Y-m-d H:i')]) }}">
+                @include('partials.icon', ['name' => 'eye', 'class' => 'h-3.5 w-3.5'])
+                {{ __('Viewed by customer') }} ({{ $invoice->view_count }})
+            </span>
+        @elseif (in_array($invoice->status, ['sent', 'partial', 'overdue', 'accepted'], true))
+            <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-500">{{ __('Not opened yet') }}</span>
+        @endif
         @if ($invoice->isZatcaLocked())
             <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
                 @include('partials.icon', ['name' => 'shield', 'class' => 'h-3.5 w-3.5'])

@@ -21,6 +21,7 @@ use Illuminate\Support\Str;
 class Invoice extends Model
 {
     use BelongsToCompany, ComputesDiscount, SoftDeletes;
+    use \App\Models\Concerns\TracksCustomerViews;
 
     /**
      * "i need it shows ... bill number is 12 and the id is showing 21" —
@@ -46,6 +47,7 @@ class Invoice extends Model
     protected function casts(): array
     {
         return [
+            'first_viewed_at' => 'datetime', 'last_viewed_at' => 'datetime',
             'issue_date' => 'date',
             'due_date' => 'date',
             'stock_deducted' => 'boolean',

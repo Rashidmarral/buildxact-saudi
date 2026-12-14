@@ -25,6 +25,8 @@ class PublicQuotationController extends Controller
         abort_unless(hash_equals($quotation->public_token, $token), 404);
         abort_unless($quotation->isPubliclyViewable(), 404);
 
+        $quotation->recordCustomerView(request());
+
         return view('public.quotation-show', [
             'quotation' => $quotation,
             'company' => $quotation->company,

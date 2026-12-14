@@ -15,6 +15,7 @@ use Illuminate\Support\Str;
 class Quotation extends Model
 {
     use BelongsToCompany, ComputesDiscount, SoftDeletes;
+    use \App\Models\Concerns\TracksCustomerViews;
 
     /** Routes by the document's own number, not the internal id — see Invoice::getRouteKeyName(). */
     /** The first quotation of this chain (itself when it is the original). */
@@ -49,6 +50,7 @@ class Quotation extends Model
     protected function casts(): array
     {
         return [
+            'first_viewed_at' => 'datetime', 'last_viewed_at' => 'datetime',
             'issue_date' => 'date',
             'expiry_date' => 'date',
             'approved_at' => 'datetime',
