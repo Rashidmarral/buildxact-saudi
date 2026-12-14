@@ -58,6 +58,14 @@
         </select>
     </div>
     <div>
+        <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">{{ __('Compare with') }}</label>
+        <select name="compare" class="rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
+            <option value="none" @selected(($compare ?? 'none') === 'none')>{{ __('No comparison') }}</option>
+            <option value="previous_period" @selected(($compare ?? '') === 'previous_period')>{{ __('Previous period') }}</option>
+            <option value="previous_year" @selected(($compare ?? '') === 'previous_year')>{{ __('Same period last year') }}</option>
+        </select>
+    </div>
+    <div>
         <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">{{ __('View') }}</label>
         <div class="inline-flex rounded-lg border border-slate-200 overflow-hidden text-sm">
             <a href="{{ route('app.reports.trial-balance', request()->query()) }}" class="px-3 py-2 font-semibold {{ ! $detailed ? 'bg-brand-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50' }}">{{ __('Summary') }}</a>
@@ -147,5 +155,8 @@
         <span class="inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
         {{ __('Debits equal credits — books are balanced.') }}
     </p>
+@endif
+@if (! empty($comparison))
+    @include('user.reports.partials.trial-balance-comparison')
 @endif
 @endsection

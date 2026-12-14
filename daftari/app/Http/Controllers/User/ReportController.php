@@ -336,7 +336,11 @@ class ReportController extends Controller
             return response($pdf, 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'attachment; filename="'.($detailed ? 'trial-balance-detailed' : 'trial-balance').'.pdf"']);
         }
 
+        $compare = in_array($request->query('compare'), ['previous_period', 'previous_year'], true) ? $request->query('compare') : 'none';
+        $comparison = $compare === 'none' ? null : $this->trialBalanceComparison($company, $period, $data, $compare, $costCenterId, $locationId);
+
         return view('user.reports.'.$view, [
+            'compare' => $compare, 'comparison' => $comparison,
             'company' => $company, 'period' => $period, 'routeName' => $routeName,
             'costCenters' => CostCenter::where('is_active', true)->orderBy('name')->get(),
             'costCenterId' => $costCenterId,
@@ -344,6 +348,72 @@ class ReportController extends Controller
             'locationId' => $locationId,
             'detailed' => $detailed,
         ] + $data);
+    }
+
+    /** Closing balance per account for this period vs a previous period or last year (Dr positive, Cr negative). */
+    private function trialBalanceComparison($company, array $period, array $data, string $compare, ?int $costCenterId, ?int $locationId): array
+    {
+        $from = $period['from']->copy()->startOfDay();
+        $to = $period['to']->copy()->startOfDay();
+
+        if ($compare === 'previous_year') {
+            $priorFrom = $from->copy()->subYear();
+            $priorTo = $to->copy()->subYear();
+            $label = __('the same period last year');
+        } else {
+            $days = $from->diffInDays($to) + 1;
+            $priorTo = $from->copy()->subDay();
+            $priorFrom = $priorTo->copy()->subDays($days - 1);
+            $label = __('the previous period');
+        }
+
+        $prior = app(FinancialReportService::class)->trialBalanceGrouped($company, $priorFrom, $priorTo, $costCenterId, $locationId);
+
+        $net = fn (array $row) => round((float) $row['closingDebit'] - (float) $row['closingCredit'], 2);
+        $accounts = [];
+
+        foreach ($data['types'] as $typeKey => $type) {
+            foreach ($type['categories'] as $category) {
+                foreach ($category['rows'] as $row) {
+                    $accounts[$typeKey][$row['account']->id] = ['account' => $row['account'], 'current' => $net($row), 'prior' => 0.0];
+                }
+            }
+        }
+        foreach ($prior['types'] as $typeKey => $type) {
+            foreach ($type['categories'] as $category) {
+                foreach ($category['rows'] as $row) {
+                    $id = $row['account']->id;
+                    $accounts[$typeKey][$id] ??= ['account' => $row['account'], 'current' => 0.0, 'prior' => 0.0];
+                    $accounts[$typeKey][$id]['prior'] = $net($row);
+                }
+            }
+        }
+
+        $groups = [];
+        foreach ($accounts as $typeKey => $list) {
+            $rows = collect($list)->sortBy(fn ($a) => $a['account']->code)->map(function ($a) {
+                $change = round($a['current'] - $a['prior'], 2);
+
+                return [
+                    'code' => $a['account']->code, 'name' => $a['account']->name,
+                    'current' => $a['current'], 'prior' => $a['prior'], 'change' => $change,
+                    'percent' => abs($a['prior']) > 0.004 ? round($change / abs($a['prior']) * 100, 1) : null,
+                ];
+            })->filter(fn ($r) => abs($r['current']) > 0.004 || abs($r['prior']) > 0.004)->values();
+
+            if ($rows->isEmpty()) {
+                continue;
+            }
+
+            $groups[] = [
+                'label' => $data['types'][$typeKey]['label'] ?? ucfirst($typeKey),
+                'rows' => $rows,
+                'current' => round($rows->sum('current'), 2),
+                'prior' => round($rows->sum('prior'), 2),
+            ];
+        }
+
+        return ['label' => $label, 'from' => $priorFrom->toDateString(), 'to' => $priorTo->toDateString(), 'groups' => $groups];
     }
 
     /**
