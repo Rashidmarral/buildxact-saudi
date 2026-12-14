@@ -17,6 +17,26 @@ const BASE_CURRENCY_SYMBOL = CURRENCY_SYMBOL;
 const FIELD = 'h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500';
 let formDirty = false;
 
+// A client can carry a default VAT rate (e.g. 0 for exports). When the chosen
+// client has one it wins over the item's own rate for lines added afterwards.
+function clientVatOverride(itemRate) {
+    const sel = document.getElementById('pv-client');
+    const raw = sel && sel.selectedOptions[0] ? sel.selectedOptions[0].dataset.defaultVat : '';
+    return (raw !== undefined && raw !== '') ? parseFloat(raw) : itemRate;
+}
+
+// Picking a client with a default VAT rate re-rates the lines already on the form.
+document.addEventListener('DOMContentLoaded', function () {
+    const sel = document.getElementById('pv-client');
+    if (!sel) return;
+    sel.addEventListener('change', function () {
+        const raw = sel.selectedOptions[0] ? sel.selectedOptions[0].dataset.defaultVat : '';
+        if (raw === undefined || raw === '') return;
+        document.querySelectorAll('[data-role="vat_rate"]').forEach(function (el) { el.value = parseFloat(raw); });
+        if (typeof recalc === 'function') recalc();
+    });
+});
+
 function addRow(data, focus) {
     data = data || { item_id: '', description: '', quantity: 1, unit_price: 0, vat_rate: LINE_OPTS.defaultVat };
     const i = rowIndex++;

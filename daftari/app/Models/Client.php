@@ -29,7 +29,7 @@ class Client extends Model
 
     protected $fillable = [
         'company_id', 'client_code', 'type', 'name', 'name_ar', 'contact_name',
-        'is_vat_registered', 'vat_number', 'cr_number', 'additional_id_type',
+        'is_vat_registered', 'default_vat_rate', 'vat_number', 'cr_number', 'additional_id_type',
         'additional_id_number', 'initial_balance', 'initial_balance_date', 'payment_terms_days', 'credit_limit', 'price_list_id', 'email', 'phone', 'mobile',
         'street_name', 'building_number', 'district', 'city', 'state', 'country',
         'postal_code', 'additional_number', 'short_address', 'notes',
@@ -45,6 +45,7 @@ class Client extends Model
     {
         return [
             'is_vat_registered' => 'boolean',
+            'default_vat_rate' => 'decimal:2',
             'initial_balance' => 'decimal:2',
             'initial_balance_date' => 'date',
             'payment_terms_days' => 'integer',

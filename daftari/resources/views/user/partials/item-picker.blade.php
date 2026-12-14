@@ -142,7 +142,7 @@ function wireItemPicker(tr, data) {
         input.value = item.name;
         tr.querySelector('[data-role="description"]').value = item.name;
         tr.querySelector('[data-role="unit_price"]').value = defaultPriceFor(item);
-        tr.querySelector('[data-role="vat_rate"]').value = item.vat_rate;
+        tr.querySelector('[data-role="vat_rate"]').value = (typeof clientVatOverride === 'function' ? clientVatOverride(item.vat_rate) : item.vat_rate);
         populateUnitOptions(tr, item.id, null);
         updateClearVisibility();
         closeItemResults();

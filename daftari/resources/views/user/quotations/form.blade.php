@@ -82,7 +82,7 @@ $showLineDiscounts = $company->allowsLineDiscounts($quotation->exists ? $quotati
             <select name="client_id" id="pv-client" required class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
                 <option value="">{{ __('Select a client') }}</option>
                 @foreach ($clients as $client)
-                    <option value="{{ $client->id }}" @selected(old('client_id', $quotation->client_id) == $client->id)>{{ $client->display_name }}</option>
+                    <option value="{{ $client->id }}" data-default-vat="{{ $client->default_vat_rate }}" @selected(old('client_id', $quotation->client_id) == $client->id)>{{ $client->display_name }}</option>
                 @endforeach
             </select>
         </div>
@@ -348,7 +348,7 @@ document.getElementById('scan-line-barcode').addEventListener('click', () => {
             return;
         }
 
-        addRow({ item_id: item.id, description: item.name, quantity: 1, unit_price: (typeof defaultPriceFor === 'function' ? defaultPriceFor(item) : item.unit_price), vat_rate: item.vat_rate });
+        addRow({ item_id: item.id, description: item.name, quantity: 1, unit_price: (typeof defaultPriceFor === 'function' ? defaultPriceFor(item) : item.unit_price), vat_rate: clientVatOverride(item.vat_rate) });
     }, @json(__('Scan barcode')), @json(__('Point the camera at the item\'s barcode to add it as a line.')));
 });
 document.getElementById('discount_value').addEventListener('input', recalc);

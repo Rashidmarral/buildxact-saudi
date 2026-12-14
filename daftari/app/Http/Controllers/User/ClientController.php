@@ -370,6 +370,7 @@ class ClientController extends Controller
             'name_ar' => ['nullable', 'string', 'max:255'],
             'contact_name' => ['nullable', 'string', 'max:255'],
             'is_vat_registered' => ['nullable', 'boolean'],
+            'default_vat_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'vat_number' => ['nullable', 'string', new SaudiVatNumber],
             'cr_number' => ['nullable', 'string', new SaudiCrNumber],
             'additional_id_type' => ['nullable', 'in:national_id,iqama,passport,gcc_id'],

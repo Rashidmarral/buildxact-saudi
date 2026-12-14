@@ -48,6 +48,11 @@
                 </div>
             </div>
             <div>
+                <label class="block text-sm font-medium text-slate-700">{{ __('Default VAT rate for this client (%)') }}</label>
+                <input type="number" step="0.01" min="0" max="100" name="default_vat_rate" value="{{ old('default_vat_rate', $client->default_vat_rate) }}" placeholder="{{ __('Leave empty to use each item\'s own rate') }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+                <p class="mt-1 text-xs text-slate-500">{{ __('For example 0 for an export customer. Invoice and quotation lines for this client start at this rate; you can still change a line.') }}</p>
+            </div>
+            <div>
                 <label class="block text-sm font-medium text-slate-700">{{ __('VAT number') }}</label>
                 <input type="text" name="vat_number" value="{{ old('vat_number', $client->vat_number) }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
             </div>
