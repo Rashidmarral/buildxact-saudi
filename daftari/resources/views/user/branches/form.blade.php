@@ -19,6 +19,12 @@
             </div>
         </div>
         <div>
+            <label class="block text-sm font-medium text-slate-700">{{ __('Invoice number prefix') }}</label>
+            <input type="text" name="invoice_prefix" maxlength="10" value="{{ old('invoice_prefix', $branch->invoice_prefix) }}" placeholder="RUH" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500 sm:w-48">
+            <p class="mt-1 text-xs text-slate-500">{{ __('Used only when "Separate invoice numbers per branch" is on in Settings. Invoices then read INV-RUH-00001. Letters and digits, unique per branch.') }}</p>
+            @error('invoice_prefix')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
+        </div>
+        <div>
             <label class="block text-sm font-medium text-slate-700">{{ __('CR number') }}</label>
             <input type="text" name="cr_number" value="{{ old('cr_number', $branch->cr_number) }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
         </div>

@@ -72,6 +72,7 @@ class BranchController extends Controller
         return $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'name_ar' => ['nullable', 'string', 'max:255'],
+            'invoice_prefix' => ['nullable', 'string', 'max:10', 'regex:/^[A-Za-z0-9]+$/', \Illuminate\Validation\Rule::unique('branches', 'invoice_prefix')->where('company_id', Auth::user()->company_id)->ignore($request->route('branch')?->id)],
             'cr_number' => ['nullable', 'string', 'max:32'],
             'street_name' => ['nullable', 'string', 'max:255'],
             'building_number' => ['nullable', 'string', 'max:20'],

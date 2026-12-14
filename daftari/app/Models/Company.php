@@ -67,7 +67,7 @@ class Company extends Model
         'cost_center_required_on_sales', 'cost_center_required_on_expenses', 'cost_center_scope',
         'financial_statements_auto_email_enabled', 'financial_statements_last_sent_period',
         'default_payment_terms_days', 'company_group_id',
-        'price_lists_enabled', 'customer_po_enabled', 'early_payment_discount_enabled', 'due_reminder_enabled', 'due_reminder_days', 'duplicate_bill_guard', 'payment_receipt_email', 'new_device_alert', 'auto_exchange_rates', 'mileage_rate', 'per_diem_rate', 'early_discount_percent', 'early_discount_days', 'stock_control', 'ip_allowlist', 'line_discounts_enabled', 'show_payment_terms', 'goods_receipts_enabled', 'overtime_multiplier', 'rounding_tolerance', 'inventory_costing_method', 'auto_statements_enabled', 'auto_statements_day', 'supplier_portal_enabled', 'nitaqat_thresholds', 'late_fee_enabled', 'late_fee_type', 'late_fee_value', 'late_fee_grace_days', 'late_fee_vat_rate',
+        'price_lists_enabled', 'branch_document_numbering', 'customer_po_enabled', 'early_payment_discount_enabled', 'due_reminder_enabled', 'due_reminder_days', 'duplicate_bill_guard', 'payment_receipt_email', 'new_device_alert', 'auto_exchange_rates', 'mileage_rate', 'per_diem_rate', 'early_discount_percent', 'early_discount_days', 'stock_control', 'ip_allowlist', 'line_discounts_enabled', 'show_payment_terms', 'goods_receipts_enabled', 'overtime_multiplier', 'rounding_tolerance', 'inventory_costing_method', 'auto_statements_enabled', 'auto_statements_day', 'supplier_portal_enabled', 'nitaqat_thresholds', 'late_fee_enabled', 'late_fee_type', 'late_fee_value', 'late_fee_grace_days', 'late_fee_vat_rate',
         'zatca_environment', 'zatca_sync_frequency', 'zatca_sync_b2b', 'zatca_sync_b2c', 'zatca_integration_mode',
         'zatca_onboarding_status', 'zatca_egs_serial', 'zatca_common_name', 'zatca_organization_unit_name',
         'zatca_business_category', 'zatca_csr', 'zatca_private_key',
@@ -201,6 +201,7 @@ class Company extends Model
             'due_reminder_enabled' => 'boolean',
             'duplicate_bill_guard' => 'boolean',
             'new_device_alert' => 'boolean',
+            'branch_document_numbering' => 'boolean',
             'payment_receipt_email' => 'boolean',
             'auto_exchange_rates' => 'boolean',
             'auto_statements_enabled' => 'boolean',
@@ -570,8 +571,17 @@ class Company extends Model
         return $formatted;
     }
 
-    public function nextInvoiceNumber(): string
+    public function nextInvoiceNumber(?int $branchId = null): string
     {
+        // Opt-in: a branch with its own prefix draws from its own series
+        // (INV-RUH-00001). Every other case keeps the company-wide sequence.
+        if ($this->branch_document_numbering) {
+            $branch = Branch::withoutGlobalScopes()->where('company_id', $this->id)->find($branchId ?? $this->default_branch_id);
+            if ($branch && $branch->invoice_prefix) {
+                return $branch->nextInvoiceNumber($this);
+            }
+        }
+
         return $this->formatYearScopedNumber($this->invoice_prefix, 'next_invoice_number', 'invoice_number_fiscal_year', 5, fn (string $number) => Invoice::withTrashed()->where('company_id', $this->id)->where('invoice_number', $number)->exists());
     }
 

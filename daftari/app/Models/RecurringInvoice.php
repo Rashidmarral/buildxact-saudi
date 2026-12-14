@@ -107,7 +107,7 @@ class RecurringInvoice extends Model
                 'project_id' => $this->project_id,
                 'bank_account_id' => $this->bank_account_id,
                 'created_by' => $this->created_by,
-                'invoice_number' => $company->nextInvoiceNumber(),
+                'invoice_number' => $company->nextInvoiceNumber($this->branch_id),
                 'type' => $this->type,
                 'status' => 'draft',
                 'issue_date' => $issueDate,

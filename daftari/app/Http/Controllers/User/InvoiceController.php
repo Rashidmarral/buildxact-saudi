@@ -277,7 +277,7 @@ class InvoiceController extends Controller
                 ->whereDoesntHave('appliedToInvoice')
                 ->orderByDesc('issue_date')
                 ->get(),
-            'nextNumberPreview' => $company->invoice_prefix.'-'.str_pad((string) $company->next_invoice_number, 5, '0', STR_PAD_LEFT),
+            'nextNumberPreview' => $this->nextNumberPreview($company),
             'defaultPaymentTermsDays' => $company->default_payment_terms_days ?? 30,
         ]);
     }
@@ -1527,5 +1527,17 @@ class InvoiceController extends Controller
         $data['items'] = \App\Support\LineDiscount::normalizeRows($data['items'] ?? [], Auth::user()->company->allowsLineDiscounts($existing));
 
         return $data;
+    }
+
+    private function nextNumberPreview($company): string
+    {
+        if ($company->branch_document_numbering) {
+            $branch = \App\Models\Branch::find($company->default_branch_id);
+            if ($branch && $branch->invoice_prefix) {
+                return $company->invoice_prefix.'-'.$branch->invoice_prefix.'-'.str_pad((string) $branch->next_invoice_number, 5, '0', STR_PAD_LEFT);
+            }
+        }
+
+        return $company->invoice_prefix.'-'.str_pad((string) $company->next_invoice_number, 5, '0', STR_PAD_LEFT);
     }
 }

@@ -123,6 +123,7 @@ class SettingsController extends Controller
             }],
             'show_payment_terms' => ['nullable', 'boolean'],
             'goods_receipts_enabled' => ['nullable', 'boolean'],
+            'branch_document_numbering' => ['nullable', 'boolean'],
             'line_discounts_enabled' => ['nullable', 'boolean'],
             'rounding_tolerance' => ['nullable', 'numeric', 'min:0', 'max:5'],
             'overtime_multiplier' => ['nullable', 'numeric', 'min:1', 'max:5'],
@@ -182,7 +183,7 @@ class SettingsController extends Controller
             $data['stamp_path'] = $request->file('stamp')->store('stamps', 'public');
         }
 
-        foreach (['new_device_alert' => false, 'duplicate_bill_guard' => false, 'payment_receipt_email' => false, 'due_reminder_enabled' => false, 'due_reminder_days' => 3, 'late_fee_value' => 0, 'late_fee_grace_days' => 0, 'late_fee_vat_rate' => 15, 'late_fee_enabled' => false, 'auto_statements_enabled' => false, 'supplier_portal_enabled' => false, 'auto_statements_day' => 1, 'late_fee_type' => 'fixed', 'price_lists_enabled' => false, 'customer_po_enabled' => false, 'early_payment_discount_enabled' => false, 'show_payment_terms' => false, 'goods_receipts_enabled' => false, 'line_discounts_enabled' => false, 'rounding_tolerance' => 0, 'overtime_multiplier' => 1.5, 'inventory_costing_method' => 'standard', 'stock_control' => 'off'] as $key => $default) {
+        foreach (['branch_document_numbering' => false, 'new_device_alert' => false, 'duplicate_bill_guard' => false, 'payment_receipt_email' => false, 'due_reminder_enabled' => false, 'due_reminder_days' => 3, 'late_fee_value' => 0, 'late_fee_grace_days' => 0, 'late_fee_vat_rate' => 15, 'late_fee_enabled' => false, 'auto_statements_enabled' => false, 'supplier_portal_enabled' => false, 'auto_statements_day' => 1, 'late_fee_type' => 'fixed', 'price_lists_enabled' => false, 'customer_po_enabled' => false, 'early_payment_discount_enabled' => false, 'show_payment_terms' => false, 'goods_receipts_enabled' => false, 'line_discounts_enabled' => false, 'rounding_tolerance' => 0, 'overtime_multiplier' => 1.5, 'inventory_costing_method' => 'standard', 'stock_control' => 'off'] as $key => $default) {
             if (array_key_exists($key, $data) && $data[$key] === null) {
                 $data[$key] = $default;
             }
