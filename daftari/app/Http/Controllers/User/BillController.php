@@ -575,7 +575,7 @@ class BillController extends Controller
                 $onHand = max(0.0, (float) ItemStock::where('item_id', $line->item_id)->sum('quantity'));
                 $receivedCost = (float) $line->quantity * (float) $line->unit_price;
                 $oldValue = $onHand * (float) ($line->item->purchase_price ?? 0);
-                $line->item->update(['purchase_price' => round(($oldValue + $receivedCost) / ($onHand + $baseQuantity), 2)]);
+                \App\Support\ChangeLog::without(fn () => $line->item->update(['purchase_price' => round(($oldValue + $receivedCost) / ($onHand + $baseQuantity), 2)]));
             }
 
             if ($direction === 1 && \App\Services\Inventory\FifoCosting::enabled($bill->company)) {

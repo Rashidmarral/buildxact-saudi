@@ -9,7 +9,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Warehouse extends Model
 {
-    use BelongsToCompany;
+    use BelongsToCompany, \App\Models\Concerns\RecordsChanges;
+
+    public function changeLogFields(): array
+    {
+        return ['code' => __('Code'), 'name' => __('Name'), 'address' => __('Address'), 'is_default' => __('Default'), 'branch_id' => __('Branch')];
+    }
 
     protected $fillable = ['company_id', 'code', 'branch_id', 'name', 'name_ar', 'address', 'is_default'];
 

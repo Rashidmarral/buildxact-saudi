@@ -53,7 +53,16 @@
                         <td class="px-6 py-3 text-slate-500">{{ $log->created_at->format('Y-m-d H:i') }}</td>
                         <td class="px-6 py-3">{{ $log->admin?->name ?? __('System') }}</td>
                         <td class="px-6 py-3"><code class="text-xs text-slate-500">{{ $log->action }}</code></td>
-                        <td class="px-6 py-3 text-slate-700">{{ $log->description ?? '—' }}</td>
+                        <td class="px-6 py-3 text-slate-700">
+                            {{ $log->description ?? '—' }}
+                            @if (is_array($log->old_value) && is_array($log->new_value) && str_ends_with($log->action, '.change'))
+                                <div class="mt-1 space-y-0.5 text-xs">
+                                    @foreach ($log->new_value as $label => $after)
+                                        <div><span class="text-slate-500">{{ $label }}:</span> <span class="text-red-600 line-through">{{ $log->old_value[$label] ?? '—' }}</span> → <span class="font-medium text-emerald-700">{{ $after ?? '—' }}</span></div>
+                                    @endforeach
+                                </div>
+                            @endif
+                        </td>
                     </tr>
                 @endforeach
             </tbody>

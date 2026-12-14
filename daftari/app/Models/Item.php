@@ -11,7 +11,21 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Item extends Model
 {
-    use BelongsToCompany, HasBilingualName, HasCustomFields;
+    use BelongsToCompany, HasBilingualName, HasCustomFields, \App\Models\Concerns\RecordsChanges;
+
+    public function changeLogMoney(): array
+    {
+        return ['unit_price', 'purchase_price'];
+    }
+
+    public function changeLogFields(): array
+    {
+        return [
+            'name' => __('Name'), 'sku' => __('SKU'), 'barcode' => __('Barcode'), 'unit_price' => __('Selling price'),
+            'purchase_price' => __('Purchase price'), 'vat_rate' => __('VAT rate'), 'is_active' => __('Active'),
+            'track_inventory' => __('Track inventory'), 'item_type' => __('Type'), 'reorder_point' => __('Reorder point'),
+        ];
+    }
 
     /**
      * The invoice/quotation/bill/purchase-order unit picker only enables

@@ -10,7 +10,26 @@ use Illuminate\Support\Facades\DB;
 
 class BankAccount extends Model
 {
-    use BelongsToCompany;
+    use BelongsToCompany, \App\Models\Concerns\RecordsChanges;
+
+    public function changeLogMoney(): array
+    {
+        return ['opening_balance'];
+    }
+
+    public function changeLogFields(): array
+    {
+        return [
+            'name' => __('Name'), 'bank_name' => __('Bank'), 'account_holder_name' => __('Account holder'), 'account_number' => __('Account number'),
+            'iban' => __('IBAN'), 'type' => __('Type'), 'currency' => __('Currency'), 'opening_balance' => __('Opening balance'),
+            'opening_balance_date' => __('Opening balance date'), 'is_active' => __('Active'),
+        ];
+    }
+
+    public function changeLogMasked(): array
+    {
+        return ['account_number', 'iban'];
+    }
 
     protected $fillable = [
         'company_id', 'name', 'bank_name', 'account_holder_name', 'account_number', 'iban',

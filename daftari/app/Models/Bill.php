@@ -12,7 +12,32 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class Bill extends Model
 {
-    use BelongsToCompany, ComputesDiscount;
+    use BelongsToCompany, ComputesDiscount, \App\Models\Concerns\RecordsChanges;
+
+    public function changeLogMoney(): array
+    {
+        return ['subtotal', 'discount_total', 'vat_total', 'total'];
+    }
+
+    public function changeLogFields(): array
+    {
+        return [
+            'supplier_id' => __('Supplier'), 'bill_date' => __('Bill date'), 'due_date' => __('Due date'), 'supplier_reference' => __('Supplier reference'),
+            'subtotal' => __('Subtotal'), 'discount_total' => __('Discount'), 'vat_total' => __('VAT'), 'total' => __('Total'),
+            'currency' => __('Currency'), 'exchange_rate' => __('Exchange rate'),
+        ];
+    }
+
+    /** A bill still in draft is being written, not changed. */
+    public function shouldLogChange(): bool
+    {
+        return $this->getOriginal('status') !== 'draft';
+    }
+
+    public function changeLogName(): string
+    {
+        return (string) $this->bill_number;
+    }
 
     /** Routes by the document's own number, not the internal id — see Invoice::getRouteKeyName(). */
     public function getRouteKeyName(): string
