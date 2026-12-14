@@ -53,6 +53,7 @@ class Invoice extends Model
             'stock_deducted' => 'boolean',
             'is_imported' => 'boolean',
             'last_reminder_sent_at' => 'datetime',
+            'due_reminder_sent_at' => 'datetime',
             'last_reminder_tier' => 'integer',
             'approved_at' => 'datetime',
             'party_snapshot' => 'array',

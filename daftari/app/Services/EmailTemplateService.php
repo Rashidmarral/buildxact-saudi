@@ -40,6 +40,12 @@ class EmailTemplateService
                 'subject' => 'Statement of Account from {company_name}',
                 'body' => "Dear {client_name},\n\nPlease find attached your statement of account from {company_name}.",
             ],
+            'reminder_due' => [
+                'label' => __('Upcoming due date reminder'),
+                'placeholders' => array_merge($invoiceVars, ['days_until_due']),
+                'subject' => 'Reminder: invoice {invoice_number} from {company_name} is due on {due_date}',
+                'body' => "Dear {client_name},\n\nThis is a friendly reminder that invoice {invoice_number} from {company_name} falls due on {due_date}, in {days_until_due} day(s).",
+            ],
             'reminder_1' => [
                 'label' => __('Payment reminder (first, friendly)'),
                 'placeholders' => array_merge($invoiceVars, ['days_overdue']),
