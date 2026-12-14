@@ -52,6 +52,17 @@ class PosSale extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    public function returns(): HasMany
+    {
+        return $this->hasMany(PosReturn::class);
+    }
+
+    /** Quantity of a line already handed back. */
+    public function returnedQuantity(int $saleItemId): float
+    {
+        return (float) PosReturnItem::withoutGlobalScopes()->where('pos_sale_item_id', $saleItemId)->sum('quantity');
+    }
+
     public function items(): HasMany
     {
         return $this->hasMany(PosSaleItem::class);

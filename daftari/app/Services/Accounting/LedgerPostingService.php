@@ -1581,6 +1581,56 @@ class LedgerPostingService
     }
 
     /**
+     * A POS return. The sale itself never touched Accounts Receivable (it was
+     * paid at the till), so the usual credit-note entry — which credits AR —
+     * would leave the walk-in customer's receivable permanently in credit.
+     * This books the same credit note (source 'credit_note', so integrity and
+     * VAT checks see it) but pays the customer back from the till/card/bank,
+     * and puts returned stock back at standard cost like the sale took it out.
+     *
+     * @param  \Illuminate\Support\Collection<int, \App\Models\PosSaleItem>  $returnedLines  sale lines with `return_quantity` set
+     */
+    public function postPosReturnCreditNote(CreditNote $creditNote, PosSale $sale, string $refundMethod, $returnedLines): ?JournalEntry
+    {
+        $company = $creditNote->company;
+        $revenue = $this->account($company, 'DEFAULT_SALES_REVENUE');
+        $vatOutput = $this->account($company, 'VAT_OUTPUT');
+        $this->requireAccounts(['DEFAULT_SALES_REVENUE' => $revenue, 'VAT_OUTPUT' => $vatOutput], 'POS return');
+
+        $mode = PaymentMode::where('company_id', $company->id)->where('is_active', true)->where('code', $refundMethod)->first();
+        $refundAccount = $mode?->linkedAccount ?? match ($refundMethod) {
+            'cash' => $this->account($company, 'DEFAULT_CASH'),
+            'card' => $this->account($company, 'POS_CARD_CLEARING'),
+            default => $this->account($company, 'DEFAULT_BANK'),
+        };
+        $this->requireAccounts(['refund account' => $refundAccount], 'POS return');
+
+        $subtotal = round((float) $creditNote->subtotal, 2);
+        $vatTotal = round((float) $creditNote->vat_total, 2);
+        $lines = [
+            ['account_id' => $revenue->id, 'debit' => $subtotal, 'memo' => $creditNote->credit_note_number],
+            ['account_id' => $vatOutput->id, 'debit' => $vatTotal],
+            ['account_id' => $refundAccount->id, 'credit' => round($subtotal + $vatTotal, 2)],
+        ];
+
+        if ($sale->warehouse_id) {
+            $cogsAmount = round((float) collect($returnedLines)
+                ->filter(fn ($line) => $line->item?->track_inventory)
+                ->sum(fn ($line) => $line->item->baseQuantityFor((float) $line->return_quantity, $line->unit_id) * (float) ($line->item->purchase_price ?? 0)), 2);
+
+            if ($cogsAmount > 0) {
+                $cogs = $this->account($company, 'COGS_DEFAULT');
+                $inventoryAsset = $this->account($company, 'INVENTORY_ASSET');
+                $this->requireAccounts(['COGS_DEFAULT' => $cogs, 'INVENTORY_ASSET' => $inventoryAsset], 'POS return (COGS)');
+                $lines[] = ['account_id' => $inventoryAsset->id, 'debit' => $cogsAmount, 'memo' => __('Stock returned for :number', ['number' => $creditNote->credit_note_number])];
+                $lines[] = ['account_id' => $cogs->id, 'credit' => $cogsAmount];
+            }
+        }
+
+        return $this->post($company, 'credit_note', $creditNote->id, __('Credit note :number (POS return of :sale)', ['number' => $creditNote->credit_note_number, 'sale' => $sale->sale_number]), $creditNote->issue_date, $lines);
+    }
+
+    /**
      * "add more... Card/POS Settlement workflow" — a card/POS sale's
      * gross amount sits in a clearing account (POS_CARD_CLEARING, or
      * whichever account the settled payment mode is mapped to) from the

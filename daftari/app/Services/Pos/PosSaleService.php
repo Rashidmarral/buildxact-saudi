@@ -215,6 +215,13 @@ class PosSaleService
             throw new RuntimeException(__('This sale has already been voided.'));
         }
 
+        // Items already handed back were restocked and refunded on their own
+        // credit note; voiding the whole sale on top would restock and reverse
+        // them a second time.
+        if ($sale->returns()->exists()) {
+            throw new RuntimeException(__('Items from this sale have already been returned, so it can no longer be voided.'));
+        }
+
         // Voiding only reverses this app's own GL/stock — it has no way to
         // retract a document ZATCA has already cleared/reported. If the
         // mirrored invoice reached that point, the government's copy must

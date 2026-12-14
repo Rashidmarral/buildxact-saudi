@@ -13,6 +13,7 @@
         <button type="button" onclick="window.print()" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Print') }}</button>
         <a href="{{ route('app.pos.sales.pdf', $sale) }}" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Download PDF') }}</a>
         @if ($sale->status === 'completed')
+            <a href="{{ route('app.pos.returns.create', $sale) }}" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Return items') }}</a>
             <button type="button" onclick="document.getElementById('void-sale-modal').showModal()" class="rounded-lg border border-red-200 bg-white px-4 py-2 text-sm font-semibold text-red-600 hover:border-red-300">{{ __('Void sale') }}</button>
         @endif
     </div>

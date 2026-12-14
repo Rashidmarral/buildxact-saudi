@@ -930,6 +930,8 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::post('pos/checkout', [PosController::class, 'checkout'])->name('pos.checkout');
         Route::get('pos-sales', [PosController::class, 'index'])->name('pos.sales.index');
         Route::post('pos-sales/{sale}/void', [PosController::class, 'voidSale'])->name('pos.sales.void');
+        Route::get('pos-sales/{sale}/return', [\App\Http\Controllers\User\PosReturnController::class, 'create'])->name('pos.returns.create');
+        Route::post('pos-sales/{sale}/return', [\App\Http\Controllers\User\PosReturnController::class, 'store'])->name('pos.returns.store');
     });
 
     // A sale/receipt reachable from any of the modules that check out

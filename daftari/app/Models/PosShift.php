@@ -48,6 +48,13 @@ class PosShift extends Model
         return $this->hasMany(PosSale::class, 'shift_id');
     }
 
+    /** Cash handed back to customers from this till during the shift (POS returns). */
+    public function cashRefundsTotal(): float
+    {
+        return (float) PosReturn::withoutGlobalScopes()
+            ->where('shift_id', $this->id)->where('refund_method', 'cash')->sum('total');
+    }
+
     public function cashSalesTotal(): float
     {
         return (float) $this->sales()

@@ -314,6 +314,13 @@ class CreditNoteController extends Controller
             return back();
         }
 
+        // A credit note raised by a POS return also restocked goods and paid
+        // the customer from the till — voiding just the journal would leave
+        // stock and the shift's cash out of step.
+        if (\App\Models\PosReturn::withoutGlobalScopes()->where('credit_note_id', $creditNote->id)->exists()) {
+            return back()->withErrors(['credit_note' => __('This credit note comes from a POS return and cannot be voided here.')]);
+        }
+
         // Commercial audit finding A7: unlike Invoice::cancel(), void() had
         // no ZATCA-lock guard — a credit note already cleared/reported to
         // ZATCA (an immutable tax record) could still be voided in-app,

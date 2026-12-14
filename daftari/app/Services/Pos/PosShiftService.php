@@ -35,7 +35,7 @@ class PosShiftService
             throw new RuntimeException(__('This shift is already closed.'));
         }
 
-        $expectedCash = round((float) $shift->opening_cash + $shift->cashSalesTotal(), 2);
+        $expectedCash = round((float) $shift->opening_cash + $shift->cashSalesTotal() - $shift->cashRefundsTotal(), 2);
 
         $shift->update([
             'status' => 'closed',
