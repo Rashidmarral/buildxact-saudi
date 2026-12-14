@@ -65,6 +65,9 @@ $company = auth()->user()->company;
         <div>
             <label class="block text-sm font-medium text-slate-700">{{ __('Supplier reference (optional)') }}</label>
             <input type="text" name="supplier_reference" value="{{ old('supplier_reference') }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+            @if (session('duplicate_bill'))
+                <label class="mt-2 flex items-center gap-2 text-sm text-amber-700"><input type="checkbox" name="confirm_duplicate" value="1" class="rounded border-slate-300"> {{ __('Save anyway — this is a different invoice') }}</label>
+            @endif
         </div>
         <div>
             <label class="block text-sm font-medium text-slate-700">{{ __('Bill date') }}</label>

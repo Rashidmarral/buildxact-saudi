@@ -17,6 +17,29 @@ class InvoicePayment extends Model
         ];
     }
 
+    protected static function booted(): void
+    {
+        // Opt-in client confirmation (companies.payment_receipt_email). Runs
+        // for every way a payment is recorded; skipped for imported history
+        // and for clients with no email (e.g. POS walk-ins).
+        static::created(function (self $payment) {
+            \Illuminate\Support\Facades\DB::afterCommit(function () use ($payment) {
+                try {
+                    $invoice = Invoice::withoutGlobalScopes()->with('client', 'company')->find($payment->invoice_id);
+
+                    if (! $invoice || ! $invoice->company?->payment_receipt_email || $invoice->is_imported || ! $invoice->client?->email || (float) $payment->amount <= 0) {
+                        return;
+                    }
+
+                    app(\App\Services\CompanyMailService::class)->applyFor($invoice->company);
+                    \Illuminate\Support\Facades\Mail::to($invoice->client->email)->send(new \App\Mail\InvoicePaymentReceivedMail($payment->setRelation('invoice', $invoice)));
+                } catch (\Throwable $e) {
+                    report($e); // a failed courtesy email must never break recording the payment
+                }
+            });
+        });
+    }
+
     public function invoice(): BelongsTo
     {
         return $this->belongsTo(Invoice::class);

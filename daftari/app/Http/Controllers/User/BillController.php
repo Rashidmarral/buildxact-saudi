@@ -161,6 +161,12 @@ class BillController extends Controller
         $data = $this->validated($request);
         $postImmediately = $request->boolean('post_immediately');
 
+        if ($duplicate = $this->duplicateOf($data, $request)) {
+            return back()->withInput()->with('duplicate_bill', $duplicate->bill_number)->withErrors([
+                'supplier_reference' => __('This supplier already has bill :number with the same reference. Tick "Save anyway" if it is a different invoice.', ['number' => $duplicate->bill_number]),
+            ]);
+        }
+
         $bill = DB::transaction(function () use ($data) {
             $company = Auth::user()->company;
 
@@ -650,6 +656,26 @@ class BillController extends Controller
             $line->recalculate();
             $line->save();
         }
+    }
+
+    /**
+     * Opt-in (companies.duplicate_bill_guard): the same supplier reference
+     * already on a non-void bill for this supplier is usually the same
+     * invoice entered twice. "Save anyway" lets a genuine repeat through.
+     */
+    private function duplicateOf(array $data, Request $request): ?Bill
+    {
+        $company = Auth::user()->company;
+        $ref = trim((string) ($data['supplier_reference'] ?? ''));
+
+        if (! $company->duplicate_bill_guard || $ref === '' || $request->boolean('confirm_duplicate')) {
+            return null;
+        }
+
+        return Bill::where('supplier_id', $data['supplier_id'])
+            ->where('status', '!=', 'void')
+            ->whereRaw('LOWER(TRIM(supplier_reference)) = ?', [mb_strtolower($ref)])
+            ->first();
     }
 
     private function validated(Request $request): array
