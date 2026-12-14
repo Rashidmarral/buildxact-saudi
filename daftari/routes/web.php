@@ -767,6 +767,8 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::post('payment-vouchers/{paymentVoucher}/attachments', [PaymentVoucherController::class, 'storeAttachment'])->name('payment-vouchers.attachments.store');
         Route::delete('payment-vouchers/{paymentVoucher}/attachments/{attachment}', [PaymentVoucherController::class, 'destroyAttachment'])->name('payment-vouchers.attachments.destroy');
         Route::resource('bank-transfers', BankTransferController::class)->only(['index', 'create', 'store', 'show', 'edit', 'update', 'destroy']);
+        Route::get('bank-deposits/create', [\App\Http\Controllers\User\BankDepositController::class, 'create'])->name('bank-deposits.create');
+        Route::post('bank-deposits', [\App\Http\Controllers\User\BankDepositController::class, 'store'])->name('bank-deposits.store');
         Route::post('bank-transfers/{bankTransfer}/void', [BankTransferController::class, 'void'])->name('bank-transfers.void');
         Route::post('bank-transfers/{bankTransfer}/attachments', [BankTransferController::class, 'storeAttachment'])->name('bank-transfers.attachments.store');
         Route::delete('bank-transfers/{bankTransfer}/attachments/{attachment}', [BankTransferController::class, 'destroyAttachment'])->name('bank-transfers.attachments.destroy');

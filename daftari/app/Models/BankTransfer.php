@@ -32,6 +32,12 @@ class BankTransfer extends Model
         return $this->belongsTo(BankAccount::class, 'to_bank_account_id');
     }
 
+    /** The receipt vouchers this transfer deposited (empty for an ordinary transfer). */
+    public function receipts(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(BankTransferReceipt::class);
+    }
+
     public function project(): BelongsTo
     {
         return $this->belongsTo(Project::class);

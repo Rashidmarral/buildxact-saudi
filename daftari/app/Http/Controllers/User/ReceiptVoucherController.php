@@ -603,6 +603,10 @@ class ReceiptVoucherController extends Controller
             return back();
         }
 
+        if ($receiptVoucher->deposit()->exists()) {
+            return back()->with('status', __('This receipt is part of a bank deposit. Void that deposit first, then void the receipt.'));
+        }
+
         if ($receiptVoucher->cheque_cleared_at) {
             return back()->with('status', __('This cheque has already cleared and moved real money out of the holding account — voiding it now would leave that reclass entry orphaned. Post a manual journal entry for a correction instead.'));
         }

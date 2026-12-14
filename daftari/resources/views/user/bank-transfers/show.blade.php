@@ -66,6 +66,20 @@
     </div>
 </div>
 
+@if ($transfer->receipts->isNotEmpty())
+    <div class="max-w-2xl bg-white rounded-xl border border-slate-100 p-6 mt-6">
+        <h3 class="font-semibold text-slate-900 mb-3">{{ __('Receipts on this deposit') }} ({{ $transfer->receipts->count() }})</h3>
+        <ul class="divide-y divide-slate-50 text-sm">
+            @foreach ($transfer->receipts as $link)
+                <li class="flex items-center justify-between py-2">
+                    <a href="{{ route('app.receipt-vouchers.show', $link->receiptVoucher) }}" class="text-brand-700 hover:underline">{{ $link->receiptVoucher->voucher_number }}</a>
+                    <span class="text-slate-500">{{ \App\Support\Money::format($link->receiptVoucher->amount) }}</span>
+                </li>
+            @endforeach
+        </ul>
+    </div>
+@endif
+
 <div class="max-w-2xl bg-white rounded-xl border border-slate-100 p-6 mt-6">
     <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
         <h3 class="font-semibold text-slate-900">{{ __('Attachments') }}</h3>

@@ -35,6 +35,12 @@ class ReceiptVoucher extends Model
             'settles_opening_balance' => 'boolean', 'is_customer_deposit' => 'boolean', 'is_supplier_refund' => 'boolean','date' => 'date', 'approved_at' => 'datetime', 'cheque_date' => 'date', 'cheque_cleared_at' => 'date', 'cheque_bounced_at' => 'date'];
     }
 
+    /** The deposit slip (cash-to-bank transfer) this receipt was banked on, if any. */
+    public function deposit(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(BankTransferReceipt::class);
+    }
+
     public function isUnclearedCheque(): bool
     {
         return $this->method === 'cheque' && $this->cheque_cleared_at === null;

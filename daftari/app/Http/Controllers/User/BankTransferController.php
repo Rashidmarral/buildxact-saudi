@@ -30,7 +30,7 @@ class BankTransferController extends Controller
 
     public function show(BankTransfer $bankTransfer)
     {
-        $bankTransfer->load('fromAccount', 'toAccount', 'project', 'attachments');
+        $bankTransfer->load('fromAccount', 'toAccount', 'project', 'attachments', 'receipts.receiptVoucher');
 
         return view('user.bank-transfers.show', ['transfer' => $bankTransfer]);
     }
@@ -78,6 +78,10 @@ class BankTransferController extends Controller
             return redirect()->route('app.bank-transfers.show', $bankTransfer)->with('status', __('A voided transfer cannot be edited — record a new one instead.'));
         }
 
+        if ($bankTransfer->receipts()->exists()) {
+            return redirect()->route('app.bank-transfers.show', $bankTransfer)->with('status', __('This transfer is a deposit slip for specific receipts, so it cannot be edited. Void it and make a new deposit.'));
+        }
+
         return view('user.bank-transfers.form', [
             'transfer' => $bankTransfer,
             'accounts' => BankAccount::where('is_active', true)->orderBy('name')->get(),
@@ -89,6 +93,10 @@ class BankTransferController extends Controller
     {
         if ($bankTransfer->status === 'void') {
             return back()->with('status', __('A voided transfer cannot be edited — record a new one instead.'));
+        }
+
+        if ($bankTransfer->receipts()->exists()) {
+            return back()->with('status', __('This transfer is a deposit slip for specific receipts, so it cannot be edited. Void it and make a new deposit.'));
         }
 
         $data = $this->validated($request);
@@ -126,6 +134,8 @@ class BankTransferController extends Controller
 
         DB::transaction(function () use ($bankTransfer, $ledger) {
             $bankTransfer->update(['status' => 'void']);
+            // Frees the receipts so they can be banked again on a corrected deposit.
+            $bankTransfer->receipts()->delete();
             $ledger->reverse($bankTransfer->company, 'bank_transfer', $bankTransfer->id, __('Transfer :from -> :to voided', [
                 'from' => $bankTransfer->fromAccount->name, 'to' => $bankTransfer->toAccount->name,
             ]));
