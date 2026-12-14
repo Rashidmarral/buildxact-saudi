@@ -272,6 +272,7 @@ function fmt(n) {
 }
 
 @include('user.partials.item-picker')
+@include('user.partials.supplier-price-hint')
 
 function addRow(data) {
     data = data || { item_id: '', description: '', quantity: 1, unit_price: 0, vat_rate: {{ \App\Models\TaxRate::defaultRate(auth()->user()->company_id) }}, account_id: '' };

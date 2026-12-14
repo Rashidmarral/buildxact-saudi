@@ -390,6 +390,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::get('clients-import/template', [ClientController::class, 'importTemplate'])->name('clients.import.template');
     });
     Route::resource('items', ItemController::class)->except(['show'])->middleware('permission:items');
+    Route::get('items/{item}/purchase-prices', \App\Http\Controllers\User\ItemPurchasePriceController::class)->name('items.purchase-prices')->middleware('permission:purchases');
     Route::post('items/{item}/variants', [ItemController::class, 'storeVariant'])->name('items.variants.store')->middleware('permission:items');
     Route::post('items/labels', [ItemController::class, 'labels'])->name('items.labels')->middleware('permission:items');
     Route::post('items/bulk-export', [ItemController::class, 'bulkExport'])->name('items.bulk-export')->middleware('permission:items');
