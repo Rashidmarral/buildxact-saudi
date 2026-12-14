@@ -749,6 +749,40 @@ class LedgerPostingService
     }
 
     /**
+     * An invoice with retention books the held-back part to AR — retention
+     * (see postInvoiceIssued()). Money that comes in must relieve the same
+     * two accounts, or retention would stay open forever while ordinary
+     * receivables went negative. The customer pays the ordinary part first;
+     * whatever is paid beyond it is the retention being released.
+     *
+     * @return array{0: float, 1: float} [ordinary receivable relieved, retention relieved] in base currency
+     */
+    private function splitInvoiceRelief(Invoice $invoice, InvoicePayment $payment): array
+    {
+        $rate = (float) $invoice->exchange_rate ?: 1.0;
+        $paymentBase = round((float) $payment->amount * $rate, 2);
+        $retentionBase = round((float) $invoice->retention_amount * $rate, 2);
+
+        if ($retentionBase <= 0) {
+            return [$paymentBase, 0.0];
+        }
+
+        $total = round(round((float) $invoice->subtotal * $rate, 2) - round((float) $invoice->discount_total * $rate, 2) + round((float) $invoice->vat_total * $rate, 2), 2);
+        $retentionBase = min($retentionBase, $total);
+        $ordinaryTotal = round($total - $retentionBase, 2);
+
+        $paidBefore = round((float) InvoicePayment::withoutGlobalScopes()->where('invoice_id', $invoice->id)->where('id', '<', $payment->id)->sum('amount') * $rate, 2);
+
+        $ordinaryRoom = max(0.0, round($ordinaryTotal - $paidBefore, 2));
+        $ordinary = min($paymentBase, $ordinaryRoom);
+        $retentionRoom = max(0.0, round($retentionBase - max(0.0, $paidBefore - $ordinaryTotal), 2));
+        $retention = min(round($paymentBase - $ordinary, 2), $retentionRoom);
+
+        // Anything beyond the invoice total is an overpayment and stays on ordinary receivables.
+        return [round($paymentBase - $retention, 2), $retention];
+    }
+
+    /**
      * Commercial audit finding: FX_GAINS/FX_LOSSES were mappable accounts
      * with no code ever posting to them — every payment was converted at
      * the invoice's own booked exchange_rate, so a real rate movement
@@ -779,10 +813,16 @@ class LedgerPostingService
         $arRelief = round((float) $payment->amount * $bookedRate, 2);
         $cashReceived = round((float) $payment->amount * $paymentRate, 2);
 
+        [$ordinaryRelief, $retentionRelief] = $this->splitInvoiceRelief($invoice, $payment);
+
         $lines = [
             ['account_id' => $cashOrBank->id, 'debit' => $cashReceived],
-            ['account_id' => $ar->id, 'credit' => $arRelief],
+            ['account_id' => $ar->id, 'credit' => round($arRelief - $retentionRelief, 2)],
         ];
+        if ($retentionRelief > 0) {
+            $arRetention = $this->account($company, 'AR_RETENTION', $invoice->branch_id) ?: $ar;
+            $lines[] = ['account_id' => $arRetention->id, 'credit' => $retentionRelief, 'memo' => __('Retention released on :number', ['number' => $invoice->invoice_number])];
+        }
 
         $this->appendFxDifference($company, $lines, $cashReceived - $arRelief, 'invoice payment');
 
@@ -825,10 +865,36 @@ class LedgerPostingService
 
         $this->requireAccounts(['DEFAULT_CASH/DEFAULT_BANK' => $cashOrBank, 'counterpart' => $counterpart], 'receipt voucher');
 
-        return $this->post($company, 'receipt_voucher', $voucher->id, __('Receipt voucher :number', ['number' => $voucher->voucher_number]), $voucher->date, [
-            ['account_id' => $cashOrBank->id, 'debit' => $voucher->amount],
-            ['account_id' => $counterpart->id, 'credit' => $voucher->amount],
-        ]);
+        // Part of what the customer paid may be retention being released:
+        // that part relieves AR — retention, not ordinary receivables.
+        $retentionRelief = 0.0;
+        $retentionAccount = null;
+        if ($settlesInvoices && ! $voucher->counterAccount) {
+            $pairs = [];
+            if ($voucher->invoice_id && $voucher->invoice_payment_id) {
+                $pairs[] = [$voucher->invoice, InvoicePayment::withoutGlobalScopes()->find($voucher->invoice_payment_id)];
+            }
+            foreach ($voucher->allocations()->whereNotNull('invoice_payment_id')->with('invoice', 'invoicePayment')->get() as $allocation) {
+                $pairs[] = [$allocation->invoice, $allocation->invoicePayment];
+            }
+            foreach ($pairs as [$invoice, $payment]) {
+                if ($invoice && $payment && (float) $invoice->retention_amount > 0) {
+                    $retentionRelief += $this->splitInvoiceRelief($invoice, $payment)[1];
+                    $retentionAccount ??= $this->account($company, 'AR_RETENTION', $invoice->branch_id);
+                }
+            }
+            $retentionRelief = min(round($retentionRelief, 2), round((float) $voucher->amount, 2));
+        }
+
+        $lines = [['account_id' => $cashOrBank->id, 'debit' => $voucher->amount]];
+        if ($retentionRelief > 0) {
+            $lines[] = ['account_id' => $counterpart->id, 'credit' => round((float) $voucher->amount - $retentionRelief, 2)];
+            $lines[] = ['account_id' => ($retentionAccount ?: $counterpart)->id, 'credit' => $retentionRelief, 'memo' => __('Retention released')];
+        } else {
+            $lines[] = ['account_id' => $counterpart->id, 'credit' => $voucher->amount];
+        }
+
+        return $this->post($company, 'receipt_voucher', $voucher->id, __('Receipt voucher :number', ['number' => $voucher->voucher_number]), $voucher->date, $lines);
     }
 
     /**

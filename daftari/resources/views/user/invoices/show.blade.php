@@ -135,6 +135,13 @@
         @endif
     </div>
 @endif
+@if ($invoice->retentionOutstanding() > 0)
+    <div class="mb-6 rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900 print:hidden">
+        <span class="font-semibold">{{ __('Retention held: :amount', ['amount' => \App\Support\Money::format($invoice->retentionOutstanding())]) }}</span>
+        {{ __('When the customer releases it, record a payment for that amount — it clears the retention account, not ordinary receivables.') }}
+        <a href="{{ route('app.reports.retention') }}" class="font-semibold underline">{{ __('Retention register') }}</a>
+    </div>
+@endif
 @if ($invoice->disputed_at)
     <div class="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 print:hidden">
         <span class="font-semibold">{{ __('Disputed since :date', ['date' => $invoice->disputed_at->format('Y-m-d')]) }}:</span> {{ $invoice->dispute_reason }}

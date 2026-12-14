@@ -388,6 +388,20 @@ class Invoice extends Model
      * way, and free of charge wherever eager loading is set up (see
      * InvoiceController::index()'s $query).
      */
+    /**
+     * Retention still held back on an issued invoice: the customer pays the
+     * ordinary part first, so whatever is left unpaid (up to the retention
+     * amount) is the retention not yet released.
+     */
+    public function retentionOutstanding(): float
+    {
+        if ((float) $this->retention_amount <= 0 || ! in_array($this->status, ['sent', 'partially_paid', 'overdue'], true)) {
+            return 0.0;
+        }
+
+        return round(max(0.0, min((float) $this->retention_amount, $this->balanceDue())), 2);
+    }
+
     public function creditedTotal(): float
     {
         return (float) $this->creditNotes->where('status', 'issued')->sum('total');
