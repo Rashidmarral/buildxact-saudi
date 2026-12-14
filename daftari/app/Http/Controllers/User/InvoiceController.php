@@ -212,6 +212,7 @@ class InvoiceController extends Controller
 
         foreach ($invoices as $invoice) {
             $why = match (true) {
+                $invoice->disputed_at !== null => __('disputed'),
                 ! $invoice->isOverdue() => __('not overdue'),
                 ! $invoice->client?->email => __('client has no email'),
                 default => null,
@@ -924,6 +925,32 @@ class InvoiceController extends Controller
         }
 
         return back()->with('status', __('Invoice rejected — returned to draft.'));
+    }
+
+    public function dispute(Request $request, Invoice $invoice)
+    {
+        if (! in_array($invoice->status, ['sent', 'partially_paid', 'overdue'], true) || $invoice->balanceDue() <= 0.01) {
+            return back()->withErrors(['invoice' => __('Only an issued invoice with a balance due can be marked as disputed.')]);
+        }
+
+        $data = $request->validate(['reason' => ['required', 'string', 'max:1000']]);
+
+        $invoice->update(['disputed_at' => now(), 'dispute_reason' => $data['reason'], 'disputed_by' => Auth::id()]);
+        AuditLog::record('invoice.dispute', $invoice, __('Marked invoice :number as disputed: :reason', ['number' => $invoice->invoice_number, 'reason' => $data['reason']]));
+
+        return back()->with('status', __('Invoice marked as disputed. Reminders and late fees are paused for it.'));
+    }
+
+    public function resolveDispute(Invoice $invoice)
+    {
+        if ($invoice->disputed_at === null) {
+            return back();
+        }
+
+        $invoice->update(['disputed_at' => null, 'dispute_reason' => null, 'disputed_by' => null]);
+        AuditLog::record('invoice.dispute_resolved', $invoice, __('Resolved the dispute on invoice :number', ['number' => $invoice->invoice_number]));
+
+        return back()->with('status', __('Dispute resolved. Reminders and late fees apply again.'));
     }
 
     public function cancel(Invoice $invoice, LedgerPostingService $ledger)

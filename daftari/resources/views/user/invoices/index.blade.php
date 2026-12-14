@@ -74,7 +74,7 @@
                             <td class="px-6 py-3">{{ $invoice->issue_date->format('Y-m-d') }}</td>
                             <td class="px-6 py-3">{{ \App\Support\Money::format($invoice->total) }}</td>
                             <td class="px-6 py-3">{{ \App\Support\Money::format(max($invoice->balanceDue(), 0)) }}</td>
-                            <td class="px-6 py-3">@include('user.invoices.partials.status-badge', ['status' => $invoice->status, 'amountPaid' => $invoice->amount_paid])</td>
+                            <td class="px-6 py-3">@include('user.invoices.partials.status-badge', ['status' => $invoice->status, 'amountPaid' => $invoice->amount_paid])@if ($invoice->disputed_at) <span class="ms-1 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-700">{{ __('Disputed') }}</span>@endif</td>
                             <td class="px-6 py-3" onclick="event.stopPropagation()">
                                 <x-row-actions>
                                     <x-icon-button menu href="{{ route('app.invoices.show', $invoice) }}" icon="eye" title="{{ __('View') }}" />

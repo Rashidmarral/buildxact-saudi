@@ -35,6 +35,7 @@ class SendOverdueInvoiceReminders extends Command
     {
         $invoices = Invoice::withoutGlobalScopes()
             ->whereIn('status', ['sent', 'partially_paid'])
+            ->whereNull('disputed_at')
             ->whereNotNull('due_date')
             ->where('due_date', '<', now()->toDateString())
             ->with('client', 'company')

@@ -41,13 +41,13 @@ class Invoice extends Model
         'company_id', 'client_id', 'quotation_id', 'sales_order_id', 'applies_prepayment_invoice_id', 'branch_id', 'salesperson_id', 'project_id', 'machinery_asset_id', 'created_by', 'invoice_number', 'type',
         'status', 'issue_date', 'due_date', 'subtotal', 'discount_total', 'discount_type', 'discount_value', 'retention_rate', 'retention_amount',
         'vat_total', 'total', 'amount_paid', 'currency', 'exchange_rate', 'notes', 'qr_code', 'bank_account_id', 'warehouse_id', 'stock_deducted', 'customer_po', 'is_imported',
-        'last_reminder_sent_at', 'last_reminder_tier', 'late_fee_invoice_id', 'late_fee_for_invoice_id', 'approved_by', 'approved_at', 'rejection_reason',
+        'last_reminder_sent_at', 'last_reminder_tier', 'disputed_at', 'dispute_reason', 'disputed_by', 'late_fee_invoice_id', 'late_fee_for_invoice_id', 'approved_by', 'approved_at', 'rejection_reason',
     ];
 
     protected function casts(): array
     {
         return [
-            'first_viewed_at' => 'datetime', 'last_viewed_at' => 'datetime',
+            'first_viewed_at' => 'datetime', 'last_viewed_at' => 'datetime', 'disputed_at' => 'datetime',
             'issue_date' => 'date',
             'due_date' => 'date',
             'stock_deducted' => 'boolean',

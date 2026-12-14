@@ -58,6 +58,14 @@
         @if (in_array($invoice->status, ['sent', 'partially_paid', 'paid', 'overdue']))
             <a href="{{ route('app.debit-notes.create') }}?invoice_id={{ $invoice->id }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Issue debit note') }}</a>
         @endif
+        @if ($invoice->disputed_at)
+            <form method="POST" action="{{ route('app.invoices.resolve-dispute', $invoice) }}">
+                @csrf
+                <button type="submit" class="rounded-lg border border-amber-200 px-4 py-2 text-sm font-semibold text-amber-700 hover:border-amber-300">{{ __('Resolve dispute') }}</button>
+            </form>
+        @elseif (in_array($invoice->status, ['sent', 'partially_paid', 'overdue'], true) && $invoice->balanceDue() > 0.01)
+            <button type="button" onclick="document.getElementById('invoice-dispute-form').classList.toggle('hidden')" class="rounded-lg border border-amber-200 px-4 py-2 text-sm font-semibold text-amber-700 hover:border-amber-300">{{ __('Mark as disputed') }}</button>
+        @endif
         @if (! in_array($invoice->status, ['draft', 'cancelled']) && ! $invoice->isZatcaLocked())
             <form method="POST" action="{{ route('app.invoices.cancel', $invoice) }}" data-confirm="{{ __('Cancel this invoice?') }}">
                 @csrf
@@ -114,6 +122,19 @@
         <label class="block text-xs font-medium text-red-700 mb-1">{{ __('Reason for rejection (optional)') }}</label>
         <textarea name="rejection_reason" rows="2" class="w-full rounded-lg border border-red-200 text-sm mb-3"></textarea>
         <button type="submit" class="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">{{ __('Confirm rejection') }}</button>
+    </form>
+@endif
+@if ($invoice->disputed_at)
+    <div class="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 print:hidden">
+        <span class="font-semibold">{{ __('Disputed since :date', ['date' => $invoice->disputed_at->format('Y-m-d')]) }}:</span> {{ $invoice->dispute_reason }}
+        <span class="block text-xs text-amber-700 mt-1">{{ __('Payment reminders and late fees are paused for this invoice until the dispute is resolved.') }}</span>
+    </div>
+@elseif (in_array($invoice->status, ['sent', 'partially_paid', 'overdue'], true) && $invoice->balanceDue() > 0.01)
+    <form id="invoice-dispute-form" method="POST" action="{{ route('app.invoices.dispute', $invoice) }}" class="hidden mb-6 max-w-md rounded-xl border border-amber-100 bg-amber-50 p-4 print:hidden">
+        @csrf
+        <label class="block text-xs font-medium text-amber-800 mb-1">{{ __('What is the customer disputing?') }}</label>
+        <textarea name="reason" rows="2" required maxlength="1000" class="w-full rounded-lg border border-amber-200 text-sm mb-3"></textarea>
+        <button type="submit" class="rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700">{{ __('Mark as disputed') }}</button>
     </form>
 @endif
 @if ($invoice->status === 'draft' && $invoice->rejection_reason)

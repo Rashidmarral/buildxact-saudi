@@ -20,6 +20,7 @@ class ApplyLateFees extends Command
 
         $overdue = Invoice::withoutGlobalScopes()
             ->whereIn('status', ['sent', 'partially_paid'])
+            ->whereNull('disputed_at')
             ->whereNull('late_fee_invoice_id')
             ->whereNull('late_fee_for_invoice_id')
             ->whereNotNull('due_date')
