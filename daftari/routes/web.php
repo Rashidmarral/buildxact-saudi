@@ -553,6 +553,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::get('statement-of-changes-in-equity', [ReportController::class, 'statementOfChangesInEquity'])->name('statement-of-changes-in-equity')->middleware('feature:financial_statements');
         Route::get('expenses', [ReportController::class, 'expenses'])->name('expenses');
         Route::get('cash-flow', [ReportController::class, 'cashFlow'])->name('cash-flow');
+        Route::get('number-gaps', \App\Http\Controllers\User\NumberGapController::class)->name('number-gaps');
         Route::get('financial-ratios', \App\Http\Controllers\User\FinancialRatiosController::class)->name('financial-ratios')->middleware('feature:financial_statements');
         Route::get('trial-balance', [ReportController::class, 'trialBalance'])->name('trial-balance');
         Route::get('trial-balance-detailed', [ReportController::class, 'trialBalanceDetailed'])->name('trial-balance-detailed');
