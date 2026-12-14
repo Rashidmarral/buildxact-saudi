@@ -89,6 +89,7 @@
                         @include('partials.nav-subitem', ['route' => 'app.clients.index', 'label' => __('Customers')])
                         @include('partials.nav-subitem', ['route' => 'app.clients.pipeline', 'label' => __('Pipeline')])
                         @include('partials.nav-subitem', ['route' => 'app.salespersons.index', 'label' => __('Salespersons')])
+                        @include('partials.nav-subitem', ['route' => 'app.salespersons.commission', 'label' => __('Sales commission')])
                     </div>
                 </details>
 

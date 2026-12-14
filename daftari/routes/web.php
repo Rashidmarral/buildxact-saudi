@@ -1134,6 +1134,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::post('repair-jobs/{job}/notify-whatsapp', [RepairJobController::class, 'notifyWhatsapp'])->name('repair-jobs.notify-whatsapp');
     });
 
+    Route::get('salespersons/commission', [\App\Http\Controllers\User\SalesCommissionController::class, 'index'])->middleware('permission:salespersons')->name('salespersons.commission');
     Route::resource('salespersons', SalespersonController::class)->except(['show'])->middleware('permission:salespersons');
 
     Route::resource('projects', ProjectController::class)->middleware('permission:projects');
