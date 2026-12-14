@@ -136,6 +136,87 @@ class ItemController extends Controller
             : __(':deleted item(s) deleted.', ['deleted' => $deleted]));
     }
 
+    private const PRICE_FIELDS = ['unit_price', 'purchase_price'];
+
+    private const PRICE_MODES = ['increase_percent', 'decrease_percent', 'add_amount', 'subtract_amount', 'set_to'];
+
+    /**
+     * Bulk price update in three steps on one route: the selection arrives as
+     * `form` (pick the rule), `preview` shows old → new for every item, and
+     * `apply` writes it. Nothing is saved before the apply step.
+     */
+    public function bulkPrice(Request $request)
+    {
+        $ids = array_slice($this->validatedBulkIds($request), 0, 500);
+        $stage = $request->input('stage', 'form');
+        $items = Item::whereIn('id', $ids)->orderBy('name')->get();
+
+        if ($stage === 'form') {
+            return view('user.items.bulk-price', ['items' => $items, 'ids' => $ids, 'rule' => null, 'rows' => null]);
+        }
+
+        $rule = $request->validate([
+            'field' => ['required', Rule::in(self::PRICE_FIELDS)],
+            'mode' => ['required', Rule::in(self::PRICE_MODES)],
+            'value' => ['required', 'numeric', 'min:0', 'max:999999'],
+            'rounding' => ['required', Rule::in(['none', 'half', 'whole'])],
+        ]);
+
+        if ($rule['mode'] === 'decrease_percent' && (float) $rule['value'] > 100) {
+            return back()->withErrors(['value' => __('A decrease cannot be more than 100%.')])->withInput();
+        }
+
+        $rows = $items->map(function (Item $item) use ($rule) {
+            $old = $item->{$rule['field']} === null ? null : (float) $item->{$rule['field']};
+            $new = $this->newPrice($old, $rule);
+
+            return ['item' => $item, 'old' => $old, 'new' => $new, 'skip' => $new === null || ($old !== null && abs($new - $old) < 0.005)];
+        });
+
+        if ($stage === 'preview') {
+            return view('user.items.bulk-price', ['items' => $items, 'ids' => $ids, 'rule' => $rule, 'rows' => $rows]);
+        }
+
+        $changed = 0;
+        \DB::transaction(function () use ($rows, $rule, &$changed) {
+            foreach ($rows as $row) {
+                if ($row['skip']) {
+                    continue;
+                }
+                $row['item']->update([$rule['field'] => $row['new']]);
+                $changed++;
+            }
+        });
+
+        AuditLog::record('items.bulk_price', null, __('Bulk price update on :n item(s): :field :mode :value', ['n' => $changed, 'field' => $rule['field'], 'mode' => $rule['mode'], 'value' => $rule['value']]));
+
+        return redirect()->route('app.items.index')->with('status', __(':n item price(s) updated.', ['n' => $changed]));
+    }
+
+    private function newPrice(?float $old, array $rule): ?float
+    {
+        $value = (float) $rule['value'];
+        $new = match ($rule['mode']) {
+            'set_to' => $value,
+            'add_amount' => $old === null ? null : $old + $value,
+            'subtract_amount' => $old === null ? null : $old - $value,
+            'increase_percent' => $old === null ? null : $old * (1 + $value / 100),
+            'decrease_percent' => $old === null ? null : $old * (1 - $value / 100),
+        };
+
+        if ($new === null) {
+            return null;
+        }
+
+        $new = max(0.0, $new);
+
+        return match ($rule['rounding']) {
+            'half' => round($new * 2) / 2,
+            'whole' => round($new),
+            default => round($new, 2),
+        };
+    }
+
     private function validatedBulkIds(Request $request): array
     {
         return $request->validate(['ids' => ['required', 'array', 'min:1'], 'ids.*' => ['integer']])['ids'];

@@ -24,6 +24,7 @@
             'formId' => 'bulk-items',
             'exportRoute' => route('app.items.bulk-export'),
             'labelsRoute' => route('app.items.labels'),
+            'extraActions' => [['route' => route('app.items.bulk-price'), 'label' => __('Update prices')]],
             'destroyRoute' => route('app.items.bulk-destroy'),
             'destroyLabel' => __('Delete selected'),
             'destroyConfirm' => __('Delete the selected items? Items already used on a document will be skipped.'),
