@@ -714,6 +714,8 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
 
         Route::resource('budgets', BudgetController::class)->except(['show']);
         Route::get('budgets/{budget}', [BudgetController::class, 'show'])->name('budgets.show');
+        Route::get('budgets/{budget}/phasing', [BudgetController::class, 'phasing'])->name('budgets.phasing');
+        Route::post('budgets/{budget}/phasing', [BudgetController::class, 'savePhasing'])->name('budgets.phasing.save');
         Route::post('budgets/{budget}/activate', [BudgetController::class, 'activate'])->name('budgets.activate');
     });
 

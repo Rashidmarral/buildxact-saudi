@@ -69,17 +69,18 @@ class BudgetController extends Controller
         $toDate = $request->filled('to') ? $request->query('to') : "{$budget->fiscal_year}-12-31";
         $isCustomRange = $request->filled('from') || $request->filled('to');
 
-        $rows = $budget->lines()->with('account')->get()->map(function (BudgetLine $line) use ($fromDate, $toDate) {
+        $rows = $budget->lines()->with('account')->get()->map(function (BudgetLine $line) use ($fromDate, $toDate, $budget) {
             $account = $line->account;
             $debit = (float) $account->journalEntryLines()->whereHas('journalEntry', fn ($q) => $q->whereBetween('entry_date', [$fromDate, $toDate]))->sum('debit');
             $credit = (float) $account->journalEntryLines()->whereHas('journalEntry', fn ($q) => $q->whereBetween('entry_date', [$fromDate, $toDate]))->sum('credit');
             $actual = $account->normal_balance === 'credit' ? $credit - $debit : $debit - $credit;
 
-            $variance = $actual - (float) $line->amount;
+            $budgeted = $line->budgetedBetween($fromDate, $toDate, (int) $budget->fiscal_year);
+            $variance = $actual - $budgeted;
 
             return [
                 'account' => $account,
-                'budgeted' => (float) $line->amount,
+                'budgeted' => $budgeted,
                 'actual' => $actual,
                 'variance' => $variance,
                 // For revenue, coming in over budget is good news; for
@@ -114,7 +115,10 @@ class BudgetController extends Controller
             return response($pdf, 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'attachment; filename="budget-vs-actual-'.$filenameSuffix.'.pdf"']);
         }
 
+        $monthly = $request->query('view') === 'monthly' ? $this->monthlyGrid($budget) : null;
+
         return view('user.budgets.show', [
+            'monthly' => $monthly,
             'budget' => $budget,
             'rows' => $rows,
             'totalBudgeted' => $totalBudgeted,
@@ -145,8 +149,11 @@ class BudgetController extends Controller
                 'notes' => $data['notes'] ?? null,
             ]);
 
+            // Keep any monthly phasing the user set — the form only edits annual totals.
+            $phasing = $budget->lines()->pluck('monthly_amounts', 'account_id')->all();
+            $oldTotals = $budget->lines()->pluck('amount', 'account_id')->all();
             $budget->lines()->delete();
-            $this->syncLines($budget, $data['lines'] ?? []);
+            $this->syncLines($budget, $data['lines'] ?? [], $phasing, $oldTotals);
         });
 
         AuditLog::record('budget.update', $budget, __('Updated budget ":name"', ['name' => $budget->name]));
@@ -182,19 +189,101 @@ class BudgetController extends Controller
             ->get();
     }
 
-    private function syncLines(Budget $budget, array $lines): void
+    private function syncLines(Budget $budget, array $lines, array $phasing = [], array $oldTotals = []): void
     {
         foreach ($lines as $accountId => $amount) {
             if ((float) $amount <= 0) {
                 continue;
             }
 
+            $months = $phasing[$accountId] ?? null;
+            // Annual total changed: scale the existing phasing so it still adds up.
+            if (is_array($months) && count($months) === 12 && (float) ($oldTotals[$accountId] ?? 0) > 0 && abs((float) $amount - (float) $oldTotals[$accountId]) > 0.004) {
+                $factor = (float) $amount / (float) $oldTotals[$accountId];
+                $months = array_map(fn ($v) => round((float) $v * $factor, 2), $months);
+                $months[11] = round((float) $amount - array_sum(array_slice($months, 0, 11)), 2);
+            }
+
             BudgetLine::create([
                 'budget_id' => $budget->id,
                 'account_id' => $accountId,
                 'amount' => $amount,
+                'monthly_amounts' => is_array($months) && count($months) === 12 ? $months : null,
             ]);
         }
+    }
+
+    public function phasing(Budget $budget)
+    {
+        return view('user.budgets.phasing', ['budget' => $budget, 'lines' => $budget->lines()->with('account')->get()->sortBy(fn ($l) => $l->account->code)->values()]);
+    }
+
+    public function savePhasing(Request $request, Budget $budget)
+    {
+        $data = $request->validate([
+            'months' => ['nullable', 'array'],
+            'months.*' => ['nullable', 'array'],
+            'months.*.*' => ['nullable', 'numeric', 'min:0'],
+        ]);
+
+        DB::transaction(function () use ($budget, $data) {
+            foreach ($budget->lines as $line) {
+                $row = $data['months'][$line->id] ?? null;
+                if (! is_array($row) || count(array_filter($row, fn ($v) => $v !== null && $v !== '')) === 0) {
+                    $line->update(['monthly_amounts' => null]); // blank row = back to an even spread
+                    continue;
+                }
+
+                $months = [];
+                for ($m = 1; $m <= 12; $m++) {
+                    $months[] = round((float) ($row[$m] ?? 0), 2);
+                }
+
+                $total = round(array_sum($months), 2);
+                if ($total <= 0) {
+                    $line->update(['monthly_amounts' => null]);
+                    continue;
+                }
+
+                $line->update(['monthly_amounts' => $months, 'amount' => $total]);
+            }
+        });
+
+        AuditLog::record('budget.phase', $budget, __('Phased budget ":name" by month', ['name' => $budget->name]));
+
+        return redirect()->route('app.budgets.show', ['budget' => $budget, 'view' => 'monthly'])->with('status', __('Monthly phasing saved. Annual totals now equal the sum of the months.'));
+    }
+
+    /**
+     * Budget vs actual for each month of the fiscal year, per account.
+     *
+     * @return array<int, array{account: \App\Models\Account, budget: array<int,float>, actual: array<int,float>}>
+     */
+    private function monthlyGrid(Budget $budget): array
+    {
+        $year = (int) $budget->fiscal_year;
+        $grid = [];
+
+        foreach ($budget->lines()->with('account')->get()->sortBy(fn ($l) => $l->account->code) as $line) {
+            $account = $line->account;
+            $actual = array_fill(1, 12, 0.0);
+
+            $account->journalEntryLines()->with('journalEntry:id,entry_date')
+                ->whereHas('journalEntry', fn ($q) => $q->whereBetween('entry_date', ["{$year}-01-01", "{$year}-12-31"]))
+                ->get(['id', 'journal_entry_id', 'debit', 'credit'])
+                ->each(function ($l) use (&$actual, $account) {
+                    $m = (int) $l->journalEntry->entry_date->format('n');
+                    $actual[$m] += $account->normal_balance === 'credit' ? (float) $l->credit - (float) $l->debit : (float) $l->debit - (float) $l->credit;
+                });
+
+            $grid[] = [
+                'account' => $account,
+                'budget' => collect(range(1, 12))->mapWithKeys(fn ($m) => [$m => $line->monthAmount($m)])->all(),
+                'actual' => array_map(fn ($v) => round($v, 2), $actual),
+            ];
+        }
+
+        return $grid;
     }
 
     private function validated(Request $request, ?Budget $budget = null): array

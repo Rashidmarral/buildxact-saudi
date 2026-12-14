@@ -24,6 +24,12 @@
         @else
             <span class="rounded-full bg-green-100 px-3 py-1 text-xs font-medium text-green-700">{{ __('Active') }}</span>
         @endif
+        <a href="{{ route('app.budgets.phasing', $budget) }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Phase by month') }}</a>
+        @if (empty($monthly))
+            <a href="{{ route('app.budgets.show', ['budget' => $budget, 'view' => 'monthly']) }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Monthly view') }}</a>
+        @else
+            <a href="{{ route('app.budgets.show', $budget) }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Summary view') }}</a>
+        @endif
         <a href="{{ route('app.budgets.edit', $budget) }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Edit') }}</a>
         <form method="POST" action="{{ route('app.budgets.destroy', $budget) }}" data-confirm="{{ __('Delete this budget?') }}">
             @csrf
@@ -32,6 +38,41 @@
         </form>
     </div>
 </div>
+
+@if (! empty($monthly))
+<div class="bg-white rounded-xl border border-slate-100 overflow-x-auto mb-6">
+    <table class="min-w-full text-xs">
+        <thead><tr class="text-slate-500 border-b border-slate-100">
+            <th class="px-3 py-3 text-start font-medium">{{ __('Account') }}</th>
+            @foreach (range(1, 12) as $m)<th class="px-2 py-3 text-end font-medium">{{ \Illuminate\Support\Carbon::create(2000, $m, 1)->translatedFormat('M') }}</th>@endforeach
+            <th class="px-3 py-3 text-end font-medium">{{ __('Year') }}</th>
+        </tr></thead>
+        <tbody>
+        @foreach ($monthly as $row)
+            @php($rev = $row['account']->type === 'revenue')
+            <tr class="border-t border-slate-100">
+                <td class="px-3 pt-2 whitespace-nowrap font-medium" rowspan="3">{{ $row['account']->code }} — {{ $row['account']->name }}</td>
+                @foreach (range(1, 12) as $m)<td class="px-2 pt-2 text-end tabular-nums text-slate-400">{{ number_format($row['budget'][$m], 0) }}</td>@endforeach
+                <td class="px-3 pt-2 text-end tabular-nums text-slate-400">{{ number_format(array_sum($row['budget']), 0) }}</td>
+            </tr>
+            <tr>
+                @foreach (range(1, 12) as $m)<td class="px-2 text-end tabular-nums">{{ number_format($row['actual'][$m], 0) }}</td>@endforeach
+                <td class="px-3 text-end tabular-nums font-semibold">{{ number_format(array_sum($row['actual']), 0) }}</td>
+            </tr>
+            <tr>
+                @foreach (range(1, 12) as $m)
+                    @php($v = $row['actual'][$m] - $row['budget'][$m])
+                    <td class="px-2 pb-2 text-end tabular-nums {{ ($rev ? $v < 0 : $v > 0) && abs($v) >= 0.5 ? 'text-red-600' : 'text-emerald-600' }}">{{ number_format($v, 0) }}</td>
+                @endforeach
+                @php($vy = array_sum($row['actual']) - array_sum($row['budget']))
+                <td class="px-3 pb-2 text-end tabular-nums font-semibold {{ ($rev ? $vy < 0 : $vy > 0) && abs($vy) >= 0.5 ? 'text-red-600' : 'text-emerald-600' }}">{{ number_format($vy, 0) }}</td>
+            </tr>
+        @endforeach
+        </tbody>
+    </table>
+    <p class="px-4 py-3 text-xs text-slate-400">{{ __('For each account: budget (grey), actual, then variance. Red is unfavourable.') }}</p>
+</div>
+@endif
 
 <div class="bg-white rounded-xl border border-slate-100 p-4 mb-6">
     <form method="GET" class="flex flex-wrap items-center gap-3">
