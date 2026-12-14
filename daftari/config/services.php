@@ -48,6 +48,11 @@ return [
     // platform-wide key, same reasoning as google_vision above: this is
     // an Anthropic developer-platform credential, not something every
     // company should need to sign up for separately.
+    // Public, key-less rate service (opt-in per company). Returns {rates: {CODE: units per 1 base}}.
+    'exchange_rates' => [
+        'url' => env('EXCHANGE_RATES_URL', 'https://open.er-api.com/v6/latest'),
+    ],
+
     'anthropic' => [
         'key' => env('ANTHROPIC_API_KEY'),
         'model' => env('ANTHROPIC_MODEL', 'claude-sonnet-5-5'),

@@ -454,7 +454,12 @@ document.getElementById('preview-btn').addEventListener('click', () => {
     document.getElementById('preview-modal').showModal();
 });
 
+const STORED_RATES = @json(\App\Models\ExchangeRate::latestMap($company->id));
 document.getElementById('currency').addEventListener('change', (e) => {
+    const stored = STORED_RATES[e.target.value];
+    if (stored && e.target.selectedOptions[0].dataset.base !== '1') {
+        document.getElementById('exchange_rate').value = stored;
+    }
     const isBase = e.target.selectedOptions[0].dataset.base === '1';
     document.getElementById('exchange-rate-wrap').classList.toggle('hidden', isBase);
     if (isBase) {

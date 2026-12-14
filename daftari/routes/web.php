@@ -1199,6 +1199,13 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::get('roles/{role}', [RoleController::class, 'show'])->name('roles.show');
     });
 
+    Route::middleware('permission:settings')->group(function () {
+        Route::get('exchange-rates', [\App\Http\Controllers\User\ExchangeRateController::class, 'index'])->name('exchange-rates.index');
+        Route::post('exchange-rates', [\App\Http\Controllers\User\ExchangeRateController::class, 'store'])->name('exchange-rates.store');
+        Route::delete('exchange-rates/{exchangeRate}', [\App\Http\Controllers\User\ExchangeRateController::class, 'destroy'])->name('exchange-rates.destroy');
+        Route::post('exchange-rates-auto', [\App\Http\Controllers\User\ExchangeRateController::class, 'toggleAuto'])->name('exchange-rates.auto');
+        Route::post('exchange-rates-fetch', [\App\Http\Controllers\User\ExchangeRateController::class, 'fetchNow'])->name('exchange-rates.fetch');
+    });
     Route::get('settings/delegations', [\App\Http\Controllers\User\ApprovalDelegationController::class, 'index'])->name('approval-delegations.index');
     Route::post('settings/delegations', [\App\Http\Controllers\User\ApprovalDelegationController::class, 'store'])->name('approval-delegations.store');
     Route::delete('settings/delegations/{approvalDelegation}', [\App\Http\Controllers\User\ApprovalDelegationController::class, 'destroy'])->name('approval-delegations.destroy');
