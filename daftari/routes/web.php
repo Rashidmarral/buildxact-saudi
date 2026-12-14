@@ -796,6 +796,9 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
     });
 
     Route::middleware('permission:purchases')->group(function () {
+        Route::get('suppliers/reconcile', [\App\Http\Controllers\User\SupplierReconciliationController::class, 'form'])->name('suppliers.reconcile');
+        Route::get('suppliers/reconcile/template', [\App\Http\Controllers\User\SupplierReconciliationController::class, 'template'])->name('suppliers.reconcile.template');
+        Route::post('suppliers/reconcile', [\App\Http\Controllers\User\SupplierReconciliationController::class, 'run'])->name('suppliers.reconcile.run');
         Route::resource('suppliers', SupplierController::class)->except(['show']);
         Route::get('suppliers/{supplier}/outstanding-bills', [SupplierController::class, 'outstandingBills'])->name('suppliers.outstanding-bills');
         Route::post('suppliers/{supplier}/ratings', [\App\Http\Controllers\User\SupplierRatingController::class, 'store'])->name('suppliers.ratings.store');
