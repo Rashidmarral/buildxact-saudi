@@ -59,7 +59,7 @@ class Company extends Model
         'status', 'is_demo', 'trial_ends_at', 'default_branch_id',
         'default_bank_account_id', 'alternative_seller_id_type', 'alternative_seller_id',
         'primary_customer_type', 'negative_number_format', 'rounding_mode',
-        'vat_makes_exempt_supplies', 'vat_recovery_percentage', 'vat_filing_frequency',
+        'vat_makes_exempt_supplies', 'vat_recovery_percentage', 'vat_filing_frequency', 'vat_reminder_sent_for',
         'po_approval_threshold', 'expense_approval_threshold', 'accounting_lock_date', 'staff_lock_date',
         'fx_revaluation_reminder_sent_for', 'last_anomaly_alert_sent_at',
         'invoice_approval_threshold', 'quotation_approval_threshold', 'manual_journal_approval_threshold',
