@@ -8,15 +8,27 @@
         <h2 class="text-lg font-semibold text-slate-900">{{ __('Aged Receivables/Payables') }}</h2>
         <p class="text-sm text-slate-500 mt-1">{{ __('Every outstanding invoice or bill, bucketed by how overdue it is — as of today.') }}</p>
     </div>
-    <a href="{{ route('app.reports.aging', ['type' => $type, 'export' => 'csv']) }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Download CSV') }}</a>
-    <a href="{{ route('app.reports.aging', ['type' => $type, 'export' => 'excel']) }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Download Excel') }}</a>
-    <a href="{{ route('app.reports.aging', ['type' => $type, 'export' => 'pdf']) }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Download PDF') }}</a>
+    <a href="{{ route('app.reports.aging', array_filter(['type' => $type, 'export' => 'csv', 'salesperson_id' => $salespersonId ?? null])) }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Download CSV') }}</a>
+    <a href="{{ route('app.reports.aging', array_filter(['type' => $type, 'export' => 'excel', 'salesperson_id' => $salespersonId ?? null])) }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Download Excel') }}</a>
+    <a href="{{ route('app.reports.aging', array_filter(['type' => $type, 'export' => 'pdf', 'salesperson_id' => $salespersonId ?? null])) }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Download PDF') }}</a>
 </div>
 
 <div class="flex items-center gap-2 mb-6 text-sm border-b border-slate-100">
     <a href="{{ route('app.reports.aging', ['type' => 'receivables']) }}" class="px-3 py-2 border-b-2 {{ $type === 'receivables' ? 'border-brand-600 text-brand-700 font-semibold' : 'border-transparent text-slate-500 hover:text-slate-700' }}">{{ __('Receivables (customers owe you)') }}</a>
     <a href="{{ route('app.reports.aging', ['type' => 'payables']) }}" class="px-3 py-2 border-b-2 {{ $type === 'payables' ? 'border-brand-600 text-brand-700 font-semibold' : 'border-transparent text-slate-500 hover:text-slate-700' }}">{{ __('Payables (you owe suppliers)') }}</a>
 </div>
+
+@if ($salespersons->isNotEmpty())
+<form method="GET" class="mb-4 flex items-center gap-2 text-sm">
+    <input type="hidden" name="type" value="{{ $type }}">
+    <label class="text-slate-500">{{ __('Salesperson') }}</label>
+    <select name="salesperson_id" onchange="this.form.submit()" class="rounded-lg border border-slate-200 text-sm">
+        <option value="">{{ __('All') }}</option>
+        @foreach ($salespersons as $sp)<option value="{{ $sp->id }}" @selected((int) $salespersonId === $sp->id)>{{ $sp->name }}</option>@endforeach
+    </select>
+    @if ($salespersonId)<span class="text-xs text-slate-400">{{ __('Opening balances and customer deposits are not attributed to a salesperson, so they are left out of this view.') }}</span>@endif
+</form>
+@endif
 
 <div class="bg-white rounded-xl border border-slate-100 overflow-x-auto">
     <table class="w-full text-sm">

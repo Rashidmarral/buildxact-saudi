@@ -2399,7 +2399,8 @@ class ReportController extends Controller
         $company = Auth::user()->company;
         $type = $request->query('type', 'receivables') === 'payables' ? 'payables' : 'receivables';
 
-        $rows = $type === 'receivables' ? $this->agedReceivablesRows() : $this->agedPayablesRows();
+        $salespersonId = $type === 'receivables' && $request->filled('salesperson_id') ? (int) $request->query('salesperson_id') : null;
+        $rows = $type === 'receivables' ? $this->agedReceivablesRows($salespersonId) : $this->agedPayablesRows();
 
         $totals = ['current' => 0.0, 'days_1_30' => 0.0, 'days_31_60' => 0.0, 'days_61_90' => 0.0, 'days_over_90' => 0.0, 'total' => 0.0];
         foreach ($rows as $row) {
@@ -2446,6 +2447,8 @@ class ReportController extends Controller
             'type' => $type,
             'rows' => $rows,
             'totals' => $totals,
+            'salespersons' => $type === 'receivables' ? \App\Models\Salesperson::orderBy('name')->get(['id', 'name']) : collect(),
+            'salespersonId' => $salespersonId,
         ]);
     }
 
@@ -2585,11 +2588,12 @@ class ReportController extends Controller
      *
      * @return Collection<int, array{party: Client, buckets: array<string, float>, total: float}>
      */
-    private function agedReceivablesRows()
+    private function agedReceivablesRows(?int $salespersonId = null)
     {
         $company = Auth::user()->company;
 
         $rows = Invoice::with('client')
+            ->when($salespersonId, fn ($q) => $q->where('salesperson_id', $salespersonId))
             ->whereNotIn('status', ['draft', 'cancelled'])
             ->where('currency', $company->currency)
             ->whereHas('client')
@@ -2601,6 +2605,11 @@ class ReportController extends Controller
                 'buckets' => $this->bucketBalances($invoices, fn (Invoice $i) => $i->due_date ?? $i->issue_date, fn (Invoice $i) => $i->balanceDue()),
                 'total' => (float) $invoices->sum(fn (Invoice $i) => $i->balanceDue()),
             ]);
+
+        // Opening balances and deposits belong to the customer, not to a salesperson.
+        if ($salespersonId) {
+            return $rows->sortByDesc('total')->values();
+        }
 
         $depositClientIds = \App\Models\ReceiptVoucher::where('is_customer_deposit', true)->whereIn('status', ['issued', 'pending_approval'])->pluck('client_id');
 
