@@ -73,7 +73,7 @@ class PartyMergeService
             }
         }
         if ($type === 'item') {
-            foreach (['item_stocks', 'item_units', 'price_list_items'] as $t) {
+            foreach (['item_stocks', 'item_units', 'price_list_items', 'inventory_snapshots'] as $t) {
                 if ($n = DB::table($t)->where('item_id', $source->id)->count()) {
                     $counts[$t] = $n;
                 }
@@ -187,6 +187,18 @@ class PartyMergeService
                 DB::table('item_stocks')->where('id', $row->id)->delete();
             } else {
                 DB::table('item_stocks')->where('id', $row->id)->update(['item_id' => $target->id]);
+            }
+        }
+
+        // Stock snapshots: history is kept under the survivor, adding quantities where both had a row that day.
+        foreach (DB::table('inventory_snapshots')->where('item_id', $source->id)->get() as $row) {
+            $existing = DB::table('inventory_snapshots')->where('item_id', $target->id)->where('warehouse_id', $row->warehouse_id)->where('snapshot_date', $row->snapshot_date)->first();
+            if ($existing) {
+                $quantity = round((float) $existing->quantity + (float) $row->quantity, 4);
+                DB::table('inventory_snapshots')->where('id', $existing->id)->update(['quantity' => $quantity, 'value' => round((float) $existing->value + (float) $row->value, 2)]);
+                DB::table('inventory_snapshots')->where('id', $row->id)->delete();
+            } else {
+                DB::table('inventory_snapshots')->where('id', $row->id)->update(['item_id' => $target->id, 'item_name' => $target->name, 'sku' => $target->sku]);
             }
         }
 

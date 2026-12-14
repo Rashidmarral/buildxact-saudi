@@ -81,8 +81,20 @@ class InventoryController extends Controller
         return view('user.inventory.slow-moving', ['rows' => $rows, 'days' => $days, 'totalValue' => $rows->sum('value')]);
     }
 
-    public function valuation()
+    public function takeSnapshot(\App\Services\Inventory\InventorySnapshotService $snapshots)
     {
+        $rows = $snapshots->take(\Illuminate\Support\Facades\Auth::user()->company);
+
+        return redirect()->route('app.inventory.valuation', ['as_of' => now()->toDateString()])
+            ->with('status', __('Stock snapshot saved for today (:n rows).', ['n' => $rows]));
+    }
+
+    public function valuation(Request $request, \App\Services\Inventory\InventorySnapshotService $snapshots)
+    {
+        if ($request->filled('as_of')) {
+            return $this->valuationAsOf($request, $snapshots);
+        }
+
         $stocks = ItemStock::with('item', 'warehouse')
             ->whereHas('item', fn ($q) => $q->where('track_inventory', true))
             ->get()
@@ -98,6 +110,28 @@ class InventoryController extends Controller
         return view('user.inventory.valuation', [
             'rows' => $stocks,
             'grandTotal' => $stocks->sum('total_value'),
+        ]);
+    }
+
+    private function valuationAsOf(Request $request, \App\Services\Inventory\InventorySnapshotService $snapshots)
+    {
+        $request->validate(['as_of' => ['required', 'date', 'before_or_equal:today']]);
+
+        $company = \Illuminate\Support\Facades\Auth::user()->company;
+        $asOf = \Illuminate\Support\Carbon::parse($request->input('as_of'))->startOfDay();
+        $snapshotDate = $snapshots->dateFor($company, $asOf);
+
+        $rows = $snapshotDate
+            ? \App\Models\InventorySnapshot::whereDate('snapshot_date', $snapshotDate->toDateString())->orderBy('item_name')->get()
+            : collect();
+
+        return view('user.inventory.valuation', [
+            'asOf' => $asOf,
+            'snapshotDate' => $snapshotDate,
+            'snapRows' => $rows,
+            'grandTotal' => (float) $rows->sum('value'),
+            'glBalance' => $snapshots->glBalance($company, $asOf),
+            'rows' => collect(),
         ]);
     }
 

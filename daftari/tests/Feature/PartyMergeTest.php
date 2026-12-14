@@ -47,7 +47,7 @@ class PartyMergeTest extends TestCase
         $supplier = array_merge($covered(PartyMergeService::SUPPLIER_REFS), $covered(PartyMergeService::SUPPLIER_DROP));
         $item = $covered(PartyMergeService::ITEM_REFS);
         // Handled by dedicated logic (unique-key merges), not the plain re-point.
-        $item = array_merge($item, ['item_stocks.item_id', 'item_units.item_id', 'price_list_items.item_id']);
+        $item = array_merge($item, ['item_stocks.item_id', 'item_units.item_id', 'price_list_items.item_id', 'inventory_snapshots.item_id']);
 
         $missing = [];
         foreach (Schema::getTables() as $t) {
