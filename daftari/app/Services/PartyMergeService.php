@@ -73,7 +73,7 @@ class PartyMergeService
             }
         }
         if ($type === 'item') {
-            foreach (['item_stocks', 'item_units', 'price_list_items', 'inventory_snapshots'] as $t) {
+            foreach (['item_stocks', 'item_units', 'price_list_items', 'price_list_breaks', 'inventory_snapshots'] as $t) {
                 if ($n = DB::table($t)->where('item_id', $source->id)->count()) {
                     $counts[$t] = $n;
                 }
@@ -212,6 +212,12 @@ class PartyMergeService
             DB::table('price_list_items')->where('item_id', $target->id)->where('price_list_id', $row->price_list_id)->exists()
                 ? DB::table('price_list_items')->where('id', $row->id)->delete()
                 : DB::table('price_list_items')->where('id', $row->id)->update(['item_id' => $target->id]);
+        }
+        // Quantity breaks follow the same rule: the survivor's tiers win on a list where both have any.
+        foreach (DB::table('price_list_breaks')->where('item_id', $source->id)->get() as $row) {
+            DB::table('price_list_breaks')->where('item_id', $target->id)->where('price_list_id', $row->price_list_id)->exists()
+                ? DB::table('price_list_breaks')->where('id', $row->id)->delete()
+                : DB::table('price_list_breaks')->where('id', $row->id)->update(['item_id' => $target->id]);
         }
     }
 
