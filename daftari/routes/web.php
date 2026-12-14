@@ -900,6 +900,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
 
         Route::resource('payroll', PayrollRunController::class)->only(['index', 'create', 'store', 'show'])->parameters(['payroll' => 'payrollRun']);
         Route::post('payroll/{payrollRun}/items/{item}', [PayrollRunController::class, 'updateItem'])->name('payroll.items.update');
+        Route::get('employee-documents', [\App\Http\Controllers\User\EmployeeDocumentController::class, 'index'])->name('employee-documents.index');
         Route::get('nitaqat', [\App\Http\Controllers\User\NitaqatController::class, 'index'])->name('nitaqat.index');
         Route::put('nitaqat', [\App\Http\Controllers\User\NitaqatController::class, 'update'])->name('nitaqat.update');
         Route::get('attendance', [\App\Http\Controllers\User\AttendanceController::class, 'index'])->name('attendance.index');

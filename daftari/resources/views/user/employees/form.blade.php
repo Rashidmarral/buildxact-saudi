@@ -108,6 +108,23 @@
     </div>
 
     <div class="bg-white rounded-xl border border-slate-100 p-6 space-y-5">
+        <h3 class="font-semibold text-slate-900">{{ __('Identity & work documents') }}</h3>
+        <p class="text-xs text-slate-400 -mt-3">{{ __('Expiry dates are tracked on the Document expiry page and you are reminded before they lapse.') }}</p>
+        <div class="grid sm:grid-cols-3 gap-4">
+            @foreach (['iqama_expiry_date' => __('Iqama / national ID expiry'), 'passport_expiry_date' => __('Passport expiry'), 'work_permit_expiry_date' => __('Work permit expiry'), 'health_card_expiry_date' => __('Health card expiry'), 'contract_end_date' => __('Contract end date')] as $field => $label)
+                <div>
+                    <label class="block text-sm font-medium text-slate-700">{{ $label }}</label>
+                    <input type="date" name="{{ $field }}" value="{{ old($field, optional($employee->{$field})->toDateString()) }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+                </div>
+            @endforeach
+            <div>
+                <label class="block text-sm font-medium text-slate-700">{{ __('Passport number') }}</label>
+                <input type="text" name="passport_number" maxlength="30" value="{{ old('passport_number', $employee->passport_number) }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+            </div>
+        </div>
+    </div>
+
+    <div class="bg-white rounded-xl border border-slate-100 p-6 space-y-5">
         <h3 class="font-semibold text-slate-900">{{ __('Bank details') }}</h3>
         <div class="grid sm:grid-cols-2 gap-4">
             <div>

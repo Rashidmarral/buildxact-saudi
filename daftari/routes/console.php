@@ -36,6 +36,7 @@ Schedule::command('bills:generate-recurring')->dailyAt('06:18')->withoutOverlapp
 Schedule::command('vouchers:generate-recurring')->dailyAt('06:22')->withoutOverlapping();
 Schedule::command('bills:send-due-reminders')->dailyAt('07:40')->withoutOverlapping();
 Schedule::command('vat:send-filing-reminders')->dailyAt('07:20')->withoutOverlapping();
+Schedule::command('employees:send-document-expiry-reminders')->dailyAt('07:35')->withoutOverlapping();
 Schedule::command('cheques:send-due-reminders')->dailyAt('07:45')->withoutOverlapping();
 Schedule::command('reports:send-scheduled')->dailyAt('06:20')->withoutOverlapping();
 Schedule::command('budgets:send-alerts')->dailyAt('07:50')->withoutOverlapping();

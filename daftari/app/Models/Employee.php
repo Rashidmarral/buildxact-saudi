@@ -16,6 +16,7 @@ class Employee extends Model
         'national_id', 'nationality', 'is_saudi', 'date_of_birth', 'gender',
         'mobile', 'email', 'address', 'job_title', 'department', 'employment_type',
         'is_operator', 'license_number', 'license_expiry_date',
+        'iqama_expiry_date', 'passport_number', 'passport_expiry_date', 'work_permit_expiry_date', 'health_card_expiry_date', 'contract_end_date',
         'hire_date', 'termination_date', 'status',
         'iban', 'bank_name', 'gosi_subscription_number',
         'basic_salary', 'housing_allowance', 'transport_allowance', 'other_allowance',
@@ -31,11 +32,47 @@ class Employee extends Model
             'hire_date' => 'date',
             'termination_date' => 'date',
             'license_expiry_date' => 'date',
+            'iqama_expiry_date' => 'date',
+            'passport_expiry_date' => 'date',
+            'work_permit_expiry_date' => 'date',
+            'health_card_expiry_date' => 'date',
+            'contract_end_date' => 'date',
             'basic_salary' => 'decimal:2',
             'housing_allowance' => 'decimal:2',
             'transport_allowance' => 'decimal:2',
             'other_allowance' => 'decimal:2',
         ];
+    }
+
+    /** Date columns that expire, with the label shown for each. */
+    public static function expiryDocuments(): array
+    {
+        return [
+            'iqama_expiry_date' => __('Iqama / national ID'),
+            'passport_expiry_date' => __('Passport'),
+            'work_permit_expiry_date' => __('Work permit'),
+            'health_card_expiry_date' => __('Health card'),
+            'license_expiry_date' => __('Driving licence'),
+            'contract_end_date' => __('Contract end'),
+        ];
+    }
+
+    /**
+     * Documents of this employee that have expired or expire within $days,
+     * as [label => Carbon], soonest first.
+     */
+    public function documentsExpiringWithin(int $days): array
+    {
+        $limit = now()->addDays($days)->endOfDay();
+        $out = [];
+        foreach (self::expiryDocuments() as $column => $label) {
+            if ($this->{$column} && $this->{$column}->lte($limit)) {
+                $out[$label] = $this->{$column};
+            }
+        }
+        asort($out);
+
+        return $out;
     }
 
     public function branch(): BelongsTo
