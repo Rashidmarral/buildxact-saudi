@@ -35,7 +35,7 @@ class ExpenseClaimController extends Controller
 
     public function create()
     {
-        return view('user.expense-claims.form', ['claim' => new ExpenseClaim(['status' => 'draft']), 'categories' => ExpenseCategory::orderBy('name')->get()]);
+        return view('user.expense-claims.form', ['claim' => new ExpenseClaim(['status' => 'draft']), 'categories' => ExpenseCategory::orderBy('name')->get(), 'rates' => $this->rates()]);
     }
 
     public function store(Request $request)
@@ -76,7 +76,7 @@ class ExpenseClaimController extends Controller
         $this->authorizeOwn($expenseClaim);
         abort_unless($expenseClaim->isEditable(), 403);
 
-        return view('user.expense-claims.form', ['claim' => $expenseClaim->load('items'), 'categories' => ExpenseCategory::orderBy('name')->get()]);
+        return view('user.expense-claims.form', ['claim' => $expenseClaim->load('items'), 'categories' => ExpenseCategory::orderBy('name')->get(), 'rates' => $this->rates()]);
     }
 
     public function update(Request $request, ExpenseClaim $expenseClaim)
@@ -258,6 +258,14 @@ class ExpenseClaimController extends Controller
         return $claim->status === 'submitted' && $user->hasPermission('approvals') && $claim->submitted_by !== $user->id;
     }
 
+    /** @return array{mileage: float, per_diem: float} */
+    private function rates(): array
+    {
+        $company = Auth::user()->company;
+
+        return ['mileage' => (float) $company->mileage_rate, 'per_diem' => (float) $company->per_diem_rate];
+    }
+
     private function authorizeOwn(ExpenseClaim $claim): void
     {
         abort_unless($claim->submitted_by === Auth::id(), 403);
@@ -272,7 +280,7 @@ class ExpenseClaimController extends Controller
     {
         $companyId = Auth::user()->company_id;
 
-        return $request->validate([
+        $data = $request->validate([
             'title' => ['required', 'string', 'max:150'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'items' => ['required', 'array', 'min:1', 'max:100'],
@@ -280,8 +288,52 @@ class ExpenseClaimController extends Controller
             'items.*.expense_category_id' => ['nullable', Rule::exists('expense_categories', 'id')->where('company_id', $companyId)],
             'items.*.vendor_name' => ['nullable', 'string', 'max:255'],
             'items.*.description' => ['required', 'string', 'max:255'],
-            'items.*.gross_amount' => ['required', 'numeric', 'min:0.01', 'max:100000000'],
-            'items.*.tax_category' => ['required', Rule::in(Expense::TAX_CATEGORIES)],
+            'items.*.kind' => ['nullable', Rule::in(\App\Models\ExpenseClaimItem::KINDS)],
+            'items.*.quantity' => ['nullable', 'numeric', 'gt:0', 'max:100000'],
+            'items.*.gross_amount' => ['nullable', 'numeric', 'min:0.01', 'max:100000000'],
+            'items.*.tax_category' => ['nullable', Rule::in(Expense::TAX_CATEGORIES)],
         ]);
+
+        // Mileage and per-diem lines are priced from the company's own rate, never from what the
+        // browser sends, and carry no VAT (there is no VAT invoice behind an allowance).
+        $company = Auth::user()->company;
+        $errors = [];
+        foreach ($data['items'] as $i => &$row) {
+            $kind = $row['kind'] ?? 'expense';
+            $row['kind'] = $kind;
+
+            if ($kind === 'expense') {
+                if (empty($row['gross_amount']) || empty($row['tax_category'])) {
+                    $errors["items.$i.gross_amount"] = __('Enter the amount and VAT for each expense line.');
+                }
+                $row['quantity'] = null;
+                $row['unit_rate'] = null;
+
+                continue;
+            }
+
+            $rate = (float) ($kind === 'mileage' ? $company->mileage_rate : $company->per_diem_rate);
+            if ($rate <= 0) {
+                $errors["items.$i.kind"] = $kind === 'mileage' ? __('Mileage claims are not switched on for this company.') : __('Per-diem claims are not switched on for this company.');
+
+                continue;
+            }
+            if (empty($row['quantity'])) {
+                $errors["items.$i.quantity"] = $kind === 'mileage' ? __('Enter the distance in kilometres.') : __('Enter the number of days.');
+
+                continue;
+            }
+
+            $row['unit_rate'] = $rate;
+            $row['gross_amount'] = round((float) $row['quantity'] * $rate, 2);
+            $row['tax_category'] = 'exempt';
+        }
+        unset($row);
+
+        if ($errors) {
+            throw \Illuminate\Validation\ValidationException::withMessages($errors);
+        }
+
+        return $data;
     }
 }

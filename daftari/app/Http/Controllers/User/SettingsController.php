@@ -105,6 +105,8 @@ class SettingsController extends Controller
             'price_lists_enabled' => ['nullable', 'boolean'],
             'customer_po_enabled' => ['nullable', 'boolean'],
             'early_payment_discount_enabled' => ['nullable', 'boolean'],
+            'mileage_rate' => ['nullable', 'numeric', 'min:0', 'max:1000'],
+            'per_diem_rate' => ['nullable', 'numeric', 'min:0', 'max:100000'],
             'early_discount_percent' => ['nullable', 'numeric', 'min:0', 'max:50'],
             'early_discount_days' => ['nullable', 'integer', 'min:1', 'max:365'],
             'stock_control' => ['nullable', 'in:off,warn,block'],

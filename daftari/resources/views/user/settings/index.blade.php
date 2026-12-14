@@ -375,6 +375,16 @@
                     <p class="text-xs text-slate-400">{{ __('Checked when an invoice is sent and at the POS. "Available" is the warehouse stock minus what confirmed sales orders have already promised to other customers.') }}</p>
                 </div>
                 <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-2">
+                    <label class="block text-sm font-medium text-slate-700">{{ __('Expense claim allowances') }}</label>
+                    <div class="flex flex-wrap items-center gap-2 text-sm text-slate-600">
+                        {{ __('Mileage rate per km') }}
+                        <input type="number" step="0.01" min="0" max="1000" name="mileage_rate" value="{{ old('mileage_rate', $company->mileage_rate) }}" class="w-28 rounded-lg border border-slate-200">
+                        {{ __('Per-diem rate per day') }}
+                        <input type="number" step="0.01" min="0" max="100000" name="per_diem_rate" value="{{ old('per_diem_rate', $company->per_diem_rate) }}" class="w-28 rounded-lg border border-slate-200">
+                    </div>
+                    <p class="text-xs text-slate-400">{{ __('Leave a rate empty to keep that kind of claim off. When set, staff can add "Mileage" (kilometres) and "Per diem" (days) lines to an expense claim; the amount is worked out from your rate, and it is booked without VAT because there is no VAT invoice.') }}</p>
+                </div>
+                <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-2">
                     <input type="hidden" name="early_payment_discount_enabled" value="0">
                     <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="early_payment_discount_enabled" value="1" class="rounded border-slate-300" @checked(old('early_payment_discount_enabled', $company->early_payment_discount_enabled))> {{ __('Offer an early-payment discount on invoices (e.g. 2% if paid within 10 days)') }}</label>
                     <div class="flex flex-wrap items-center gap-2 text-sm text-slate-600">

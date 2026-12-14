@@ -7,6 +7,7 @@
     $existing = old('items', $claim->exists ? $claim->items->map(fn ($i) => [
         'expense_date' => $i->expense_date->format('Y-m-d'), 'expense_category_id' => $i->expense_category_id, 'vendor_name' => $i->vendor_name,
         'description' => $i->description, 'gross_amount' => $i->gross_amount, 'tax_category' => $i->tax_category,
+        'kind' => $i->kind, 'quantity' => $i->quantity,
     ])->all() : [['expense_date' => now()->toDateString(), 'tax_category' => 'standard_15']]);
 @endphp
 <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
@@ -42,11 +43,13 @@
             <table class="w-full text-sm">
                 <thead>
                     <tr class="text-slate-500 border-b border-slate-100">
+                        @if ($rates['mileage'] > 0 || $rates['per_diem'] > 0)<th class="py-2 pe-2 font-medium text-start w-32">{{ __('Type') }}</th>@endif
                         <th class="py-2 pe-2 font-medium text-start w-36">{{ __('Date') }}</th>
                         <th class="py-2 pe-2 font-medium text-start">{{ __('Description') }}</th>
                         <th class="py-2 pe-2 font-medium text-start">{{ __('Vendor') }}</th>
                         <th class="py-2 pe-2 font-medium text-start w-44">{{ __('Category') }}</th>
                         <th class="py-2 pe-2 font-medium text-start w-36">{{ __('VAT') }}</th>
+                        @if ($rates['mileage'] > 0 || $rates['per_diem'] > 0)<th class="py-2 pe-2 font-medium text-end w-24">{{ __('Km / days') }}</th>@endif
                         <th class="py-2 pe-2 font-medium text-end w-32">{{ __('Amount (incl. VAT)') }}</th>
                         <th class="w-10"></th>
                     </tr>
@@ -70,6 +73,11 @@
     const CATS = @json($categories->map(fn ($c) => ['id' => $c->id, 'name' => $c->name])->values());
     const TAX = {standard_15: @json(__('Standard 15%')), zero_rated: @json(__('Zero-rated')), exempt: @json(__('Exempt'))};
     const REMOVE = @json(__('Remove'));
+    const RATES = @json($rates);
+    const KINDS = {expense: @json(__('Expense'))};
+    if (RATES.mileage > 0) KINDS.mileage = @json(__('Mileage'));
+    if (RATES.per_diem > 0) KINDS.per_diem = @json(__('Per diem'));
+    const HAS_KINDS = Object.keys(KINDS).length > 1;
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
     const FIELD = 'w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500';
     let n = 0;
@@ -78,18 +86,38 @@
         const i = n++;
         const tr = document.createElement('tr');
         tr.className = 'border-b border-slate-50 last:border-0';
+        const kind = d.kind || 'expense';
         tr.innerHTML = `
+            ${HAS_KINDS ? `<td class="py-2 pe-2"><select name="items[${i}][kind]" data-kind class="${FIELD}">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${kind === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></td>` : ''}
             <td class="py-2 pe-2"><input type="date" required name="items[${i}][expense_date]" value="${esc(d.expense_date)}" class="${FIELD}"></td>
             <td class="py-2 pe-2"><input type="text" required maxlength="255" name="items[${i}][description]" value="${esc(d.description)}" class="${FIELD}"></td>
             <td class="py-2 pe-2"><input type="text" maxlength="255" name="items[${i}][vendor_name]" value="${esc(d.vendor_name)}" class="${FIELD}"></td>
             <td class="py-2 pe-2"><select name="items[${i}][expense_category_id]" class="${FIELD}"><option value="">—</option>${CATS.map(c => `<option value="${c.id}" ${String(d.expense_category_id) === String(c.id) ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></td>
             <td class="py-2 pe-2"><select name="items[${i}][tax_category]" class="${FIELD}">${Object.entries(TAX).map(([k, v]) => `<option value="${k}" ${(d.tax_category || 'standard_15') === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></td>
-            <td class="py-2 pe-2"><input type="number" step="0.01" min="0.01" required name="items[${i}][gross_amount]" value="${esc(d.gross_amount)}" data-amount class="${FIELD} text-end"></td>
+            ${HAS_KINDS ? `<td class="py-2 pe-2"><input type="number" step="0.01" min="0.01" name="items[${i}][quantity]" value="${esc(d.quantity)}" data-qty class="${FIELD} text-end"></td>` : ''}
+            <td class="py-2 pe-2"><input type="number" step="0.01" min="0.01" name="items[${i}][gross_amount]" value="${esc(d.gross_amount)}" data-amount class="${FIELD} text-end"></td>
             <td class="py-2"><button type="button" data-remove title="${esc(REMOVE)}" class="rounded-lg p-1.5 text-slate-300 hover:bg-red-50 hover:text-red-600">&times;</button></td>`;
         tr.querySelector('[data-remove]').addEventListener('click', () => { tr.remove(); total(); });
         tr.querySelector('[data-amount]').addEventListener('input', total);
+        const kindSel = tr.querySelector('[data-kind]');
+        const qty = tr.querySelector('[data-qty]');
+        const amount = tr.querySelector('[data-amount]');
+        const tax = tr.querySelector(`[name="items[${i}][tax_category]"]`);
+        function applyKind() {
+            const k = kindSel ? kindSel.value : 'expense';
+            const allowance = k !== 'expense';
+            if (qty) { qty.disabled = !allowance; if (!allowance) qty.value = ''; }
+            amount.readOnly = allowance;
+            amount.required = !allowance;
+            tax.disabled = allowance;
+            if (allowance) {
+                amount.value = ((parseFloat(qty.value) || 0) * (RATES[k] || 0)).toFixed(2);
+            }
+            total();
+        }
+        if (kindSel) { kindSel.addEventListener('change', applyKind); qty.addEventListener('input', applyKind); }
         body.appendChild(tr);
-        total();
+        applyKind();
     }
     function total() {
         const sum = [...body.querySelectorAll('[data-amount]')].reduce((s, el) => s + (parseFloat(el.value) || 0), 0);

@@ -53,7 +53,7 @@
             @foreach ($claim->items as $item)
                 <tr class="border-b border-slate-50 last:border-0">
                     <td class="py-2">{{ $item->expense_date->format('Y-m-d') }}</td>
-                    <td class="py-2">{{ $item->description }}@if ($item->vendor_name)<span class="text-slate-400"> &middot; {{ $item->vendor_name }}</span>@endif</td>
+                    <td class="py-2">{{ $item->description }}@if ($item->allowanceNote())<span class="text-slate-400"> &middot; {{ $item->allowanceNote() }}</span>@endif @if ($item->vendor_name)<span class="text-slate-400"> &middot; {{ $item->vendor_name }}</span>@endif</td>
                     <td class="py-2 text-slate-500">{{ $item->category?->name ?: '—' }}</td>
                     <td class="py-2 text-end">{{ \App\Support\Money::format($item->gross_amount) }}</td>
                     @if ($claim->status === 'approved')
