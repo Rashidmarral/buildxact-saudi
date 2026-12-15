@@ -556,6 +556,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::get('expenses', [ReportController::class, 'expenses'])->name('expenses');
         Route::get('cash-flow', [ReportController::class, 'cashFlow'])->name('cash-flow');
         Route::get('retention', \App\Http\Controllers\User\RetentionRegisterController::class)->name('retention');
+        Route::get('fixed-asset-register', \App\Http\Controllers\User\FixedAssetRegisterController::class)->name('fixed-asset-register');
         Route::get('customer-payment-behaviour', \App\Http\Controllers\User\CustomerPaymentBehaviourController::class)->name('customer-payment-behaviour');
         Route::get('number-gaps', \App\Http\Controllers\User\NumberGapController::class)->name('number-gaps');
         Route::get('financial-ratios', \App\Http\Controllers\User\FinancialRatiosController::class)->name('financial-ratios')->middleware('feature:financial_statements');
