@@ -449,9 +449,27 @@ class ItemController extends Controller
         ]);
     }
 
+    private function importColumns(): array
+    {
+        return [
+            ['key' => 'name', 'label' => __('Name'), 'required' => true],
+            ['key' => 'item_type', 'label' => __('Type (service/physical)'), 'required' => false],
+            ['key' => 'sku', 'label' => __('SKU'), 'required' => false],
+            ['key' => 'barcode', 'label' => __('Barcode'), 'required' => false],
+            ['key' => 'category', 'label' => __('Category'), 'required' => false],
+            ['key' => 'unit_price', 'label' => __('Sale price'), 'required' => true],
+            ['key' => 'purchase_price', 'label' => __('Purchase price'), 'required' => false],
+            ['key' => 'vat_rate', 'label' => __('VAT rate (%)'), 'required' => false],
+        ];
+    }
+
     public function import(Request $request)
     {
-        $request->validate(['file' => ['required', 'file', 'mimes:csv,txt']]);
+        $rows = $this->resolveImportRows($request, $this->importColumns(), route('app.items.import.store'), route('app.items.import'), __('Import items'));
+
+        if (! is_array($rows)) {
+            return $rows;
+        }
 
         $company = Auth::user()->company;
         $companyId = $company->id;
@@ -464,8 +482,8 @@ class ItemController extends Controller
         $itemLimit = $limitService->limit($company, 'products');
         $maxRows = $itemLimit !== null ? max(0, $itemLimit - $limitService->usage($company, 'products')) : null;
 
-        $result = $this->runCsvImport(
-            $request->file('file'),
+        $result = $this->runRowImport(
+            $rows,
             function (array $row) use ($companyId) {
                 return Validator::make([
                     'name' => $row['name'] ?: null,

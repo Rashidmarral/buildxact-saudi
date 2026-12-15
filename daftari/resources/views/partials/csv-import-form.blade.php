@@ -17,8 +17,8 @@
         @endif
     @endif
 
-    <h2 class="font-semibold text-slate-900 mb-1">{{ __('Upload CSV file') }}</h2>
-    <p class="text-sm text-slate-500 mb-4">{{ __('The first row must be column headers. Download the template below to get the exact column names.') }}</p>
+    <h2 class="font-semibold text-slate-900 mb-1">{{ __('Upload CSV or Excel file') }}</h2>
+    <p class="text-sm text-slate-500 mb-4">{{ __('The first row must be column headers. If your column names differ from the template, you will be asked to match them.') }}</p>
 
     <a href="{{ $templateUrl }}" class="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 hover:underline mb-5">
         @include('partials.icon', ['name' => 'clipboard', 'class' => 'h-4 w-4'])
@@ -28,9 +28,13 @@
     <form method="POST" action="{{ $importAction }}" enctype="multipart/form-data" class="space-y-4">
         @csrf
         <div>
-            <label class="block text-sm font-medium text-slate-700">{{ __('CSV file') }}</label>
-            <input type="file" name="file" accept=".csv,text/csv" required class="mt-1 w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-slate-600 hover:file:bg-slate-200">
+            <label class="block text-sm font-medium text-slate-700">{{ __('CSV or Excel file') }}</label>
+            <input type="file" name="file" accept=".csv,.xlsx,.xls,text/csv" required class="mt-1 w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-slate-600 hover:file:bg-slate-200">
         </div>
+        <label class="flex items-center gap-2 text-sm text-slate-600">
+            <input type="checkbox" name="review_mapping" value="1" class="rounded border-slate-300">
+            {{ __('Let me review the column matching first') }}
+        </label>
         <div class="flex items-center gap-3">
             <button type="submit" class="rounded-lg bg-brand-600 px-6 py-2.5 font-semibold text-white hover:bg-brand-700">{{ __('Import') }}</button>
             <a href="{{ $backUrl }}" class="text-sm font-semibold text-slate-500 hover:underline">{{ __('Cancel') }}</a>

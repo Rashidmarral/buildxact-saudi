@@ -201,9 +201,27 @@ class SupplierController extends Controller
         ]);
     }
 
+    private function importColumns(): array
+    {
+        return [
+            ['key' => 'name', 'label' => __('Name'), 'required' => true],
+            ['key' => 'type', 'label' => __('Type (individual/company)'), 'required' => false],
+            ['key' => 'email', 'label' => __('Email'), 'required' => false],
+            ['key' => 'phone', 'label' => __('Phone'), 'required' => false],
+            ['key' => 'vat_number', 'label' => __('VAT number'), 'required' => false],
+            ['key' => 'cr_number', 'label' => __('CR number'), 'required' => false],
+            ['key' => 'city', 'label' => __('City'), 'required' => false],
+            ['key' => 'notes', 'label' => __('Notes'), 'required' => false],
+        ];
+    }
+
     public function import(Request $request)
     {
-        $request->validate(['file' => ['required', 'file', 'mimes:csv,txt']]);
+        $rows = $this->resolveImportRows($request, $this->importColumns(), route('app.suppliers.import.store'), route('app.suppliers.import'), __('Import suppliers'));
+
+        if (! is_array($rows)) {
+            return $rows;
+        }
 
         $company = Auth::user()->company;
         $companyId = $company->id;
@@ -213,8 +231,8 @@ class SupplierController extends Controller
             ? max(0, $plan->max_suppliers - $company->suppliers()->count())
             : null;
 
-        $result = $this->runCsvImport(
-            $request->file('file'),
+        $result = $this->runRowImport(
+            $rows,
             function (array $row) {
                 return Validator::make([
                     'type' => strtolower($row['type'] ?? '') === 'individual' ? 'individual' : 'company',
