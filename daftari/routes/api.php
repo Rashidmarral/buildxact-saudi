@@ -73,3 +73,11 @@ Route::middleware(['auth:sanctum', 'api.company.active', 'api.feature:api', 'thr
 Route::middleware(['auth:sanctum', 'api.company.active', 'throttle:api', 'api.limit', 'abilities:write', 'permission:clients'])->prefix('v1')->name('api.v1.')->group(function () {
     Route::post('/clients', [ClientApiController::class, 'store'])->name('clients.store');
 });
+
+Route::middleware(['auth:sanctum', 'api.company.active', 'throttle:api', 'api.limit', 'abilities:write', 'permission:items'])->prefix('v1')->name('api.v1.')->group(function () {
+    Route::post('/items', [ItemApiController::class, 'store'])->name('items.store');
+});
+
+Route::middleware(['auth:sanctum', 'api.company.active', 'throttle:api', 'api.limit', 'abilities:write', 'permission:invoices'])->prefix('v1')->name('api.v1.')->group(function () {
+    Route::post('/invoices', [InvoiceApiController::class, 'store'])->name('invoices.store');
+});

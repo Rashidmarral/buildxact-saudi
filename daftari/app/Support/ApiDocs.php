@@ -30,9 +30,18 @@ class ApiDocs
             ]],
 
             'api.v1.items.index' => ['group' => 'Items', 'method' => 'GET', 'path' => '/items', 'title' => __('List items'), 'desc' => __('Products and services. Requires the Items permission.'), 'params' => $page, 'fields' => ['id', 'name', 'name_ar', 'sku', 'barcode', 'category', 'unit', 'unit_code', 'unit_price', 'vat_rate', 'is_active', 'track_inventory', 'created_at', 'updated_at']],
+            'api.v1.items.store' => ['group' => 'Items', 'method' => 'POST', 'path' => '/items', 'title' => __('Create an item'), 'desc' => __('Needs a read & write token and the Items permission. Returns 201 with the new item.'), 'params' => [
+                'name' => __('Required.'), 'name_ar' => __('Arabic name.'), 'description' => '', 'sku' => __('Unique within your company.'), 'barcode' => '', 'category' => '',
+                'item_type' => __('Required: service or physical.'), 'unit_price' => __('Required.'), 'purchase_price' => '', 'vat_rate' => __('Required, 0–100.'),
+                'is_active' => __('true/false, default true.'), 'track_inventory' => __('true/false, physical items only.'),
+            ]],
             'api.v1.items.show' => ['group' => 'Items', 'method' => 'GET', 'path' => '/items/{id}', 'title' => __('Get an item'), 'desc' => __('One item by id.')],
 
             'api.v1.invoices.index' => ['group' => 'Invoices', 'method' => 'GET', 'path' => '/invoices', 'title' => __('List invoices'), 'desc' => __('Newest issue date first. Requires the Invoices permission.'), 'params' => $page, 'fields' => ['id', 'invoice_number', 'status', 'issue_date', 'due_date', 'currency', 'subtotal', 'vat_total', 'total', 'amount_paid', 'balance_due', 'customer_po (null unless the company uses it)', 'client {id, name, client_code}']],
+            'api.v1.invoices.store' => ['group' => 'Invoices', 'method' => 'POST', 'path' => '/invoices', 'title' => __('Create a draft invoice'), 'desc' => __('Needs a read & write token and the Invoices permission. Always creates a DRAFT — it is issued, posted to the ledger and sent to ZATCA from inside the app. Returns 201 with the invoice and its lines.'), 'params' => [
+                'client_id' => __('Required.'), 'issue_date' => __('Required, YYYY-MM-DD.'), 'due_date' => __('On or after the issue date.'), 'notes' => '',
+                'items' => __('Required: 1–200 lines, each with description, quantity, unit_price and optionally item_id and vat_rate (defaults to the item\'s rate, else the company default).'),
+            ]],
             'api.v1.invoices.show' => ['group' => 'Invoices', 'method' => 'GET', 'path' => '/invoices/{id}', 'title' => __('Get an invoice'), 'desc' => __('Same fields as the list, plus the invoice lines (description, quantity, unit_price, vat_amount, and on discounted lines list_price and discount_per_unit).')],
             'api.v1.invoices.payments.index' => ['group' => 'Invoices', 'method' => 'GET', 'path' => '/invoices/{id}/payments', 'title' => __('Invoice payments'), 'desc' => __('Payments received against one invoice.'), 'fields' => ['id', 'invoice_id', 'amount', 'exchange_rate', 'paid_at', 'method', 'reference', 'notes']],
 
