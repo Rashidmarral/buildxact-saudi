@@ -734,6 +734,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::get('budgets/{budget}/phasing', [BudgetController::class, 'phasing'])->name('budgets.phasing');
         Route::post('budgets/{budget}/phasing', [BudgetController::class, 'savePhasing'])->name('budgets.phasing.save');
         Route::post('budgets/{budget}/activate', [BudgetController::class, 'activate'])->name('budgets.activate');
+        Route::post('budgets/{budget}/copy', [BudgetController::class, 'copy'])->name('budgets.copy');
     });
 
     Route::middleware('permission:cash_banks')->group(function () {

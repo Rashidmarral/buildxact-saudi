@@ -178,6 +178,77 @@ class BudgetController extends Controller
         return back()->with('status', __('Budget activated.'));
     }
 
+    /**
+     * Starts a new draft budget from an existing one: same scope (company-wide or
+     * the same cost center) and the same accounts, for another fiscal year,
+     * optionally raised or lowered by a percentage. Month-by-month phasing is
+     * scaled to match. Lines on accounts that are no longer active are skipped.
+     */
+    public function copy(Request $request, Budget $budget)
+    {
+        $companyId = Auth::user()->company_id;
+
+        $data = $request->validate([
+            'fiscal_year' => [
+                'required', 'integer', 'min:2000', 'max:2100',
+                Rule::unique('budgets', 'fiscal_year')->where(function ($q) use ($companyId, $budget) {
+                    $q->where('company_id', $companyId);
+                    $budget->cost_center_id ? $q->where('cost_center_id', $budget->cost_center_id) : $q->whereNull('cost_center_id');
+                }),
+            ],
+            'percent_change' => ['nullable', 'numeric', 'min:-90', 'max:500'],
+            'keep_phasing' => ['nullable', 'boolean'],
+        ], [
+            'fiscal_year.unique' => __('A budget for that year already exists in this scope.'),
+        ]);
+
+        $factor = 1 + ((float) ($data['percent_change'] ?? 0)) / 100;
+        $activeAccountIds = $this->budgetableAccounts()->pluck('id')->all();
+        $skipped = 0;
+
+        $copy = DB::transaction(function () use ($budget, $data, $factor, $activeAccountIds, &$skipped, $request) {
+            $copy = Budget::create([
+                'created_by' => Auth::id(),
+                'cost_center_id' => $budget->cost_center_id,
+                'name' => $budget->name.' ('.$data['fiscal_year'].')',
+                'fiscal_year' => $data['fiscal_year'],
+                'notes' => $budget->notes,
+            ]);
+
+            $lines = [];
+            $phasing = [];
+            $oldTotals = [];
+
+            foreach ($budget->lines as $line) {
+                if (! in_array($line->account_id, $activeAccountIds, true)) {
+                    $skipped++;
+
+                    continue;
+                }
+
+                $lines[$line->account_id] = round((float) $line->amount * $factor, 2);
+
+                if ($request->boolean('keep_phasing', true) && is_array($line->monthly_amounts) && count($line->monthly_amounts) === 12) {
+                    $phasing[$line->account_id] = $line->monthly_amounts;
+                    $oldTotals[$line->account_id] = (float) $line->amount;
+                }
+            }
+
+            $this->syncLines($copy, $lines, $phasing, $oldTotals);
+
+            return $copy;
+        });
+
+        AuditLog::record('budget.copy', $copy, __('Copied budget ":name" to :year', ['name' => $budget->name, 'year' => $data['fiscal_year']]));
+
+        $message = __('Budget copied as a draft for :year.', ['year' => $data['fiscal_year']]);
+        if ($skipped > 0) {
+            $message .= ' '.__(':count line(s) on inactive accounts were left out.', ['count' => $skipped]);
+        }
+
+        return redirect()->route('app.budgets.show', $copy)->with('status', $message);
+    }
+
     public function destroy(Budget $budget)
     {
         $name = $budget->name;

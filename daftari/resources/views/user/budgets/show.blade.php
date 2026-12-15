@@ -33,6 +33,26 @@
         @else
             <a href="{{ route('app.budgets.show', $budget) }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Summary view') }}</a>
         @endif
+        <details class="relative">
+            <summary class="cursor-pointer list-none rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Copy to another year') }}</summary>
+            <form method="POST" action="{{ route('app.budgets.copy', $budget) }}" class="absolute end-0 z-20 mt-2 w-72 space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-lg">
+                @csrf
+                <div>
+                    <label class="block text-xs font-medium text-slate-600">{{ __('Fiscal year') }}</label>
+                    <input type="number" name="fiscal_year" value="{{ $budget->fiscal_year + 1 }}" min="2000" max="2100" required class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600">{{ __('Raise or lower amounts by (%)') }}</label>
+                    <input type="number" name="percent_change" value="0" step="0.1" min="-90" max="500" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+                </div>
+                <label class="flex items-center gap-2 text-xs text-slate-600">
+                    <input type="hidden" name="keep_phasing" value="0">
+                    <input type="checkbox" name="keep_phasing" value="1" checked class="rounded border-slate-300">
+                    {{ __('Keep the month-by-month split') }}
+                </label>
+                <button type="submit" class="w-full rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Create draft copy') }}</button>
+            </form>
+        </details>
         <a href="{{ route('app.budgets.edit', $budget) }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Edit') }}</a>
         <form method="POST" action="{{ route('app.budgets.destroy', $budget) }}" data-confirm="{{ __('Delete this budget?') }}">
             @csrf
