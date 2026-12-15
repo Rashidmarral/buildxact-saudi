@@ -308,6 +308,7 @@
                         @include('partials.nav-subitem', ['route' => 'app.reports.expenses', 'label' => __('Expense Report')])
                         @include('partials.nav-subitem', ['route' => 'app.reports.cash-flow', 'label' => __('Cash Flow')])
                         @include('partials.nav-subitem', ['route' => 'app.reports.financial-ratios', 'label' => __('Financial Ratios & KPIs')])
+                        @include('partials.nav-subitem', ['route' => 'app.reports.supplier-delivery-performance', 'label' => __('Supplier delivery performance')])
                         @include('partials.nav-subitem', ['route' => 'app.reports.fixed-asset-register', 'label' => __('Fixed asset register')])
                         @include('partials.nav-subitem', ['route' => 'app.reports.customer-payment-behaviour', 'label' => __('Customer payment behaviour')])
                         @include('partials.nav-subitem', ['route' => 'app.reports.retention', 'label' => __('Retention register')])
