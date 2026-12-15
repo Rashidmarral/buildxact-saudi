@@ -12,6 +12,7 @@ use App\Models\Employee;
 use App\Models\EndOfServiceSettlement;
 use App\Services\Accounting\LedgerPostingService;
 use App\Services\Payroll\EndOfServiceCalculator;
+use App\Services\Payroll\LeaveRequestService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -150,6 +151,8 @@ $employees = $query->paginate($this->resolvePerPage($request))->withQueryString(
         $data = $request->validate([
             'termination_date' => ['required', 'date', 'after_or_equal:'.$employee->hire_date->toDateString()],
             'reason' => ['required', 'in:resignation,termination,end_of_contract,retirement,death,disability'],
+            'pay_unused_leave' => ['nullable', 'boolean'],
+            'leave_days' => ['nullable', 'numeric', 'min:0', 'max:365'],
         ]);
 
         // Audit finding GL-03: the status change, settlement record, and
@@ -159,7 +162,7 @@ $employees = $query->paginate($this->resolvePerPage($request))->withQueryString(
         // settlement record on file but no corresponding journal entry.
         // One transaction means a failure anywhere in this sequence
         // rolls back the whole termination, not just part of it.
-        $settlement = DB::transaction(function () use ($employee, $data, $ledger) {
+        $settlement = DB::transaction(function () use ($employee, $data, $ledger, $request) {
             $employee->update([
                 'status' => 'terminated',
                 'termination_date' => $data['termination_date'],
@@ -173,6 +176,16 @@ $employees = $query->paginate($this->resolvePerPage($request))->withQueryString(
                 $data['reason']
             );
 
+            // Unused annual leave is paid out at the last basic salary / 30 per day
+            // (Labor Law Art. 111), on by default. HR can enter the days by hand.
+            $leaveDays = 0.0;
+
+            if ($request->boolean('pay_unused_leave', true)) {
+                $leaveDays = $request->filled('leave_days')
+                    ? (float) $data['leave_days']
+                    : max(0.0, (float) app(LeaveRequestService::class)->balance($employee, \Illuminate\Support\Carbon::parse($data['termination_date']))['balance']);
+            }
+
             $settlement = EndOfServiceSettlement::create([
                 'employee_id' => $employee->id,
                 'hire_date' => $employee->hire_date,
@@ -183,17 +196,19 @@ $employees = $query->paginate($this->resolvePerPage($request))->withQueryString(
                 'gratuity_days' => $result['gratuity_days'],
                 'gratuity_amount' => $result['gratuity_amount'],
                 'entitlement_fraction' => $result['entitlement_fraction'],
+                'leave_days' => round($leaveDays, 2),
+                'leave_amount' => round($leaveDays * ((float) $employee->basic_salary / 30), 2),
                 'created_by' => Auth::id(),
             ]);
 
-            if ($settlement->gratuity_amount > 0) {
+            if ($settlement->gratuity_amount > 0 || $settlement->leave_amount > 0) {
                 $ledger->postEndOfServiceSettlement($settlement);
             }
 
             return $settlement;
         });
 
-        AuditLog::record('employee.terminate', $employee, __('Terminated employee :name, gratuity :amount', ['name' => $employee->full_name, 'amount' => number_format($settlement->gratuity_amount, 2)]));
+        AuditLog::record('employee.terminate', $employee, __('Terminated employee :name, gratuity :amount, unused leave :leave', ['name' => $employee->full_name, 'amount' => number_format($settlement->gratuity_amount, 2), 'leave' => number_format($settlement->leave_amount, 2)]));
 
         return redirect()->route('app.employees.index')->with('status', __('Employee terminated. End-of-service settlement calculated.'));
     }

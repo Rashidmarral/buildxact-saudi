@@ -81,7 +81,12 @@
                                         <option value="disability">{{ __('Disability') }}</option>
                                     </select>
                                 </div>
-                                <p class="text-xs text-slate-400">{{ __('End-of-service gratuity is calculated automatically based on the reason and years of service.') }}</p>
+                                <div>
+                                    <input type="hidden" name="pay_unused_leave" value="0">
+                                    <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="pay_unused_leave" value="1" checked class="rounded border-slate-300"> {{ __('Pay out unused annual leave') }}</label>
+                                    <input type="number" step="0.5" min="0" max="365" name="leave_days" placeholder="{{ __('Days (leave empty to use the leave balance)') }}" class="mt-2 w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
+                                </div>
+                                <p class="text-xs text-slate-400">{{ __('End-of-service gratuity is calculated automatically based on the reason and years of service. Unused leave is paid at the last basic salary / 30 per day (Labor Law Art. 111).') }}</p>
                                 <div class="flex justify-end gap-2">
                                     <button type="button" onclick="this.closest('dialog').close()" class="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-semibold text-slate-600">{{ __('Cancel') }}</button>
                                     <button type="submit" class="rounded-lg bg-amber-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-amber-700">{{ __('Terminate') }}</button>

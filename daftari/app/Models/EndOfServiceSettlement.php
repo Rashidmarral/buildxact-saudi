@@ -12,7 +12,7 @@ class EndOfServiceSettlement extends Model
 
     protected $fillable = [
         'company_id', 'employee_id', 'hire_date', 'termination_date', 'reason',
-        'years_of_service', 'last_basic_salary', 'gratuity_days', 'gratuity_amount',
+        'years_of_service', 'last_basic_salary', 'gratuity_days', 'gratuity_amount', 'leave_days', 'leave_amount',
         'entitlement_fraction', 'status', 'paid_at', 'notes', 'created_by',
     ];
 
@@ -25,6 +25,8 @@ class EndOfServiceSettlement extends Model
             'last_basic_salary' => 'decimal:2',
             'gratuity_days' => 'decimal:2',
             'gratuity_amount' => 'decimal:2',
+            'leave_days' => 'decimal:2',
+            'leave_amount' => 'decimal:2',
             'entitlement_fraction' => 'decimal:3',
             'paid_at' => 'datetime',
         ];

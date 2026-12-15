@@ -1510,17 +1510,34 @@ class LedgerPostingService
     public function postEndOfServiceSettlement(EndOfServiceSettlement $settlement): ?JournalEntry
     {
         $company = $settlement->company;
-        $eosExpense = $this->account($company, 'EOS_EXPENSE');
-        $eosProvision = $this->account($company, 'EOS_PROVISION');
+        $name = $settlement->employee->full_name;
+        $lines = [];
 
-        $this->requireAccounts(['EOS_EXPENSE' => $eosExpense, 'EOS_PROVISION' => $eosProvision], 'end-of-service settlement');
+        // The gratuity: an expense against the end-of-service provision.
+        if ((float) $settlement->gratuity_amount > 0) {
+            $eosExpense = $this->account($company, 'EOS_EXPENSE');
+            $eosProvision = $this->account($company, 'EOS_PROVISION');
+            $this->requireAccounts(['EOS_EXPENSE' => $eosExpense, 'EOS_PROVISION' => $eosProvision], 'end-of-service settlement');
 
-        $lines = [
-            ['account_id' => $eosExpense->id, 'debit' => $settlement->gratuity_amount, 'memo' => $settlement->employee->full_name],
-            ['account_id' => $eosProvision->id, 'credit' => $settlement->gratuity_amount],
-        ];
+            $lines[] = ['account_id' => $eosExpense->id, 'debit' => $settlement->gratuity_amount, 'memo' => $name];
+            $lines[] = ['account_id' => $eosProvision->id, 'credit' => $settlement->gratuity_amount];
+        }
 
-        return $this->post($company, 'end_of_service_settlement', $settlement->id, __('End-of-service settlement: :name', ['name' => $settlement->employee->full_name]), $settlement->termination_date, $lines);
+        // Pay for accrued, unused annual leave (Labor Law Art. 111): wages owed, so salaries expense and salaries payable.
+        if ((float) $settlement->leave_amount > 0) {
+            $salaryExpense = $this->account($company, 'SALARY_EXPENSE');
+            $salariesPayable = $this->account($company, 'SALARIES_PAYABLE');
+            $this->requireAccounts(['SALARY_EXPENSE' => $salaryExpense, 'SALARIES_PAYABLE' => $salariesPayable], 'unused leave payout');
+
+            $lines[] = ['account_id' => $salaryExpense->id, 'debit' => $settlement->leave_amount, 'memo' => $name.' — '.__('unused leave')];
+            $lines[] = ['account_id' => $salariesPayable->id, 'credit' => $settlement->leave_amount];
+        }
+
+        if ($lines === []) {
+            return null;
+        }
+
+        return $this->post($company, 'end_of_service_settlement', $settlement->id, __('End-of-service settlement: :name', ['name' => $name]), $settlement->termination_date, $lines);
     }
 
     /**
