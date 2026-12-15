@@ -130,6 +130,9 @@ class SettingsController extends Controller
             'inventory_costing_method' => ['nullable', Rule::in(Company::COSTING_METHODS)],
             'late_fee_enabled' => ['nullable', 'boolean'],
             'due_reminder_enabled' => ['nullable', 'boolean'],
+            'quotation_expiry_reminder_enabled' => ['nullable', 'boolean'],
+            'quotation_expiry_reminder_email_client' => ['nullable', 'boolean'],
+            'quotation_expiry_reminder_days' => ['nullable', 'integer', 'min:1', 'max:30'],
             'duplicate_bill_guard' => ['nullable', 'boolean'],
             'new_device_alert' => ['nullable', 'boolean'],
             'payment_receipt_email' => ['nullable', 'boolean'],
@@ -183,7 +186,7 @@ class SettingsController extends Controller
             $data['stamp_path'] = $request->file('stamp')->store('stamps', 'public');
         }
 
-        foreach (['branch_document_numbering' => false, 'new_device_alert' => false, 'duplicate_bill_guard' => false, 'payment_receipt_email' => false, 'due_reminder_enabled' => false, 'due_reminder_days' => 3, 'late_fee_value' => 0, 'late_fee_grace_days' => 0, 'late_fee_vat_rate' => 15, 'late_fee_enabled' => false, 'auto_statements_enabled' => false, 'supplier_portal_enabled' => false, 'auto_statements_day' => 1, 'late_fee_type' => 'fixed', 'price_lists_enabled' => false, 'customer_po_enabled' => false, 'early_payment_discount_enabled' => false, 'show_payment_terms' => false, 'goods_receipts_enabled' => false, 'line_discounts_enabled' => false, 'rounding_tolerance' => 0, 'overtime_multiplier' => 1.5, 'inventory_costing_method' => 'standard', 'stock_control' => 'off'] as $key => $default) {
+        foreach (['branch_document_numbering' => false, 'new_device_alert' => false, 'duplicate_bill_guard' => false, 'payment_receipt_email' => false, 'due_reminder_enabled' => false, 'due_reminder_days' => 3, 'quotation_expiry_reminder_enabled' => false, 'quotation_expiry_reminder_email_client' => false, 'quotation_expiry_reminder_days' => 3, 'late_fee_value' => 0, 'late_fee_grace_days' => 0, 'late_fee_vat_rate' => 15, 'late_fee_enabled' => false, 'auto_statements_enabled' => false, 'supplier_portal_enabled' => false, 'auto_statements_day' => 1, 'late_fee_type' => 'fixed', 'price_lists_enabled' => false, 'customer_po_enabled' => false, 'early_payment_discount_enabled' => false, 'show_payment_terms' => false, 'goods_receipts_enabled' => false, 'line_discounts_enabled' => false, 'rounding_tolerance' => 0, 'overtime_multiplier' => 1.5, 'inventory_costing_method' => 'standard', 'stock_control' => 'off'] as $key => $default) {
             if (array_key_exists($key, $data) && $data[$key] === null) {
                 $data[$key] = $default;
             }

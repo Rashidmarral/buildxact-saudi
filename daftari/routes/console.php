@@ -30,6 +30,7 @@ Schedule::command('invoices:send-due-reminders')->dailyAt('07:50')->withoutOverl
 Schedule::command('invoices:apply-late-fees')->dailyAt('08:10')->withoutOverlapping();
 Schedule::command('inventory:snapshot')->dailyAt('23:55')->withoutOverlapping();
 Schedule::command('quotations:expire')->dailyAt('00:15')->withoutOverlapping();
+Schedule::command('quotations:send-expiry-reminders')->dailyAt('07:40')->withoutOverlapping();
 Schedule::command('invoices:generate-recurring')->dailyAt('06:00')->withoutOverlapping();
 Schedule::command('expenses:generate-recurring')->dailyAt('06:15')->withoutOverlapping();
 Schedule::command('bills:generate-recurring')->dailyAt('06:18')->withoutOverlapping();
