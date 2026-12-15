@@ -13,6 +13,7 @@
             @csrf
             <button type="submit" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Run depreciation') }}</button>
         </form>
+        <a href="{{ route('app.fixed-assets.import') }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Import CSV') }}</a>
         <a href="{{ route('app.fixed-assets.create') }}" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('New asset') }}</a>
     </div>
 </div>

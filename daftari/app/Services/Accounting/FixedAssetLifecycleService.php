@@ -103,6 +103,10 @@ class FixedAssetLifecycleService
      */
     private function restate(FixedAsset $asset, array $data): ?string
     {
+        if ($asset->depreciation_opening_date) {
+            return __('This asset was imported with opening accumulated depreciation, so its cost, life and method cannot be restated here. Dispose it and register a corrected asset if the figures were wrong.');
+        }
+
         if ((float) $asset->impairment_total > 0) {
             return __('This asset has been impaired, so its cost, life and method can no longer be restated here. Dispose it and register a corrected asset if the figures were wrong.');
         }

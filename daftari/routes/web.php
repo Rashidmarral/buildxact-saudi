@@ -95,6 +95,7 @@ use App\Http\Controllers\User\ExpenseCategoryController;
 use App\Http\Controllers\User\ExpenseController;
 use App\Http\Controllers\User\FixedAssetCategoryController;
 use App\Http\Controllers\User\FixedAssetController;
+use App\Http\Controllers\User\FixedAssetImportController;
 use App\Http\Controllers\User\FxRevaluationController;
 use App\Http\Controllers\User\GlobalSearchController;
 use App\Http\Controllers\User\IncomeCategoryController;
@@ -702,6 +703,9 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
 
         Route::prefix('fixed-assets')->name('fixed-assets.')->group(function () {
             Route::get('/', [FixedAssetController::class, 'index'])->name('index');
+            Route::get('import', [FixedAssetImportController::class, 'show'])->name('import');
+            Route::post('import', [FixedAssetImportController::class, 'import'])->name('import.store');
+            Route::get('import/template', [FixedAssetImportController::class, 'template'])->name('import.template');
             Route::get('create', [FixedAssetController::class, 'create'])->name('create');
             Route::post('/', [FixedAssetController::class, 'store'])->name('store');
             Route::get('{fixedAsset}/edit', [FixedAssetController::class, 'edit'])->name('edit');

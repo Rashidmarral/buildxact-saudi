@@ -89,6 +89,13 @@ class AssetDepreciationService
                 continue;
             }
 
+            // An asset brought in with opening accumulated depreciation already
+            // has everything up to its opening month on the books — only later
+            // months are depreciated from here on.
+            if ($asset->depreciation_opening_date && $period->copy()->endOfMonth()->lte($asset->depreciation_opening_date->copy()->endOfMonth())) {
+                continue;
+            }
+
             $amount = min($asset->monthlyDepreciation(), $asset->remainingDepreciable());
 
             if ($amount <= 0) {

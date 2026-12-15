@@ -35,7 +35,7 @@ class FixedAsset extends Model
         'company_id', 'created_by', 'account_id', 'bank_account_id', 'branch_id', 'linked_bill_item_id',
         'asset_code', 'name', 'serial_number', 'category', 'fixed_asset_category_id',
         'acquisition_date', 'acquisition_cost', 'salvage_value', 'useful_life_years',
-        'depreciation_method', 'accumulated_depreciation', 'impairment_total', 'post_impairment_monthly', 'status', 'disposed_at', 'disposal_proceeds', 'notes',
+        'depreciation_method', 'accumulated_depreciation', 'depreciation_opening_date', 'impairment_total', 'post_impairment_monthly', 'status', 'disposed_at', 'disposal_proceeds', 'notes',
     ];
 
     protected function casts(): array
@@ -43,6 +43,7 @@ class FixedAsset extends Model
         return [
             'acquisition_date' => 'date',
             'disposed_at' => 'date',
+            'depreciation_opening_date' => 'date',
             'acquisition_cost' => 'decimal:2',
             'salvage_value' => 'decimal:2',
             'accumulated_depreciation' => 'decimal:2',
