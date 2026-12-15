@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\Money;
+
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -68,8 +69,26 @@ class InvoiceItem extends Model
         return $this->belongsTo(Unit::class);
     }
 
+    /**
+     * A client with a fixed VAT treatment (export, exempt, outside VAT) always
+     * sells at 0% and carries the matching ZATCA category and reason code —
+     * unless the line was already given its own tax rate.
+     */
+    private function applyClientVatTreatment(): void
+    {
+        $client = $this->invoice?->client;
+        if (! $client || ! $client->hasFixedVatTreatment() || $this->tax_rate_id) {
+            return;
+        }
+
+        $this->vat_rate = 0;
+        $this->tax_rate_id = TaxRate::forTreatment($client->company_id, $client->vat_treatment, $client->vat_exemption_reason_code, $client->vat_exemption_reason_text)->id;
+    }
+
     public function recalculate(): void
     {
+        $this->applyClientVatTreatment();
+
         $lineSubtotal = $this->quantity * $this->unit_price;
         $companyId = $this->invoice?->company_id;
         $this->vat_amount = Money::roundForCompany($lineSubtotal * ($this->vat_rate / 100), 2, $companyId);

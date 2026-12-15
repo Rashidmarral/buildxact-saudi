@@ -47,6 +47,43 @@
                     </label>
                 </div>
             </div>
+            <div class="sm:col-span-2 rounded-lg border border-slate-100 bg-slate-50 p-4" x-data="{ t: @js(old('vat_treatment', $client->vat_treatment ?: 'standard')) }">
+                <label class="block text-sm font-medium text-slate-700">{{ __('VAT treatment') }}</label>
+                <select name="vat_treatment" x-model="t" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+                    @foreach (\App\Models\Client::VAT_TREATMENTS as $key => $label)
+                        <option value="{{ $key }}">{{ __($label) }}</option>
+                    @endforeach
+                </select>
+                <p class="mt-1 text-xs text-slate-500">{{ __('For export, government, diplomatic or other customers whose invoices never carry 15% VAT. Their invoice lines are set to 0% and carry the ZATCA category and reason below.') }}</p>
+                <div x-show="t === 'zero_rated'" class="mt-3">
+                    <label class="block text-sm font-medium text-slate-700">{{ __('Zero-rated reason') }}</label>
+                    <select name="vat_exemption_reason_code" :disabled="t !== 'zero_rated'" class="mt-1 w-full rounded-lg border border-slate-200 text-sm">
+                        <option value="">{{ __('Choose…') }}</option>
+                        @foreach (\App\Support\Zatca\VatExemptionReason::optionsFor('zero_rated') as $code => $text)
+                            <option value="{{ $code }}" @selected(old('vat_exemption_reason_code', $client->vat_exemption_reason_code) === $code)>{{ $text }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div x-show="t === 'exempt'" class="mt-3">
+                    <label class="block text-sm font-medium text-slate-700">{{ __('Exemption reason') }}</label>
+                    <select name="vat_exemption_reason_code" :disabled="t !== 'exempt'" class="mt-1 w-full rounded-lg border border-slate-200 text-sm">
+                        <option value="">{{ __('Choose…') }}</option>
+                        @foreach (\App\Support\Zatca\VatExemptionReason::optionsFor('exempt') as $code => $text)
+                            <option value="{{ $code }}" @selected(old('vat_exemption_reason_code', $client->vat_exemption_reason_code) === $code)>{{ $text }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div x-show="t === 'not_subject'" class="mt-3">
+                    <label class="block text-sm font-medium text-slate-700">{{ __('Reason (free text)') }}</label>
+                    <input type="text" name="vat_exemption_reason_text" maxlength="255" :disabled="t !== 'not_subject'" value="{{ old('vat_exemption_reason_text', $client->vat_exemption_reason_text) }}" class="mt-1 w-full rounded-lg border border-slate-200 text-sm">
+                </div>
+                @error('vat_exemption_reason_code')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
+                @error('vat_exemption_reason_text')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
+                <div x-show="t !== 'standard'" class="mt-3">
+                    <label class="block text-sm font-medium text-slate-700">{{ __('Exemption certificate / reference number') }}</label>
+                    <input type="text" name="vat_exemption_certificate" maxlength="60" :disabled="t === 'standard'" value="{{ old('vat_exemption_certificate', $client->vat_exemption_certificate) }}" class="mt-1 w-full rounded-lg border border-slate-200 text-sm">
+                </div>
+            </div>
             <div>
                 <label class="block text-sm font-medium text-slate-700">{{ __('Default VAT rate for this client (%)') }}</label>
                 <input type="number" step="0.01" min="0" max="100" name="default_vat_rate" value="{{ old('default_vat_rate', $client->default_vat_rate) }}" placeholder="{{ __('Leave empty to use each item\'s own rate') }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">

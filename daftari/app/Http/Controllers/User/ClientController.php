@@ -371,6 +371,10 @@ class ClientController extends Controller
             'contact_name' => ['nullable', 'string', 'max:255'],
             'is_vat_registered' => ['nullable', 'boolean'],
             'default_vat_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'vat_treatment' => ['nullable', 'in:'.implode(',', array_keys(Client::VAT_TREATMENTS))],
+            'vat_exemption_reason_code' => ['nullable', 'string', 'max:20'],
+            'vat_exemption_reason_text' => ['nullable', 'string', 'max:255'],
+            'vat_exemption_certificate' => ['nullable', 'string', 'max:60'],
             'vat_number' => ['nullable', 'string', new SaudiVatNumber],
             'cr_number' => ['nullable', 'string', new SaudiCrNumber],
             'additional_id_type' => ['nullable', 'in:national_id,iqama,passport,gcc_id'],
@@ -406,6 +410,26 @@ class ClientController extends Controller
         ]);
 
         $data['is_vat_registered'] = $request->boolean('is_vat_registered');
+
+        // A fixed VAT treatment needs the ZATCA reason that goes on every invoice for this client.
+        $treatment = $data['vat_treatment'] ?? null;
+        if (in_array($treatment, [\App\Models\TaxRate::TYPE_ZERO_RATED, \App\Models\TaxRate::TYPE_EXEMPT], true)) {
+            if (empty($data['vat_exemption_reason_code']) || ! \App\Support\Zatca\VatExemptionReason::isValidFor($data['vat_exemption_reason_code'], $treatment)) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['vat_exemption_reason_code' => __('Choose the ZATCA reason that matches this VAT treatment.')]);
+            }
+            $data['vat_exemption_reason_text'] = null;
+        } elseif ($treatment === \App\Models\TaxRate::TYPE_NOT_SUBJECT) {
+            if (blank($data['vat_exemption_reason_text'] ?? null)) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['vat_exemption_reason_text' => __('Enter the reason this client is outside the scope of VAT.')]);
+            }
+            $data['vat_exemption_reason_code'] = 'VATEX-SA-OOS';
+        } else {
+            $data['vat_treatment'] = null;
+            $data['vat_exemption_reason_code'] = $data['vat_exemption_reason_text'] = $data['vat_exemption_certificate'] = null;
+        }
+        if ($treatment && $treatment !== 'standard') {
+            $data['default_vat_rate'] = 0;
+        }
 
         $this->validateRequiredCustomFields(Client::customFieldDefinitions(), $data['custom_fields'] ?? []);
 

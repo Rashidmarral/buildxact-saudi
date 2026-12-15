@@ -115,6 +115,21 @@ class TaxRate extends Model
      * is never empty at signup. Idempotent: safe to call again (e.g. from
      * a backfill command) without creating duplicates.
      */
+    /**
+     * The tax rate a client's fixed VAT treatment maps to (zero-rated, exempt or
+     * outside the scope of VAT with its ZATCA reason), created on first use so
+     * invoice lines can carry the right category and reason code.
+     */
+    public static function forTreatment(int $companyId, string $type, ?string $reasonCode, ?string $reasonText): self
+    {
+        $label = self::TYPES[$type] ?? $type;
+
+        return static::withoutGlobalScopes()->firstOrCreate(
+            ['company_id' => $companyId, 'type' => $type, 'exemption_reason_code' => $reasonCode, 'exemption_reason_text' => $type === self::TYPE_NOT_SUBJECT ? $reasonText : null],
+            ['name' => trim($label.' — '.($reasonCode ?: 'client'), ' —'), 'rate' => 0, 'is_active' => true, 'is_default' => false]
+        );
+    }
+
     public static function seedDefaults(int $companyId): void
     {
         $defaults = [

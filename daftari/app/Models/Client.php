@@ -27,9 +27,22 @@ class Client extends Model
 
     public const OPEN_PIPELINE_STAGES = ['prospect', 'contacted', 'qualified', 'negotiating'];
 
+    public const VAT_TREATMENTS = [
+        'standard' => 'Standard (15% or the line rate)',
+        TaxRate::TYPE_ZERO_RATED => 'Zero-rated (e.g. exports)',
+        TaxRate::TYPE_EXEMPT => 'Exempt',
+        TaxRate::TYPE_NOT_SUBJECT => 'Outside the scope of VAT',
+    ];
+
+    /** True when every sale to this client is zero-rated, exempt or outside VAT. */
+    public function hasFixedVatTreatment(): bool
+    {
+        return in_array($this->vat_treatment, [TaxRate::TYPE_ZERO_RATED, TaxRate::TYPE_EXEMPT, TaxRate::TYPE_NOT_SUBJECT], true);
+    }
+
     protected $fillable = [
         'company_id', 'client_code', 'type', 'name', 'name_ar', 'contact_name',
-        'is_vat_registered', 'default_vat_rate', 'vat_number', 'cr_number', 'additional_id_type',
+        'is_vat_registered', 'default_vat_rate', 'vat_treatment', 'vat_exemption_reason_code', 'vat_exemption_reason_text', 'vat_exemption_certificate', 'vat_number', 'cr_number', 'additional_id_type',
         'additional_id_number', 'initial_balance', 'initial_balance_date', 'payment_terms_days', 'credit_limit', 'price_list_id', 'email', 'phone', 'mobile',
         'street_name', 'building_number', 'district', 'city', 'state', 'country',
         'postal_code', 'additional_number', 'short_address', 'notes',
