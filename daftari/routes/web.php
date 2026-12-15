@@ -904,6 +904,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::get('inventory/valuation', [InventoryController::class, 'valuation'])->name('inventory.valuation');
         Route::post('inventory/snapshot', [InventoryController::class, 'takeSnapshot'])->name('inventory.snapshot');
         Route::get('inventory/slow-moving', [InventoryController::class, 'slowMoving'])->name('inventory.slow-moving');
+        Route::get('inventory/abc', [\App\Http\Controllers\User\InventoryAbcController::class, 'index'])->name('inventory.abc');
         Route::get('inventory/profitability', [InventoryController::class, 'profitability'])->name('inventory.profitability');
     });
 
