@@ -146,16 +146,16 @@ class LedgerPostingIntegrityCreateFlowsTest extends TestCase
     {
         $owner = $this->makeOwner();
         // Less than 2 years of service and a resignation reason yields
-        // zero gratuity under EndOfServiceCalculator — postEndOfServiceSettlement()
-        // is never called, so this must succeed even with no account
-        // mappings seeded at all.
+        // zero gratuity under EndOfServiceCalculator. With unused-leave payout
+        // switched off nothing is posted, so this must succeed even with no
+        // account mappings seeded at all (a leave payout would need them).
         $employee = Employee::create([
             'company_id' => $owner->company_id, 'employee_number' => 'EMP-1', 'full_name' => 'Sara Fahad',
             'hire_date' => now()->subMonths(6), 'basic_salary' => 10000, 'status' => 'active', 'is_saudi' => true,
         ]);
 
         $this->actingAs($owner)->post(route('app.employees.terminate', $employee), [
-            'termination_date' => now()->toDateString(), 'reason' => 'resignation',
+            'termination_date' => now()->toDateString(), 'reason' => 'resignation', 'pay_unused_leave' => '0',
         ])->assertRedirect();
 
         $employee->refresh();
@@ -163,5 +163,6 @@ class LedgerPostingIntegrityCreateFlowsTest extends TestCase
         $settlement = EndOfServiceSettlement::first();
         $this->assertNotNull($settlement);
         $this->assertEqualsWithDelta(0, $settlement->gratuity_amount, 0.01);
+        $this->assertEqualsWithDelta(0, $settlement->leave_amount, 0.01);
     }
 }
