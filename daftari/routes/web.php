@@ -413,6 +413,8 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
 
     Route::middleware('permission:invoices')->group(function () {
         Route::resource('sales-orders', \App\Http\Controllers\User\SalesOrderController::class)->parameters(['sales-orders' => 'salesOrder']);
+        Route::get('sales-orders/{salesOrder}/pdf', [\App\Http\Controllers\User\SalesOrderController::class, 'downloadPdf'])->middleware('throttle:pdf')->name('sales-orders.pdf');
+        Route::post('sales-orders/{salesOrder}/email', [\App\Http\Controllers\User\SalesOrderController::class, 'email'])->middleware('throttle:pdf')->name('sales-orders.email');
         Route::post('sales-orders/{salesOrder}/confirm', [\App\Http\Controllers\User\SalesOrderController::class, 'confirm'])->name('sales-orders.confirm');
         Route::post('sales-orders/{salesOrder}/cancel', [\App\Http\Controllers\User\SalesOrderController::class, 'cancel'])->name('sales-orders.cancel');
         Route::post('sales-orders/{salesOrder}/invoice', [\App\Http\Controllers\User\SalesOrderController::class, 'invoice'])->name('sales-orders.invoice');
@@ -461,18 +463,21 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::resource('credit-notes', CreditNoteController::class)->only(['index', 'create', 'store', 'show']);
         Route::post('credit-notes/{creditNote}/void', [CreditNoteController::class, 'void'])->name('credit-notes.void');
         Route::get('credit-notes/{creditNote}/xml', [CreditNoteController::class, 'downloadXml'])->name('credit-notes.xml');
+        Route::post('credit-notes/{creditNote}/email', [CreditNoteController::class, 'email'])->middleware('throttle:pdf')->name('credit-notes.email');
         Route::get('credit-notes/{creditNote}/pdf', [CreditNoteController::class, 'downloadPdf'])->middleware('throttle:pdf')->name('credit-notes.pdf');
 
         Route::get('debit-notes/eligible-invoices', [DebitNoteController::class, 'eligibleInvoices'])->name('debit-notes.eligible-invoices');
         Route::resource('debit-notes', DebitNoteController::class)->only(['index', 'create', 'store', 'show']);
         Route::post('debit-notes/{debitNote}/void', [DebitNoteController::class, 'void'])->name('debit-notes.void');
         Route::get('debit-notes/{debitNote}/xml', [DebitNoteController::class, 'downloadXml'])->name('debit-notes.xml');
+        Route::post('debit-notes/{debitNote}/email', [DebitNoteController::class, 'email'])->middleware('throttle:pdf')->name('debit-notes.email');
         Route::get('debit-notes/{debitNote}/pdf', [DebitNoteController::class, 'downloadPdf'])->middleware('throttle:pdf')->name('debit-notes.pdf');
 
         Route::get('delivery-notes/select-invoice', [DeliveryNoteController::class, 'selectInvoice'])->name('delivery-notes.select-invoice');
         Route::get('delivery-notes/eligible-invoices', [DeliveryNoteController::class, 'eligibleInvoices'])->name('delivery-notes.eligible-invoices');
         Route::resource('delivery-notes', DeliveryNoteController::class)->only(['index', 'create', 'store', 'show']);
         Route::post('delivery-notes/{deliveryNote}/cancel', [DeliveryNoteController::class, 'cancel'])->name('delivery-notes.cancel');
+        Route::post('delivery-notes/{deliveryNote}/email', [DeliveryNoteController::class, 'email'])->middleware('throttle:pdf')->name('delivery-notes.email');
         Route::get('delivery-notes/{deliveryNote}/pdf', [DeliveryNoteController::class, 'downloadPdf'])->middleware('throttle:pdf')->name('delivery-notes.pdf');
 
         Route::middleware('feature:recurring_invoices')->group(function () {

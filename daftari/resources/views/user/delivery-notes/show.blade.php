@@ -19,6 +19,12 @@
                 <button type="submit" class="rounded-lg border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 hover:border-red-300">{{ __('Cancel delivery note') }}</button>
             </form>
         @endif
+        @if ($deliveryNote->status !== 'cancelled')
+            <form method="POST" action="{{ route('app.delivery-notes.email', $deliveryNote) }}" data-confirm="{{ __('Email this document to the client?') }}">
+                @csrf
+                <button type="submit" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ $deliveryNote->emailed_at ? __('Email again') : __('Email to client') }}</button>
+            </form>
+        @endif
         <a href="{{ route('app.delivery-notes.pdf', $deliveryNote) }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Download PDF') }}</a>
         <button onclick="window.print()" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Print / PDF') }}</button>
     </div>

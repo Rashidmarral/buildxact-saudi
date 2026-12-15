@@ -23,13 +23,14 @@ class CreditNote extends Model
     protected $fillable = [
         'company_id', 'invoice_id', 'client_id', 'branch_id', 'created_by',
         'credit_note_number', 'issue_date', 'reason', 'reason_type', 'status',
-        'subtotal', 'vat_total', 'total', 'currency', 'exchange_rate', 'qr_code', 'stock_returned', 'stock_return_cost', 'stock_warehouse_id',
+        'subtotal', 'vat_total', 'total', 'currency', 'exchange_rate', 'qr_code', 'stock_returned', 'stock_return_cost', 'stock_warehouse_id', 'emailed_at', 'emailed_to',
     ];
 
     protected function casts(): array
     {
         return [
             'issue_date' => 'date',
+            'emailed_at' => 'datetime',
             'stock_returned' => 'boolean',
             'stock_return_cost' => 'decimal:2',
         ];

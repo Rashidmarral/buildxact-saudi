@@ -20,13 +20,14 @@ class DeliveryNote extends Model
     protected $fillable = [
         'company_id', 'client_id', 'invoice_id', 'branch_id', 'created_by',
         'delivery_note_number', 'status', 'issue_date',
-        'driver_name', 'vehicle_number', 'received_by_name', 'notes', 'cancellation_reason',
+        'driver_name', 'vehicle_number', 'received_by_name', 'notes', 'cancellation_reason', 'emailed_at', 'emailed_to',
     ];
 
     protected function casts(): array
     {
         return [
             'issue_date' => 'date',
+            'emailed_at' => 'datetime',
         ];
     }
 

@@ -18,12 +18,40 @@ class SalesOrder extends Model
 
     protected $fillable = [
         'company_id', 'client_id', 'quotation_id', 'created_by', 'order_number', 'order_date', 'expected_date',
-        'status', 'currency', 'customer_po', 'subtotal', 'vat_total', 'total', 'notes',
+        'status', 'currency', 'customer_po', 'subtotal', 'vat_total', 'total', 'notes', 'emailed_at', 'emailed_to',
     ];
 
     protected function casts(): array
     {
-        return ['order_date' => 'date', 'expected_date' => 'date', 'subtotal' => 'decimal:2', 'vat_total' => 'decimal:2', 'total' => 'decimal:2'];
+        return ['order_date' => 'date', 'emailed_at' => 'datetime', 'expected_date' => 'date', 'subtotal' => 'decimal:2', 'vat_total' => 'decimal:2', 'total' => 'decimal:2'];
+    }
+
+    public function pdfData(): array
+    {
+        $this->loadMissing('items', 'client');
+
+        $doc = [
+            'type_label' => __('Sales Order'),
+            'type_label_ar' => 'أمر بيع',
+            'number' => $this->order_number,
+            'date_label' => __('Order date'),
+            'date' => $this->order_date,
+            'date2_label' => __('Expected delivery'),
+            'date2_label_ar' => 'التسليم المتوقع',
+            'date2' => $this->expected_date,
+            'ref_no' => $this->customer_po,
+            'party_label' => __('To'),
+            'party_label_ar' => 'العميل',
+            'party' => $this->client,
+            'lines' => $this->items,
+            'subtotal' => $this->subtotal,
+            'line_discount_total' => round((float) $this->items->sum(fn ($item) => $item->lineDiscountTotal()), 2),
+            'vat_total' => $this->vat_total,
+            'total' => $this->total,
+            'notes' => $this->notes,
+        ];
+
+        return ['doc' => $doc, 'company' => $this->company, 'template' => $this->company->defaultTemplateFor('invoice')];
     }
 
     public function getRouteKeyName(): string

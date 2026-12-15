@@ -27,6 +27,7 @@ use Illuminate\Validation\Rule;
 class DebitNoteController extends Controller
 {
     use ResolvesPerPage;
+    use \App\Http\Controllers\User\Concerns\EmailsClientDocuments;
 
     private const ELIGIBLE_STATUSES = ['sent', 'partially_paid', 'paid', 'overdue'];
 
@@ -168,7 +169,7 @@ class DebitNoteController extends Controller
         return view('user.debit-notes.show', compact('debitNote', 'template'));
     }
 
-    public function downloadPdf(DebitNote $debitNote, MpdfRenderer $renderer)
+    public function pdfBinary(DebitNote $debitNote, MpdfRenderer $renderer): string
     {
         $debitNote->load('items', 'client', 'invoice');
 
@@ -201,10 +202,32 @@ class DebitNoteController extends Controller
             'template' => $debitNote->company->defaultTemplateFor('invoice'),
         ]);
 
+        return $pdf;
+    }
+
+    public function downloadPdf(DebitNote $debitNote, MpdfRenderer $renderer)
+    {
+        $pdf = $this->pdfBinary($debitNote, $renderer);
+
         return response($pdf, 200, [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'attachment; filename="'.$debitNote->debit_note_number.'.pdf"',
         ]);
+    }
+
+    public function email(DebitNote $debitNote, MpdfRenderer $renderer)
+    {
+        if ($debitNote->status === 'void') {
+            return back()->withErrors(['email' => __('A voided debit note cannot be emailed.')]);
+        }
+
+        $debitNote->load('items', 'client', 'invoice');
+
+        return $this->emailToClient($debitNote, __('Debit Note'), $debitNote->debit_note_number, $this->pdfBinary($debitNote, $renderer), [
+            __('Issued') => $debitNote->issue_date->format('Y-m-d'),
+            __('Against invoice') => $debitNote->invoice?->invoice_number ?? '—',
+            __('Total') => \App\Support\Money::format($debitNote->total),
+        ], 'debit_note.email');
     }
 
     public function downloadXml(DebitNote $debitNote)

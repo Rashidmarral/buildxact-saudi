@@ -20,6 +20,7 @@ use Illuminate\Validation\Rule;
 class CreditNoteController extends Controller
 {
     use ResolvesPerPage;
+    use \App\Http\Controllers\User\Concerns\EmailsClientDocuments;
 
     private const ELIGIBLE_STATUSES = ['sent', 'partially_paid', 'paid', 'overdue'];
 
@@ -264,7 +265,7 @@ class CreditNoteController extends Controller
         return view('user.credit-notes.show', compact('creditNote', 'template'));
     }
 
-    public function downloadPdf(CreditNote $creditNote, MpdfRenderer $renderer)
+    public function pdfBinary(CreditNote $creditNote, MpdfRenderer $renderer): string
     {
         $creditNote->load('items', 'client', 'invoice');
 
@@ -297,10 +298,32 @@ class CreditNoteController extends Controller
             'template' => $creditNote->company->defaultTemplateFor('invoice'),
         ]);
 
+        return $pdf;
+    }
+
+    public function downloadPdf(CreditNote $creditNote, MpdfRenderer $renderer)
+    {
+        $pdf = $this->pdfBinary($creditNote, $renderer);
+
         return response($pdf, 200, [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'attachment; filename="'.$creditNote->credit_note_number.'.pdf"',
         ]);
+    }
+
+    public function email(CreditNote $creditNote, MpdfRenderer $renderer)
+    {
+        if ($creditNote->status === 'void') {
+            return back()->withErrors(['email' => __('A voided credit note cannot be emailed.')]);
+        }
+
+        $creditNote->load('items', 'client', 'invoice');
+
+        return $this->emailToClient($creditNote, __('Credit Note'), $creditNote->credit_note_number, $this->pdfBinary($creditNote, $renderer), [
+            __('Issued') => $creditNote->issue_date->format('Y-m-d'),
+            __('Against invoice') => $creditNote->invoice?->invoice_number ?? '—',
+            __('Total') => \App\Support\Money::format($creditNote->total),
+        ], 'credit_note.email');
     }
 
     public function downloadXml(CreditNote $creditNote)

@@ -16,6 +16,11 @@ class SalesOrderItem extends Model
         return $this->belongsTo(SalesOrder::class);
     }
 
+    public function unit(): BelongsTo
+    {
+        return $this->belongsTo(Unit::class);
+    }
+
     public function item(): BelongsTo
     {
         return $this->belongsTo(Item::class);

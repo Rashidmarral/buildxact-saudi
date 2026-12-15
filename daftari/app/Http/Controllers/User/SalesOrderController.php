@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\User;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\User\Concerns\EmailsClientDocuments;
+use App\Services\MpdfRenderer;
 use App\Models\AuditLog;
 use App\Models\Client;
 use App\Models\Invoice;
@@ -16,6 +18,8 @@ use Illuminate\Validation\Rule;
 
 class SalesOrderController extends Controller
 {
+    use EmailsClientDocuments;
+
     public function index(Request $request)
     {
         $orders = SalesOrder::with('client', 'items')->latest('order_date')->latest('id')
@@ -79,6 +83,27 @@ class SalesOrderController extends Controller
         });
 
         return redirect()->route('app.sales-orders.show', $salesOrder)->with('status', __('Sales order updated.'));
+    }
+
+    public function downloadPdf(SalesOrder $salesOrder, MpdfRenderer $renderer)
+    {
+        $pdf = $renderer->render('documents.print.pdf', $salesOrder->pdfData());
+
+        return response($pdf, 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'attachment; filename="'.$salesOrder->order_number.'.pdf"']);
+    }
+
+    public function email(SalesOrder $salesOrder, MpdfRenderer $renderer)
+    {
+        if (in_array($salesOrder->status, ['draft', 'cancelled'], true)) {
+            return back()->withErrors(['email' => __('Only a confirmed sales order can be emailed to the client.')]);
+        }
+
+        $salesOrder->load('items', 'client');
+
+        return $this->emailToClient($salesOrder, __('Sales Order'), $salesOrder->order_number, $renderer->render('documents.print.pdf', $salesOrder->pdfData()), [
+            __('Order date') => $salesOrder->order_date->format('Y-m-d'),
+            __('Total') => \App\Support\Money::format($salesOrder->total),
+        ], 'sales_order.email');
     }
 
     public function confirm(SalesOrder $salesOrder)

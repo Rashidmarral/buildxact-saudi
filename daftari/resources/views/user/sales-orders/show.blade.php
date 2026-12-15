@@ -10,6 +10,10 @@
     <div><h1 class="text-xl font-semibold text-slate-900">{{ $order->order_number }}</h1>
         <p class="text-sm text-slate-500">{{ $order->client->name }} · {{ $order->order_date->format('Y-m-d') }}@if ($order->customer_po) · PO {{ $order->customer_po }}@endif · <span class="font-medium">{{ __(ucfirst(str_replace('_', ' ', $state))) }}</span></p></div>
     <div class="flex gap-2">
+        <a href="{{ route('app.sales-orders.pdf', $order) }}" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold">{{ __('Download PDF') }}</a>
+        @if (! in_array($order->status, ['draft', 'cancelled']))
+            <form method="POST" action="{{ route('app.sales-orders.email', $order) }}" data-confirm="{{ __('Email this document to the client?') }}">@csrf<button class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold">{{ $order->emailed_at ? __('Email again') : __('Email to client') }}</button></form>
+        @endif
         @if ($order->status === 'draft')
             <a href="{{ route('app.sales-orders.edit', $order) }}" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold">{{ __('Edit') }}</a>
             <form method="POST" action="{{ route('app.sales-orders.confirm', $order) }}">@csrf<button class="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white">{{ __('Confirm order') }}</button></form>

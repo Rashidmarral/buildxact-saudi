@@ -28,6 +28,12 @@
         @if ($debitNote->isZatcaSynced())
             <a href="{{ route('app.debit-notes.xml', $debitNote) }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Download XML') }}</a>
         @endif
+        @if ($debitNote->status !== 'void')
+            <form method="POST" action="{{ route('app.debit-notes.email', $debitNote) }}" data-confirm="{{ __('Email this document to the client?') }}">
+                @csrf
+                <button type="submit" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ $debitNote->emailed_at ? __('Email again') : __('Email to client') }}</button>
+            </form>
+        @endif
         <a href="{{ route('app.debit-notes.pdf', $debitNote) }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Download PDF') }}</a>
         <button onclick="window.print()" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Print / PDF') }}</button>
     </div>

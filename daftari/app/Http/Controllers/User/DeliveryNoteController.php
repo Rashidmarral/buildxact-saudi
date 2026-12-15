@@ -27,6 +27,7 @@ use RuntimeException;
 class DeliveryNoteController extends Controller
 {
     use ResolvesPerPage;
+    use \App\Http\Controllers\User\Concerns\EmailsClientDocuments;
 
     public function index(Request $request)
     {
@@ -162,7 +163,7 @@ class DeliveryNoteController extends Controller
         return view('user.delivery-notes.show', compact('deliveryNote', 'template'));
     }
 
-    public function downloadPdf(DeliveryNote $deliveryNote, MpdfRenderer $renderer)
+    public function pdfBinary(DeliveryNote $deliveryNote, MpdfRenderer $renderer): string
     {
         $deliveryNote->load('items.item', 'items.unit', 'client', 'invoice', 'creator');
 
@@ -171,6 +172,27 @@ class DeliveryNoteController extends Controller
             'deliveryNote' => $deliveryNote,
             'template' => $deliveryNote->company->defaultTemplateFor('invoice'),
         ]);
+
+        return $pdf;
+    }
+
+    public function email(DeliveryNote $deliveryNote, MpdfRenderer $renderer)
+    {
+        if ($deliveryNote->status === 'cancelled') {
+            return back()->withErrors(['email' => __('A cancelled delivery note cannot be emailed.')]);
+        }
+
+        $deliveryNote->load('items.item', 'items.unit', 'client', 'invoice', 'creator');
+
+        return $this->emailToClient($deliveryNote, __('Delivery Note'), $deliveryNote->delivery_note_number, $this->pdfBinary($deliveryNote, $renderer), [
+            __('Issued') => $deliveryNote->issue_date->format('Y-m-d'),
+            __('Invoice') => $deliveryNote->invoice?->invoice_number ?? '—',
+        ], 'delivery_note.email');
+    }
+
+    public function downloadPdf(DeliveryNote $deliveryNote, MpdfRenderer $renderer)
+    {
+        $pdf = $this->pdfBinary($deliveryNote, $renderer);
 
         return response($pdf, 200, [
             'Content-Type' => 'application/pdf',

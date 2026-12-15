@@ -23,13 +23,14 @@ class DebitNote extends Model
     protected $fillable = [
         'company_id', 'invoice_id', 'client_id', 'branch_id', 'created_by',
         'debit_note_number', 'issue_date', 'reason', 'reason_type', 'status',
-        'subtotal', 'vat_total', 'total', 'currency', 'exchange_rate', 'qr_code',
+        'subtotal', 'vat_total', 'total', 'currency', 'exchange_rate', 'qr_code', 'emailed_at', 'emailed_to',
     ];
 
     protected function casts(): array
     {
         return [
             'issue_date' => 'date',
+            'emailed_at' => 'datetime',
         ];
     }
 
