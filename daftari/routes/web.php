@@ -772,6 +772,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::post('payment-runs', [\App\Http\Controllers\User\PaymentRunController::class, 'store'])->name('payment-runs.store');
         Route::get('payment-vouchers/summary/pdf', [PaymentVoucherController::class, 'summaryPdf'])->middleware('throttle:pdf')->name('payment-vouchers.summary-pdf');
         Route::resource('payment-vouchers', PaymentVoucherController::class)->only(['index', 'create', 'store', 'show', 'edit', 'update', 'destroy']);
+        Route::post('payment-vouchers/{paymentVoucher}/email-advice', [PaymentVoucherController::class, 'emailAdvice'])->middleware('throttle:pdf')->name('payment-vouchers.email-advice');
         Route::post('payment-vouchers/{paymentVoucher}/approve', [PaymentVoucherController::class, 'approvePending'])->name('payment-vouchers.approve');
         Route::post('payment-vouchers/{paymentVoucher}/reject', [PaymentVoucherController::class, 'rejectPending'])->name('payment-vouchers.reject');
         Route::post('payment-vouchers/{paymentVoucher}/void', [PaymentVoucherController::class, 'void'])->name('payment-vouchers.void');

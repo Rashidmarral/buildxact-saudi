@@ -382,6 +382,28 @@ class PaymentVoucherController extends Controller
         return redirect()->route('app.payment-vouchers.show', $paymentVoucher)->with('status', __('Payment voucher rejected.'));
     }
 
+    /** Tells a supplier what was paid: amount, date, method, reference, and the bills it settled. */
+    public function emailAdvice(PaymentVoucher $paymentVoucher, \App\Services\CompanyMailService $mailService)
+    {
+        if ($paymentVoucher->status !== 'issued') {
+            return back()->withErrors(['email' => __('Only an issued payment voucher can be advised to the supplier.')]);
+        }
+
+        $recipient = $paymentVoucher->supplier?->email ?: $paymentVoucher->party_email;
+        if (! $recipient) {
+            return back()->withErrors(['email' => __('There is no email address for this payee. Add one on the supplier record or the voucher first.')]);
+        }
+
+        $paymentVoucher->load('bill', 'billPaymentAllocations.bill', 'supplier', 'bankAccount');
+        $mailService->applyFor($paymentVoucher->company);
+        \Illuminate\Support\Facades\Mail::to($recipient)->send(new \App\Mail\PaymentAdviceMail($paymentVoucher));
+
+        $paymentVoucher->update(['advice_emailed_at' => now(), 'advice_emailed_to' => $recipient]);
+        \App\Models\AuditLog::record('payment_voucher.advice', $paymentVoucher, __('Emailed payment advice :number to :email', ['number' => $paymentVoucher->voucher_number, 'email' => $recipient]));
+
+        return back()->with('status', __('Payment advice emailed to :email.', ['email' => $recipient]));
+    }
+
     public function show(PaymentVoucher $paymentVoucher)
     {
         $paymentVoucher->load('bankAccount', 'expense', 'bill.items', 'client', 'supplier', 'counterAccount', 'project', 'attachments', 'lines.account');

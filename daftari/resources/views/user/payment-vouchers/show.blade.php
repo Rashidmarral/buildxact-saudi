@@ -36,6 +36,12 @@
                 <button type="submit" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">{{ __('Mark cheque cleared') }}</button>
             </form>
         @endif
+        @if ($voucher->status === 'issued' && ($voucher->supplier_id || $voucher->party_email))
+            <form method="POST" action="{{ route('app.payment-vouchers.email-advice', $voucher) }}" data-confirm="{{ __('Email a payment advice to the payee?') }}">
+                @csrf
+                <button type="submit" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ $voucher->advice_emailed_at ? __('Email advice again') : __('Email payment advice') }}</button>
+            </form>
+        @endif
         @if ($voucher->status === 'issued' && ! $voucher->cheque_cleared_at)
             <a href="{{ route('app.payment-vouchers.edit', $voucher) }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Edit') }}</a>
             <form method="POST" action="{{ route('app.payment-vouchers.void', $voucher) }}" data-confirm="{{ __('Void this payment voucher? This reverses any linked bill payment.') }}">

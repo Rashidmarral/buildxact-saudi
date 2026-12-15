@@ -38,6 +38,7 @@ class PurchaseOrderEmailTest extends TestCase
         $this->actingAs($owner)->post(route('app.purchase-orders.email', $po))->assertSessionHas('status');
 
         Mail::assertQueued(PurchaseOrderMail::class, fn ($m) => $m->hasTo('vendor@example.com') && count($m->attachments()) === 1);
+        $this->assertStringContainsString('PO-1', (new PurchaseOrderMail($po, '%PDF'))->render());
         $po->refresh();
         $this->assertSame('vendor@example.com', $po->emailed_to);
         $this->assertNotNull($po->emailed_at);
