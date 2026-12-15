@@ -1151,6 +1151,9 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
     });
 
     Route::get('salespersons/commission', [\App\Http\Controllers\User\SalesCommissionController::class, 'index'])->middleware('permission:salespersons')->name('salespersons.commission');
+    Route::get('salespersons/targets', [\App\Http\Controllers\User\SalesTargetController::class, 'index'])->middleware('permission:salespersons')->name('salespersons.targets');
+    Route::get('salespersons/targets/edit', [\App\Http\Controllers\User\SalesTargetController::class, 'edit'])->middleware('permission:salespersons')->name('salespersons.targets.edit');
+    Route::post('salespersons/targets', [\App\Http\Controllers\User\SalesTargetController::class, 'save'])->middleware('permission:salespersons')->name('salespersons.targets.save');
     Route::resource('salespersons', SalespersonController::class)->except(['show'])->middleware('permission:salespersons');
 
     Route::resource('projects', ProjectController::class)->middleware('permission:projects');
