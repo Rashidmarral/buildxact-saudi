@@ -88,6 +88,11 @@ class FixedAsset extends Model
         return $this->belongsTo(BankAccount::class);
     }
 
+    public function transfers(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(FixedAssetTransfer::class)->orderByDesc('transferred_at')->orderByDesc('id');
+    }
+
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class);

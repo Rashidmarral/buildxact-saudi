@@ -141,6 +141,30 @@
 
         @if ($asset->status === 'active')
             <div class="bg-white rounded-xl border border-slate-100 p-6">
+                <h2 class="text-sm font-semibold text-slate-900 mb-1">{{ __('Transfer to another branch') }}</h2>
+                <p class="text-xs text-slate-400 mb-3">{{ __('Moves the asset to another branch and keeps the history below. Entries already posted are not re-allocated.') }}</p>
+                @error('transfer')<p class="text-xs text-red-600 mb-2">{{ $message }}</p>@enderror
+                <form method="POST" action="{{ route('app.fixed-assets.transfer', $asset) }}" data-confirm="{{ __('Transfer this asset?') }}" class="space-y-3">
+                    @csrf
+                    <select name="to_branch_id" required class="w-full rounded-lg border border-slate-200 text-sm">
+                        <option value="">{{ __('Choose branch…') }}</option>
+                        @foreach ($branches as $branch)
+                            @if ($branch->id !== $asset->branch_id)<option value="{{ $branch->id }}">{{ $branch->name }}</option>@endif
+                        @endforeach
+                    </select>
+                    <input type="date" name="transferred_at" value="{{ now()->toDateString() }}" max="{{ now()->toDateString() }}" required class="w-full rounded-lg border border-slate-200 text-sm">
+                    <input type="text" name="reason" maxlength="200" placeholder="{{ __('Reason (optional)') }}" class="w-full rounded-lg border border-slate-200 text-sm">
+                    <button class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">{{ __('Transfer') }}</button>
+                </form>
+                @if ($asset->transfers->isNotEmpty())
+                    <ul class="mt-4 space-y-1 text-xs text-slate-500">
+                        @foreach ($asset->transfers as $t)
+                            <li>{{ $t->transferred_at->format('Y-m-d') }} — {{ $t->fromBranch?->name ?? __('No branch') }} → {{ $t->toBranch?->name }}@if ($t->reason) ({{ $t->reason }})@endif</li>
+                        @endforeach
+                    </ul>
+                @endif
+            </div>
+            <div class="bg-white rounded-xl border border-slate-100 p-6">
                 <h2 class="text-sm font-semibold text-slate-900 mb-1">{{ __('Write down (impairment)') }}</h2>
                 <p class="text-xs text-slate-400 mb-3">{{ __('Reduce the carrying value for damage or lost value without disposing of the asset. Depreciation continues on what is left.') }}@if ((float) $asset->impairment_total > 0) {{ __('Written down so far: :amount.', ['amount' => \App\Support\Money::format($asset->impairment_total)]) }}@endif</p>
                 @error('impairment')<p class="text-xs text-red-600 mb-2">{{ $message }}</p>@enderror

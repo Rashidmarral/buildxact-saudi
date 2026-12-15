@@ -12,6 +12,7 @@ use App\Models\AuditLog;
 use App\Models\BankAccount;
 use App\Models\BillItem;
 use App\Models\Branch;
+use App\Models\FixedAssetTransfer;
 use App\Models\FixedAsset;
 use App\Models\FixedAssetCategory;
 use App\Models\JournalEntry;
@@ -20,6 +21,7 @@ use App\Services\Accounting\FixedAssetLifecycleService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class FixedAssetController extends Controller
@@ -166,7 +168,7 @@ class FixedAssetController extends Controller
 
     public function show(FixedAsset $fixedAsset)
     {
-        $fixedAsset->load('fixedAssetCategory', 'branch', 'attachments');
+        $fixedAsset->load('fixedAssetCategory', 'branch', 'attachments', 'transfers.fromBranch', 'transfers.toBranch');
 
         $depreciationEntries = JournalEntry::where('company_id', $fixedAsset->company_id)
             ->where('source_type', 'fixed_asset_depreciation')
@@ -174,7 +176,7 @@ class FixedAssetController extends Controller
             ->orderByDesc('entry_date')
             ->get();
 
-        return view('user.fixed-assets.show', ['asset' => $fixedAsset, 'depreciationEntries' => $depreciationEntries]);
+        return view('user.fixed-assets.show', ['asset' => $fixedAsset, 'depreciationEntries' => $depreciationEntries, 'branches' => Branch::orderBy('name')->get()]);
     }
 
     public function runDepreciation(AssetDepreciationService $service)
@@ -204,6 +206,40 @@ class FixedAssetController extends Controller
         AuditLog::record('fixed_asset.dispose', $fixedAsset, __('Disposed fixed asset :code', ['code' => $fixedAsset->asset_code]));
 
         return redirect()->route('app.fixed-assets.show', $fixedAsset)->with('status', __('Asset marked as disposed.'));
+    }
+
+    /**
+     * Moves an asset to another branch and keeps the history. It changes which
+     * branch the asset belongs to (register, filters, labels); journals already
+     * posted — and the depreciation still to post — are not re-allocated.
+     */
+    public function transfer(Request $request, FixedAsset $fixedAsset)
+    {
+        abort_unless($fixedAsset->status === 'active', 404);
+
+        $companyId = Auth::user()->company_id;
+        $data = $request->validate([
+            'to_branch_id' => ['required', Rule::exists('branches', 'id')->where('company_id', $companyId)],
+            'transferred_at' => ['required', 'date', 'before_or_equal:today'],
+            'reason' => ['nullable', 'string', 'max:200'],
+        ]);
+
+        if ((int) $data['to_branch_id'] === (int) $fixedAsset->branch_id) {
+            return back()->withErrors(['transfer' => __('The asset is already in that branch.')])->withInput();
+        }
+
+        $from = $fixedAsset->branch_id;
+        DB::transaction(function () use ($fixedAsset, $data, $from) {
+            FixedAssetTransfer::create([
+                'company_id' => $fixedAsset->company_id, 'fixed_asset_id' => $fixedAsset->id, 'from_branch_id' => $from,
+                'to_branch_id' => $data['to_branch_id'], 'transferred_at' => $data['transferred_at'], 'reason' => $data['reason'] ?? null, 'created_by' => Auth::id(),
+            ]);
+            $fixedAsset->update(['branch_id' => $data['to_branch_id']]);
+        });
+
+        AuditLog::record('fixed_asset.transfer', $fixedAsset, __('Transferred fixed asset :code to another branch', ['code' => $fixedAsset->asset_code]));
+
+        return redirect()->route('app.fixed-assets.show', $fixedAsset)->with('status', __('Asset transferred.'));
     }
 
     public function impair(Request $request, FixedAsset $fixedAsset, FixedAssetLifecycleService $lifecycle)
