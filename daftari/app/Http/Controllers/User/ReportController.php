@@ -1487,6 +1487,38 @@ class ReportController extends Controller
         ]);
     }
 
+    /**
+     * Per-supplier proof of tax withheld for a period — what the supplier asks for
+     * to claim credit and what the company keeps to show the ZATCA payment. The
+     * reference is derived from supplier + period, so the same certificate always
+     * carries the same number.
+     */
+    public function whtCertificate(Request $request, Supplier $supplier)
+    {
+        $company = Auth::user()->company;
+        $period = $this->resolvePeriod($request);
+
+        $vouchers = PaymentVoucher::with('bill.whtRate')
+            ->where('wht_amount', '>', 0)
+            ->where('status', '!=', 'void')
+            ->whereHas('bill', fn ($q) => $q->where('supplier_id', $supplier->id))
+            ->whereBetween('date', [$period['from'], $period['to']])
+            ->orderBy('date')
+            ->get();
+
+        abort_if($vouchers->isEmpty(), 404, __('No tax was withheld from this supplier in the selected period.'));
+
+        $reference = sprintf('WHTC-%d-%s-%s', $supplier->id, $period['from']->format('Ymd'), $period['to']->format('Ymd'));
+
+        $pdf = app(MpdfRenderer::class)->render('user.reports.pdf.wht-certificate', [
+            'company' => $company, 'supplier' => $supplier, 'period' => $period, 'vouchers' => $vouchers,
+            'total' => (float) $vouchers->sum('wht_amount'), 'reference' => $reference,
+            'template' => $company->defaultTemplateFor('wht_return'),
+        ]);
+
+        return response($pdf, 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'attachment; filename="'.$reference.'.pdf"']);
+    }
+
     public function cashFlow(Request $request)
     {
         $company = Auth::user()->company;

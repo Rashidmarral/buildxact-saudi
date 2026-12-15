@@ -37,7 +37,12 @@
             @forelse ($vouchers as $voucher)
                 <tr class="border-b border-slate-50 last:border-0">
                     <td class="px-5 py-3 text-slate-500">{{ $voucher->date->format('Y-m-d') }}</td>
-                    <td class="px-5 py-3">{{ $voucher->bill?->supplier?->name ?? '—' }}</td>
+                    <td class="px-5 py-3">
+                        {{ $voucher->bill?->supplier?->name ?? '—' }}
+                        @if ($voucher->bill?->supplier)
+                            <a href="{{ route('app.reports.wht-certificate', array_merge(request()->query(), ['supplier' => $voucher->bill->supplier->id])) }}" class="ms-2 text-xs text-primary-600 hover:underline">{{ __('Certificate') }}</a>
+                        @endif
+                    </td>
                     <td class="px-5 py-3">{{ $voucher->bill?->bill_number ?? '—' }}</td>
                     <td class="px-5 py-3">{{ $voucher->bill?->whtRate?->name ?? '—' }}</td>
                     <td class="px-5 py-3 text-end">{{ number_format((float) ($voucher->bill?->whtRate?->rate ?? 0), 2) }}%</td>

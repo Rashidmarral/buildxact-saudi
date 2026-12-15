@@ -585,6 +585,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::get('aging-details', [ReportController::class, 'agingDetails'])->name('aging-details');
         Route::get('employee-advances', [ReportController::class, 'employeeAdvances'])->name('employee-advances');
         Route::get('withholding-tax', [ReportController::class, 'whtReturn'])->name('wht-return');
+        Route::get('withholding-tax/certificate/{supplier}', [ReportController::class, 'whtCertificate'])->name('wht-certificate');
     });
 
     Route::middleware('permission:reports')->prefix('consolidation')->name('consolidation.')->group(function () {
