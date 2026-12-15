@@ -159,6 +159,18 @@
         </div>
     </div>
 
+    <div class="bg-white rounded-xl border border-slate-100 p-6 space-y-2">
+        <h2 class="text-sm font-semibold text-slate-900">{{ __('Automatic issuing') }}</h2>
+        <input type="hidden" name="auto_issue" value="0">
+        <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="auto_issue" value="1" class="rounded border-slate-300" @checked(old('auto_issue', $recurringInvoice->auto_issue))> {{ __('Issue each invoice automatically instead of leaving it as a draft') }}</label>
+        <input type="hidden" name="auto_email" value="0">
+        <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="auto_email" value="1" class="rounded border-slate-300" @checked(old('auto_email', $recurringInvoice->auto_email))> {{ __('Also email it to the client') }}</label>
+        <p class="text-xs text-slate-500">{{ __('Issuing posts the invoice to the ledger (and queues it for ZATCA). Invoices that need approval, belong to a client on credit hold, need a cost center, or fall in a locked period stay drafts and you are notified.') }}</p>
+        @if ($recurringInvoice->last_auto_issue_note)
+            <p class="text-xs font-medium text-amber-700">{{ __('Last run') }}: {{ $recurringInvoice->last_auto_issue_note }}</p>
+        @endif
+    </div>
+
     <div class="bg-white rounded-xl border border-slate-100 p-6">
         <label class="block text-sm font-medium text-slate-700">{{ __('Notes') }}</label>
         @if (auth()->user()->company->customer_po_enabled)

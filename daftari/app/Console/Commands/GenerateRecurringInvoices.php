@@ -9,7 +9,7 @@ class GenerateRecurringInvoices extends Command
 {
     protected $signature = 'invoices:generate-recurring';
 
-    protected $description = 'Generate a draft invoice for every active recurring invoice whose next run date has arrived';
+    protected $description = 'Generate an invoice for every active recurring invoice whose next run date has arrived (a draft, or issued and emailed for schedules that opted in)';
 
     public function handle(): int
     {
@@ -30,7 +30,12 @@ class GenerateRecurringInvoices extends Command
                 && $recurringInvoice->company->hasFeature('recurring_invoices'));
 
         foreach ($due as $recurringInvoice) {
-            $recurringInvoice->generateInvoice();
+            $invoice = $recurringInvoice->generateInvoice();
+
+            if ($recurringInvoice->auto_issue) {
+                // Opt-in per schedule. Never throws: whatever needs a person stays a draft.
+                app(\App\Services\RecurringInvoiceAutoIssuer::class)->handle($recurringInvoice->fresh(), $invoice);
+            }
         }
 
         $this->info("Generated {$due->count()} invoice(s) from recurring invoices.");

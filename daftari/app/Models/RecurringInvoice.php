@@ -16,7 +16,7 @@ class RecurringInvoice extends Model
     protected $fillable = [
         'company_id', 'client_id', 'branch_id', 'salesperson_id', 'project_id', 'bank_account_id', 'created_by',
         'title', 'type', 'frequency', 'due_days', 'start_date', 'next_run_date', 'end_date', 'status',
-        'discount_total', 'discount_type', 'discount_value', 'retention_rate', 'notes', 'customer_po', 'last_generated_at', 'generated_count',
+        'discount_total', 'discount_type', 'discount_value', 'retention_rate', 'notes', 'customer_po', 'last_generated_at', 'generated_count', 'auto_issue', 'auto_email', 'last_auto_issue_note',
     ];
 
     protected function casts(): array
@@ -26,6 +26,8 @@ class RecurringInvoice extends Model
             'next_run_date' => 'date',
             'end_date' => 'date',
             'last_generated_at' => 'datetime',
+            'auto_issue' => 'boolean',
+            'auto_email' => 'boolean',
         ];
     }
 

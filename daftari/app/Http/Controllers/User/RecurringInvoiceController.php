@@ -107,6 +107,8 @@ class RecurringInvoiceController extends Controller
                 'retention_rate' => $data['retention_rate'] ?? 0,
                 'notes' => $data['notes'] ?? null,
                 'customer_po' => $data['customer_po'] ?? null,
+                'auto_issue' => (bool) ($data['auto_issue'] ?? false),
+                'auto_email' => (bool) ($data['auto_issue'] ?? false) && (bool) ($data['auto_email'] ?? false),
             ]);
 
             $this->syncItems($recurringInvoice, $data['items']);
@@ -153,6 +155,8 @@ class RecurringInvoiceController extends Controller
                 'retention_rate' => $data['retention_rate'] ?? 0,
                 'notes' => $data['notes'] ?? null,
                 'customer_po' => array_key_exists('customer_po', $data) ? $data['customer_po'] : $recurringInvoice->customer_po,
+                'auto_issue' => (bool) ($data['auto_issue'] ?? false),
+                'auto_email' => (bool) ($data['auto_issue'] ?? false) && (bool) ($data['auto_email'] ?? false),
             ]);
 
             $recurringInvoice->items()->delete();
@@ -229,6 +233,8 @@ class RecurringInvoiceController extends Controller
         $data = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'customer_po' => ['nullable', 'string', 'max:100'],
+            'auto_issue' => ['nullable', 'boolean'],
+            'auto_email' => ['nullable', 'boolean'],
             'client_id' => ['required', Rule::exists('clients', 'id')->where('company_id', $companyId)],
             'bank_account_id' => ['nullable', Rule::exists('bank_accounts', 'id')->where('company_id', $companyId)],
             'salesperson_id' => ['nullable', Rule::exists('salespersons', 'id')->where('company_id', $companyId)],
