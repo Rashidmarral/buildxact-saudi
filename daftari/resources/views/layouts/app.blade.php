@@ -68,6 +68,9 @@
                     $navCompany = Auth::user()->company;
                 @endphp
                 @include('partials.nav-item', ['route' => 'app.dashboard', 'label' => __('Dashboard'), 'icon' => 'dashboard'])
+                @if (Auth::user()->hasPermission('approvals'))
+                    @include('partials.nav-item', ['route' => 'app.approvals.inbox', 'label' => __('Approvals inbox'), 'icon' => 'check-circle'])
+                @endif
 
                 @php($salesActive = request()->routeIs('app.quotations.*') || request()->routeIs('app.sales-orders.*') || request()->routeIs('app.invoices.*') || request()->routeIs('app.recurring-invoices.*') || request()->routeIs('app.credit-notes.*') || request()->routeIs('app.debit-notes.*') || request()->routeIs('app.prepayment-invoices.*') || request()->routeIs('app.delivery-notes.*') || request()->routeIs('app.clients.*') || request()->routeIs('app.salespersons.*'))
                 <details class="group" @if($salesActive) open @endif>

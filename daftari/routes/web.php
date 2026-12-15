@@ -1277,6 +1277,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::post('settings/mail', [MailSettingsController::class, 'update'])->name('settings.mail.update');
         Route::post('settings/mail/test', [MailSettingsController::class, 'test'])->name('settings.mail.test');
 
+        Route::get('approvals', \App\Http\Controllers\User\ApprovalInboxController::class)->name('approvals.inbox')->middleware('permission:approvals');
         Route::get('settings/approvals', [ApprovalSettingsController::class, 'show'])->name('settings.approvals');
         Route::post('settings/approvals', [ApprovalSettingsController::class, 'update'])->name('settings.approvals.update');
         Route::post('settings/approvals/close-period', [ApprovalSettingsController::class, 'closePeriod'])->name('settings.approvals.close-period');
