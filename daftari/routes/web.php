@@ -157,6 +157,7 @@ use App\Http\Controllers\User\ExpenseClaimController;
 use App\Http\Controllers\User\GoodsReceiptController;
 use App\Http\Controllers\User\PurchaseOrderController;
 use App\Http\Controllers\User\PurchaseRequisitionController;
+use App\Http\Controllers\User\RfqController;
 use App\Http\Controllers\User\PurchaseReturnController;
 use App\Http\Controllers\User\QuotationController;
 use App\Http\Controllers\User\ReceiptTemplateController;
@@ -853,6 +854,12 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::middleware('feature:purchase_orders')->group(function () {
             Route::get('reorder-suggestions', [ReorderSuggestionController::class, 'index'])->name('reorder-suggestions.index');
             Route::post('reorder-suggestions', [ReorderSuggestionController::class, 'store'])->name('reorder-suggestions.store');
+            Route::resource('rfqs', RfqController::class)->parameters(['rfqs' => 'rfq']);
+            Route::post('rfqs/{rfq}/send', [RfqController::class, 'send'])->name('rfqs.send');
+            Route::post('rfqs/{rfq}/suppliers/{invite}/quote', [RfqController::class, 'recordQuote'])->name('rfqs.quote');
+            Route::post('rfqs/{rfq}/suppliers/{invite}/decline', [RfqController::class, 'decline'])->name('rfqs.decline');
+            Route::post('rfqs/{rfq}/award', [RfqController::class, 'award'])->name('rfqs.award');
+            Route::post('rfqs/{rfq}/cancel', [RfqController::class, 'cancel'])->name('rfqs.cancel');
             Route::resource('purchase-requisitions', PurchaseRequisitionController::class)->only(['index', 'create', 'store', 'edit', 'update', 'destroy']);
             Route::post('purchase-requisitions/{purchaseRequisition}/approve', [PurchaseRequisitionController::class, 'approve'])->name('purchase-requisitions.approve');
             Route::post('purchase-requisitions/{purchaseRequisition}/reject', [PurchaseRequisitionController::class, 'reject'])->name('purchase-requisitions.reject');

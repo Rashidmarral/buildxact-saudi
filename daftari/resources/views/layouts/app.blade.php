@@ -119,7 +119,7 @@
                     </div>
                 </details>
 
-                @php($purchasesActive = request()->routeIs('app.bills.*') || request()->routeIs('app.purchase-orders.*') || request()->routeIs('app.goods-receipts.*') || request()->routeIs('app.purchase-requisitions.*') || request()->routeIs('app.reorder-suggestions.*') || request()->routeIs('app.customs-declarations.*') || request()->routeIs('app.purchase-returns.*') || request()->routeIs('app.suppliers.*') || request()->routeIs('app.expenses.*') || request()->routeIs('app.expense-claims.*') || request()->routeIs('app.expense-categories.*') || request()->routeIs('app.recurring-expenses.*'))
+                @php($purchasesActive = request()->routeIs('app.bills.*') || request()->routeIs('app.purchase-orders.*') || request()->routeIs('app.goods-receipts.*') || request()->routeIs('app.purchase-requisitions.*') || request()->routeIs('app.rfqs.*') || request()->routeIs('app.reorder-suggestions.*') || request()->routeIs('app.customs-declarations.*') || request()->routeIs('app.purchase-returns.*') || request()->routeIs('app.suppliers.*') || request()->routeIs('app.expenses.*') || request()->routeIs('app.expense-claims.*') || request()->routeIs('app.expense-categories.*') || request()->routeIs('app.recurring-expenses.*'))
                 <details class="group" @if($purchasesActive) open @endif>
                     <summary class="flex cursor-pointer list-none items-center gap-3 rounded-xl px-3 py-2.5 transition-colors {{ $purchasesActive ? 'text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white' }}">
                         <span class="shrink-0 text-slate-500">@include('partials.icon', ['name' => 'purchases', 'class' => 'h-[18px] w-[18px]'])</span>
@@ -130,6 +130,7 @@
                         @include('partials.nav-subitem', ['route' => 'app.bills.index', 'label' => __('Bills')])
                         @include('partials.nav-subitem', ['route' => 'app.recurring-bills.index', 'label' => __('Recurring Bills')])
                         @include('partials.nav-subitem', ['route' => 'app.purchase-requisitions.index', 'label' => __('Purchase requisitions')])
+                        @include('partials.nav-subitem', ['route' => 'app.rfqs.index', 'label' => __('Requests for quotation')])
                         @include('partials.nav-subitem', ['route' => 'app.purchase-orders.index', 'label' => __('Purchase orders')])
                         @if (auth()->user()->company?->goods_receipts_enabled)
                             @include('partials.nav-subitem', ['route' => 'app.goods-receipts.index', 'label' => __('Goods receipts')])

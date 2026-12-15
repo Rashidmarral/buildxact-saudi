@@ -29,6 +29,12 @@ $existingItems = $order->exists ? $order->items : ($prefillItems ?? collect());
     @csrf
     @if ($order->exists) @method('PUT') @endif
 
+    @if (! empty($fromRfq))
+        <input type="hidden" name="from_rfq_id" value="{{ $fromRfq->id }}">
+        <div class="rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-800">
+            {{ __('Awarded from :number — the supplier and their quoted prices are filled in. Saving this order closes the request.', ['number' => $fromRfq->rfq_number]) }}
+        </div>
+    @endif
     @if (! empty($fromRequisition))
         <input type="hidden" name="from_requisition_id" value="{{ $fromRequisition->id }}">
         <div class="rounded-xl border border-brand-100 bg-brand-50 p-4 text-sm text-brand-800">

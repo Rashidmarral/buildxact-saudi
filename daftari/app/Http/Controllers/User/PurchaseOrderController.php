@@ -92,8 +92,37 @@ class PurchaseOrderController extends Controller
             }
         }
 
+        // Award from a request for quotation: the winning supplier, their quote
+        // reference and their prices go straight onto a new order.
+        $fromRfq = null;
+        $rfqOrder = [];
+
+        if ($rfqId = $request->query('from_rfq')) {
+            $fromRfq = \App\Models\Rfq::whereIn('status', ['draft', 'sent'])->with('items')->find($rfqId);
+            $invite = $fromRfq?->invitations()->with('quoteLines')->where('status', 'quoted')->find($request->query('rfq_supplier'));
+
+            if ($fromRfq && $invite) {
+                $defaultVatRate = TaxRate::defaultRate($company->id);
+                $prices = $invite->quoteLines->pluck('unit_price', 'rfq_item_id');
+                $prefillItems = $fromRfq->items->filter(fn ($line) => $prices->has($line->id))->map(fn ($line) => new PurchaseOrderItem([
+                    'item_id' => $line->item_id,
+                    'unit_id' => $line->unit_id,
+                    'description' => $line->description,
+                    'quantity' => $line->quantity,
+                    'unit_price' => $prices[$line->id],
+                    'vat_rate' => $defaultVatRate,
+                ]))->values();
+                $rfqOrder = ['supplier_id' => $invite->supplier_id, 'quotation_reference' => $invite->quote_reference ?: $fromRfq->rfq_number, 'project_id' => $fromRfq->project_id];
+                // An approved requisition behind the RFQ is converted along with the order.
+                $fromRequisition = $fromRfq->requisition?->status === 'approved' ? $fromRfq->requisition : $fromRequisition;
+            } else {
+                $fromRfq = null;
+            }
+        }
+
         return view('user.purchase-orders.form', [
-            'order' => new PurchaseOrder(['order_date' => now()->toDateString(), 'project_id' => $fromRequisition?->project_id]),
+            'fromRfq' => $fromRfq,
+            'order' => new PurchaseOrder(array_merge(['order_date' => now()->toDateString(), 'project_id' => $fromRequisition?->project_id], $rfqOrder)),
             'suppliers' => Supplier::orderBy('name')->get(),
             'items' => Item::where('is_active', true)->with('baseUnit', 'itemUnits.unit')->orderBy('name')->get(),
             'units' => Unit::orderBy('name')->get(),
@@ -129,6 +158,14 @@ class PurchaseOrderController extends Controller
 
             $this->syncItems($order, $data['items']);
             $order->recalculateTotals();
+
+            if ($rfqId = $data['from_rfq_id'] ?? null) {
+                \App\Models\Rfq::whereIn('status', ['draft', 'sent'])->whereKey($rfqId)->update([
+                    'status' => 'awarded',
+                    'awarded_supplier_id' => $data['supplier_id'],
+                    'purchase_order_id' => $order->id,
+                ]);
+            }
 
             if ($requisitionId = $data['from_requisition_id'] ?? null) {
                 \App\Models\PurchaseRequisition::where('status', 'approved')->whereKey($requisitionId)->update([
@@ -638,6 +675,7 @@ class PurchaseOrderController extends Controller
             'project_id' => ['nullable', Rule::exists('projects', 'id')->where('company_id', $companyId)],
             'quotation_reference' => ['nullable', 'string', 'max:60'],
             'from_requisition_id' => ['nullable', Rule::exists('purchase_requisitions', 'id')->where('company_id', $companyId)],
+            'from_rfq_id' => ['nullable', Rule::exists('rfqs', 'id')->where('company_id', $companyId)],
             'order_date' => ['required', 'date'],
             'expected_date' => ['nullable', 'date', 'after_or_equal:order_date'],
             'discount_type' => ['nullable', 'in:fixed,percentage'],

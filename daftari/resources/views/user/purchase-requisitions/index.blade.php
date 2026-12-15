@@ -76,6 +76,7 @@
                                         </form>
                                     </dialog>
                                 @elseif ($requisition->status === 'approved')
+                                    <x-icon-button menu href="{{ route('app.rfqs.create', ['from_requisition' => $requisition->id]) }}" icon="clipboard" title="{{ __('Request quotes from suppliers') }}" />
                                     <x-icon-button menu href="{{ route('app.purchase-requisitions.create-po', $requisition) }}" icon="arrow-right" color="brand" title="{{ __('Create purchase order') }}" />
                                 @elseif ($requisition->status === 'converted' && $requisition->purchase_order_id)
                                     <x-icon-button menu href="{{ route('app.purchase-orders.show', $requisition->purchase_order_id) }}" icon="eye" title="{{ __('View purchase order') }}" />

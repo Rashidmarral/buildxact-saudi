@@ -44,6 +44,7 @@ class PartyMergeService
         ['company_letters', 'supplier_id'], ['bills', 'supplier_id'], ['payment_vouchers', 'supplier_id'], ['receipt_vouchers', 'supplier_id'],
         ['subcontractor_deductions', 'supplier_id'], ['subcontracts', 'supplier_id'], ['recurring_bills', 'supplier_id'], ['supplier_ratings', 'supplier_id'],
         ['goods_receipts', 'supplier_id'], ['supplier_contacts', 'supplier_id'], ['recurring_payment_vouchers', 'supplier_id'], ['contracts', 'supplier_id'],
+        ['rfq_suppliers', 'supplier_id'], ['rfqs', 'awarded_supplier_id'],
     ];
 
     public const SUPPLIER_DROP = [['supplier_portal_logins', 'supplier_id']];
@@ -53,7 +54,7 @@ class PartyMergeService
         ['stock_transfers', 'item_id'], ['item_lots', 'item_id'], ['pos_sale_items', 'item_id'], ['pos_return_items', 'item_id'], ['restaurant_order_items', 'item_id'],
         ['repair_job_items', 'item_id'], ['delivery_note_items', 'item_id'], ['purchase_requisition_items', 'item_id'], ['project_material_issues', 'item_id'],
         ['bill_items', 'item_id'], ['sales_order_items', 'item_id'], ['invoice_items', 'item_id'],
-        ['inventory_cost_layers', 'item_id'], ['inventory_cost_consumptions', 'item_id'],
+        ['inventory_cost_layers', 'item_id'], ['inventory_cost_consumptions', 'item_id'], ['rfq_items', 'item_id'],
         ['item_kit_components', 'kit_item_id'], ['item_kit_components', 'component_item_id'], ['items', 'parent_item_id'],
     ];
 
