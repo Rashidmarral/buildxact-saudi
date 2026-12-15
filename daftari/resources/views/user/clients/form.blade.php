@@ -84,6 +84,13 @@
                     <input type="text" name="vat_exemption_certificate" maxlength="60" :disabled="t === 'standard'" value="{{ old('vat_exemption_certificate', $client->vat_exemption_certificate) }}" class="mt-1 w-full rounded-lg border border-slate-200 text-sm">
                 </div>
             </div>
+            @if (auth()->user()->company->client_default_discount_enabled)
+            <div>
+                <label class="block text-sm font-medium text-slate-700">{{ __('Default discount for this client (%)') }}</label>
+                <input type="number" step="0.01" min="0" max="100" name="default_discount_percent" value="{{ old('default_discount_percent', $client->default_discount_percent) }}" placeholder="0" class="mt-1 w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
+                <p class="mt-1 text-xs text-slate-500">{{ __('Filled into the overall discount when this client is picked on an invoice or quotation. You can still change it there.') }}</p>
+            </div>
+            @endif
             <div>
                 <label class="block text-sm font-medium text-slate-700">{{ __('Default VAT rate for this client (%)') }}</label>
                 <input type="number" step="0.01" min="0" max="100" name="default_vat_rate" value="{{ old('default_vat_rate', $client->default_vat_rate) }}" placeholder="{{ __('Leave empty to use each item\'s own rate') }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">

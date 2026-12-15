@@ -82,7 +82,7 @@ $showLineDiscounts = $company->allowsLineDiscounts($quotation->exists ? $quotati
             <select name="client_id" id="pv-client" required class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
                 <option value="">{{ __('Select a client') }}</option>
                 @foreach ($clients as $client)
-                    <option value="{{ $client->id }}" data-default-vat="{{ $client->default_vat_rate }}" @selected(old('client_id', $quotation->client_id) == $client->id)>{{ $client->display_name }}</option>
+                    <option value="{{ $client->id }}" data-default-vat="{{ $client->default_vat_rate }}"@if (auth()->user()->company->client_default_discount_enabled) data-default-discount="{{ $client->default_discount_percent }}"@endif @selected(old('client_id', $quotation->client_id) == $client->id)>{{ $client->display_name }}</option>
                 @endforeach
             </select>
         </div>
@@ -353,6 +353,25 @@ document.getElementById('scan-line-barcode').addEventListener('click', () => {
 });
 document.getElementById('discount_value').addEventListener('input', recalc);
 document.getElementById('discount_type').addEventListener('change', recalc);
+
+// Default customer discount: see the matching block on the invoice form.
+(function () {
+    const clientSelect = document.getElementById('pv-client');
+    const value = document.getElementById('discount_value');
+    const type = document.getElementById('discount_type');
+    if (! clientSelect || ! value || ! type) return;
+    let touched = false;
+    value.addEventListener('input', (e) => { if (e.isTrusted) touched = true; });
+    type.addEventListener('change', (e) => { if (e.isTrusted) touched = true; });
+    clientSelect.addEventListener('change', () => {
+        const opt = clientSelect.selectedOptions[0];
+        if (! opt || opt.dataset.defaultDiscount === undefined || touched) return;
+        const pct = parseFloat(opt.dataset.defaultDiscount) || 0;
+        type.value = 'percentage';
+        value.value = pct > 0 ? pct : 0;
+        value.dispatchEvent(new Event('input'));
+    });
+})();
 
 if (EXISTING.length) {
     EXISTING.forEach(addRow);

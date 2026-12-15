@@ -77,7 +77,7 @@ $initialTermsPreset = in_array($initialTermsDays, $presetTermsDays, true) ? (str
             <select name="client_id" id="pv-client" required class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
                 <option value="">{{ __('Select a client') }}</option>
                 @foreach ($clients as $client)
-                    <option value="{{ $client->id }}" data-terms-days="{{ $client->payment_terms_days }}" data-vat-registered="{{ $client->is_vat_registered ? '1' : '0' }}" data-default-vat="{{ $client->default_vat_rate }}" @selected(old('client_id', $invoice->client_id) == $client->id)>{{ $client->display_name }}</option>
+                    <option value="{{ $client->id }}" data-terms-days="{{ $client->payment_terms_days }}" data-vat-registered="{{ $client->is_vat_registered ? '1' : '0' }}" data-default-vat="{{ $client->default_vat_rate }}"@if (auth()->user()->company->client_default_discount_enabled) data-default-discount="{{ $client->default_discount_percent }}"@endif @selected(old('client_id', $invoice->client_id) == $client->id)>{{ $client->display_name }}</option>
                 @endforeach
             </select>
         </div>
@@ -558,6 +558,28 @@ document.getElementById('invoice-form').addEventListener('submit', (e) => {
         const opt = clientSelect.selectedOptions[0];
         if (! opt || ! opt.value) return;
         typeSelect.value = opt.dataset.vatRegistered === '1' ? 'standard' : 'simplified';
+    });
+})();
+
+
+// Default customer discount: picking a client fills the overall discount with
+// their standing percentage, unless the user has already typed a discount of
+// their own on this document.
+(function () {
+    const clientSelect = document.getElementById('pv-client');
+    const value = document.getElementById('discount_value');
+    const type = document.getElementById('discount_type');
+    if (! clientSelect || ! value || ! type) return;
+    let touched = false;
+    value.addEventListener('input', (e) => { if (e.isTrusted) touched = true; });
+    type.addEventListener('change', (e) => { if (e.isTrusted) touched = true; });
+    clientSelect.addEventListener('change', () => {
+        const opt = clientSelect.selectedOptions[0];
+        if (! opt || opt.dataset.defaultDiscount === undefined || touched) return;
+        const pct = parseFloat(opt.dataset.defaultDiscount) || 0;
+        type.value = 'percentage';
+        value.value = pct > 0 ? pct : 0;
+        value.dispatchEvent(new Event('input'));
     });
 })();
 

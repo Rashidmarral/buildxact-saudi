@@ -371,6 +371,7 @@ class ClientController extends Controller
             'contact_name' => ['nullable', 'string', 'max:255'],
             'is_vat_registered' => ['nullable', 'boolean'],
             'default_vat_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'default_discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'vat_treatment' => ['nullable', 'in:'.implode(',', array_keys(Client::VAT_TREATMENTS))],
             'vat_exemption_reason_code' => ['nullable', 'string', 'max:20'],
             'vat_exemption_reason_text' => ['nullable', 'string', 'max:255'],
