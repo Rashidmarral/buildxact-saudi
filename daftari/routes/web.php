@@ -668,6 +668,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         });
 
         Route::resource('recurring-journal-entries', RecurringJournalEntryController::class)->except(['show']);
+        Route::resource('contracts', \App\Http\Controllers\User\ContractController::class)->except(['show']);
         Route::post('recurring-journal-entries/{recurringJournalEntry}/pause', [RecurringJournalEntryController::class, 'pause'])->name('recurring-journal-entries.pause');
         Route::post('recurring-journal-entries/{recurringJournalEntry}/resume', [RecurringJournalEntryController::class, 'resume'])->name('recurring-journal-entries.resume');
         Route::get('ledger', [JournalController::class, 'ledger'])->name('ledger.index');
