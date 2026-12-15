@@ -29,7 +29,7 @@
             <tbody>
                 @foreach ($budgets as $budget)
                     <tr class="border-b border-slate-50 last:border-0">
-                        <td class="px-6 py-3 font-medium text-slate-900">{{ $budget->name }}</td>
+                        <td class="px-6 py-3 font-medium text-slate-900">{{ $budget->name }}@if ($budget->costCenter) <span class="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">{{ $budget->costCenter->code }}</span>@endif</td>
                         <td class="px-6 py-3">{{ $budget->fiscal_year }}</td>
                         <td class="px-6 py-3 text-slate-500">{{ $budget->lines_count }}</td>
                         <td class="px-6 py-3">

@@ -8,6 +8,9 @@
         <h1 class="text-xl font-bold text-slate-900">{{ $budget->name }}</h1>
         <p class="text-sm text-slate-500 mt-1">
             {{ __('Fiscal year') }} {{ $budget->fiscal_year }}
+            @if ($budget->costCenter)
+                &middot; {{ __('Cost center') }}: {{ $budget->costCenter->code }} — {{ $budget->costCenter->name }}
+            @endif
             @if ($isCustomRange)
                 &middot; {{ __('Showing :from to :to', ['from' => $fromDate, 'to' => $toDate]) }}
             @endif

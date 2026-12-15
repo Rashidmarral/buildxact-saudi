@@ -9,6 +9,7 @@ use App\Models\Account;
 use App\Models\AuditLog;
 use App\Models\Budget;
 use App\Models\BudgetLine;
+use App\Models\CostCenter;
 use App\Services\MpdfRenderer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -22,7 +23,7 @@ class BudgetController extends Controller
     public function index(Request $request)
     {
         return view('user.budgets.index', [
-            'budgets' => Budget::withCount('lines')->orderByDesc('fiscal_year')->paginate($this->resolvePerPage($request))->withQueryString(),
+            'budgets' => Budget::with('costCenter')->withCount('lines')->orderByDesc('fiscal_year')->paginate($this->resolvePerPage($request))->withQueryString(),
         ]);
     }
 
@@ -31,6 +32,7 @@ class BudgetController extends Controller
         return view('user.budgets.form', [
             'budget' => new Budget(['fiscal_year' => (int) now()->format('Y')]),
             'accounts' => $this->budgetableAccounts(),
+            'costCenters' => CostCenter::where('is_active', true)->orderBy('name')->get(),
             'lines' => collect(),
         ]);
     }
@@ -42,6 +44,7 @@ class BudgetController extends Controller
         $budget = DB::transaction(function () use ($data) {
             $budget = Budget::create([
                 'created_by' => Auth::id(),
+                'cost_center_id' => $data['cost_center_id'] ?? null,
                 'name' => $data['name'],
                 'fiscal_year' => $data['fiscal_year'],
                 'notes' => $data['notes'] ?? null,
@@ -71,8 +74,11 @@ class BudgetController extends Controller
 
         $rows = $budget->lines()->with('account')->get()->map(function (BudgetLine $line) use ($fromDate, $toDate, $budget) {
             $account = $line->account;
-            $debit = (float) $account->journalEntryLines()->whereHas('journalEntry', fn ($q) => $q->whereBetween('entry_date', [$fromDate, $toDate]))->sum('debit');
-            $credit = (float) $account->journalEntryLines()->whereHas('journalEntry', fn ($q) => $q->whereBetween('entry_date', [$fromDate, $toDate]))->sum('credit');
+            $lines = fn () => $account->journalEntryLines()
+                ->whereHas('journalEntry', fn ($q) => $q->whereBetween('entry_date', [$fromDate, $toDate]))
+                ->when($budget->cost_center_id, fn ($q) => $q->where('cost_center_id', $budget->cost_center_id));
+            $debit = (float) $lines()->sum('debit');
+            $credit = (float) $lines()->sum('credit');
             $actual = $account->normal_balance === 'credit' ? $credit - $debit : $debit - $credit;
 
             $budgeted = $line->budgetedBetween($fromDate, $toDate, (int) $budget->fiscal_year);
@@ -134,6 +140,7 @@ class BudgetController extends Controller
         return view('user.budgets.form', [
             'budget' => $budget,
             'accounts' => $this->budgetableAccounts(),
+            'costCenters' => CostCenter::where('is_active', true)->orderBy('name')->get(),
             'lines' => $budget->lines()->pluck('amount', 'account_id'),
         ]);
     }
@@ -144,6 +151,7 @@ class BudgetController extends Controller
 
         DB::transaction(function () use ($budget, $data) {
             $budget->update([
+                'cost_center_id' => $data['cost_center_id'] ?? null,
                 'name' => $data['name'],
                 'fiscal_year' => $data['fiscal_year'],
                 'notes' => $data['notes'] ?? null,
@@ -269,6 +277,7 @@ class BudgetController extends Controller
             $actual = array_fill(1, 12, 0.0);
 
             $account->journalEntryLines()->with('journalEntry:id,entry_date')
+                ->when($budget->cost_center_id, fn ($q) => $q->where('cost_center_id', $budget->cost_center_id))
                 ->whereHas('journalEntry', fn ($q) => $q->whereBetween('entry_date', ["{$year}-01-01", "{$year}-12-31"]))
                 ->get(['id', 'journal_entry_id', 'debit', 'credit'])
                 ->each(function ($l) use (&$actual, $account) {
@@ -292,9 +301,14 @@ class BudgetController extends Controller
 
         return $request->validate([
             'name' => ['required', 'string', 'max:255'],
+            'cost_center_id' => ['nullable', 'integer', Rule::exists('cost_centers', 'id')->where('company_id', $companyId)],
             'fiscal_year' => [
                 'required', 'integer', 'min:2000', 'max:2100',
-                Rule::unique('budgets', 'fiscal_year')->where('company_id', $companyId)->ignore($budget?->id),
+                // One budget per fiscal year per scope: company-wide, or one per cost center.
+                Rule::unique('budgets', 'fiscal_year')->where(function ($q) use ($companyId, $request) {
+                    $q->where('company_id', $companyId);
+                    $request->filled('cost_center_id') ? $q->where('cost_center_id', $request->input('cost_center_id')) : $q->whereNull('cost_center_id');
+                })->ignore($budget?->id),
             ],
             'notes' => ['nullable', 'string', 'max:2000'],
             'lines' => ['nullable', 'array'],

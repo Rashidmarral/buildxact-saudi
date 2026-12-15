@@ -43,6 +43,7 @@ class SendBudgetAlerts extends Command
                 $row = DB::table('journal_entry_lines as l')
                     ->join('journal_entries as e', 'e.id', '=', 'l.journal_entry_id')
                     ->where('l.account_id', $account->id)
+                    ->when($budget->cost_center_id, fn ($q) => $q->where('l.cost_center_id', $budget->cost_center_id))
                     ->whereBetween('e.entry_date', ["{$year}-01-01", "{$year}-12-31"])
                     ->selectRaw('COALESCE(SUM(l.debit),0) as d, COALESCE(SUM(l.credit),0) as c')->first();
 

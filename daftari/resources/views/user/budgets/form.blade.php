@@ -25,6 +25,18 @@
         </div>
 
         <div>
+            <label class="block text-xs font-medium text-slate-500 mb-1">{{ __('Cost center (optional)') }}</label>
+            <select name="cost_center_id" class="w-full rounded-lg border border-slate-200 text-sm">
+                <option value="">{{ __('Whole company') }}</option>
+                @foreach ($costCenters as $cc)
+                    <option value="{{ $cc->id }}" @selected((string) old('cost_center_id', $budget->cost_center_id) === (string) $cc->id)>{{ $cc->code }} — {{ $cc->name }}</option>
+                @endforeach
+            </select>
+            <p class="text-xs text-slate-500 mt-1">{{ __('A cost center budget is compared only with entries tagged to that cost center.') }}</p>
+            @error('cost_center_id')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+        </div>
+
+        <div>
             <h2 class="text-sm font-semibold text-slate-900 mb-3">{{ __('Account budgets') }}</h2>
             <div class="border border-slate-100 rounded-lg divide-y divide-slate-100 max-h-[28rem] overflow-y-auto">
                 @php($grouped = $accounts->groupBy('type'))

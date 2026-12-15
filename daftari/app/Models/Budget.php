@@ -11,11 +11,16 @@ class Budget extends Model
 {
     use BelongsToCompany;
 
-    protected $fillable = ['company_id', 'created_by', 'name', 'fiscal_year', 'status', 'notes'];
+    protected $fillable = ['company_id', 'created_by', 'name', 'cost_center_id', 'fiscal_year', 'status', 'notes'];
 
     public function lines(): HasMany
     {
         return $this->hasMany(BudgetLine::class);
+    }
+
+    public function costCenter(): BelongsTo
+    {
+        return $this->belongsTo(CostCenter::class);
     }
 
     public function creator(): BelongsTo
