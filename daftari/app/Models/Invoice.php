@@ -257,6 +257,7 @@ class Invoice extends Model
                 'country' => $client->country,
                 'postal_code' => $client->postal_code,
                 'email' => $client->email,
+                'document_language' => $client->document_language,
                 'additional_id_type' => $client->additional_id_type,
                 'additional_id_number' => $client->additional_id_number,
             ];

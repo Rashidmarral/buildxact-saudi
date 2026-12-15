@@ -40,9 +40,11 @@ class Client extends Model
         return in_array($this->vat_treatment, [TaxRate::TYPE_ZERO_RATED, TaxRate::TYPE_EXEMPT, TaxRate::TYPE_NOT_SUBJECT], true);
     }
 
+    public const DOCUMENT_LANGUAGES = ['bilingual', 'arabic_only', 'english_only'];
+
     protected $fillable = [
         'company_id', 'client_code', 'type', 'name', 'name_ar', 'contact_name',
-        'is_vat_registered', 'default_vat_rate', 'default_discount_percent', 'vat_treatment', 'vat_exemption_reason_code', 'vat_exemption_reason_text', 'vat_exemption_certificate', 'vat_number', 'cr_number', 'additional_id_type',
+        'document_language', 'is_vat_registered', 'default_vat_rate', 'default_discount_percent', 'vat_treatment', 'vat_exemption_reason_code', 'vat_exemption_reason_text', 'vat_exemption_certificate', 'vat_number', 'cr_number', 'additional_id_type',
         'additional_id_number', 'initial_balance', 'initial_balance_date', 'payment_terms_days', 'credit_limit', 'price_list_id', 'email', 'phone', 'mobile',
         'street_name', 'building_number', 'district', 'city', 'state', 'country',
         'postal_code', 'additional_number', 'short_address', 'notes',

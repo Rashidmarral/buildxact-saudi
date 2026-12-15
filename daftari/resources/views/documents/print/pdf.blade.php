@@ -42,6 +42,13 @@
     $footerData = $embed($template->footer_path ?? null);
 
     $languageMode = $template->language_mode ?? 'bilingual';
+    // A client can ask for its documents in a specific language. English-only is
+    // honoured only where the law allows it (quotations, sales orders); a tax
+    // invoice must carry Arabic, so it falls back to bilingual there.
+    $clientLanguage = is_object($doc['party'] ?? null) ? ($doc['party']->document_language ?? null) : null;
+    if (in_array($clientLanguage, ['bilingual', 'arabic_only', 'english_only'], true)) {
+        $languageMode = ($clientLanguage === 'english_only' && ! ($doc['allows_english_only'] ?? false)) ? 'bilingual' : $clientLanguage;
+    }
     $tableDirection = $template->table_direction ?? 'ltr';
     $showEn = $languageMode !== 'arabic_only';
     $showAr = $languageMode !== 'english_only';

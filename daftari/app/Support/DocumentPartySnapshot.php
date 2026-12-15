@@ -40,6 +40,8 @@ class DocumentPartySnapshot
 
     public readonly ?string $additional_id_number;
 
+    public readonly ?string $document_language;
+
     public function __construct(array $attributes)
     {
         $this->name = $attributes['name'] ?? null;
@@ -56,6 +58,7 @@ class DocumentPartySnapshot
         $this->email = $attributes['email'] ?? null;
         $this->additional_id_type = $attributes['additional_id_type'] ?? null;
         $this->additional_id_number = $attributes['additional_id_number'] ?? null;
+        $this->document_language = $attributes['document_language'] ?? null;
     }
 
     /**

@@ -92,6 +92,16 @@
             </div>
             @endif
             <div>
+                <label class="block text-sm font-medium text-slate-700">{{ __('Document language') }}</label>
+                <select name="document_language" class="mt-1 w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
+                    <option value="">{{ __('Follow the print template') }}</option>
+                    <option value="bilingual" @selected(old('document_language', $client->document_language) === 'bilingual')>{{ __('Arabic and English') }}</option>
+                    <option value="arabic_only" @selected(old('document_language', $client->document_language) === 'arabic_only')>{{ __('Arabic only') }}</option>
+                    <option value="english_only" @selected(old('document_language', $client->document_language) === 'english_only')>{{ __('English only (quotations and orders)') }}</option>
+                </select>
+                <p class="mt-1 text-xs text-slate-500">{{ __('Printed documents for this client use this language. Tax invoices must carry Arabic, so English only applies to quotations and sales orders; invoices then print in both languages.') }}</p>
+            </div>
+            <div>
                 <label class="block text-sm font-medium text-slate-700">{{ __('Default VAT rate for this client (%)') }}</label>
                 <input type="number" step="0.01" min="0" max="100" name="default_vat_rate" value="{{ old('default_vat_rate', $client->default_vat_rate) }}" placeholder="{{ __('Leave empty to use each item\'s own rate') }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
                 <p class="mt-1 text-xs text-slate-500">{{ __('For example 0 for an export customer. Invoice and quotation lines for this client start at this rate; you can still change a line.') }}</p>

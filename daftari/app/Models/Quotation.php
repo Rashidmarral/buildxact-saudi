@@ -260,6 +260,7 @@ class Quotation extends Model
             'party_label' => __('To'),
             'party_label_ar' => 'العميل',
             'party' => $this->client,
+            'allows_english_only' => true,
             'lines' => $this->items,
             'subtotal' => $this->subtotal,
             'discount_total' => $this->discount_total,

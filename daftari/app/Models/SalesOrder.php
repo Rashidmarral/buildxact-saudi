@@ -43,6 +43,7 @@ class SalesOrder extends Model
             'party_label' => __('To'),
             'party_label_ar' => 'العميل',
             'party' => $this->client,
+            'allows_english_only' => true,
             'lines' => $this->items,
             'subtotal' => $this->subtotal,
             'line_discount_total' => round((float) $this->items->sum(fn ($item) => $item->lineDiscountTotal()), 2),
