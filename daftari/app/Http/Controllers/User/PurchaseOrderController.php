@@ -225,6 +225,28 @@ class PurchaseOrderController extends Controller
         return view('user.purchase-orders.show', ['order' => $purchaseOrder, 'template' => $template]);
     }
 
+    public function emailOrder(PurchaseOrder $purchaseOrder, MpdfRenderer $renderer, \App\Services\CompanyMailService $mailService)
+    {
+        if (! in_array($purchaseOrder->status, ['approved', 'partially_billed'], true)) {
+            return back()->withErrors(['email' => __('Only an approved purchase order can be emailed to the supplier.')]);
+        }
+
+        $recipient = $purchaseOrder->supplier?->email;
+        if (! $recipient) {
+            return back()->withErrors(['email' => __('This supplier has no email address on file. Add one on the supplier record first.')]);
+        }
+
+        $pdf = $renderer->render('documents.print.purchase-order-pdf', $purchaseOrder->pdfData());
+
+        $mailService->applyFor($purchaseOrder->company);
+        \Illuminate\Support\Facades\Mail::to($recipient)->send(new \App\Mail\PurchaseOrderMail($purchaseOrder, $pdf));
+
+        $purchaseOrder->update(['emailed_at' => now(), 'emailed_to' => $recipient]);
+        AuditLog::record('purchase_order.email', $purchaseOrder, __('Emailed purchase order :number to :email', ['number' => $purchaseOrder->po_number, 'email' => $recipient]));
+
+        return back()->with('status', __('Purchase order emailed to :email.', ['email' => $recipient]));
+    }
+
     public function downloadPdf(PurchaseOrder $purchaseOrder, MpdfRenderer $renderer)
     {
         $purchaseOrder->loadMissing('attachments');

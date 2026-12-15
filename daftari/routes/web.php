@@ -486,6 +486,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::resource('quotations', QuotationController::class);
         Route::post('quotations/bulk-export', [QuotationController::class, 'bulkExport'])->name('quotations.bulk-export');
         Route::post('quotations/bulk-destroy', [QuotationController::class, 'bulkDestroy'])->name('quotations.bulk-destroy');
+        Route::post('purchase-orders/{purchase_order}/email', [PurchaseOrderController::class, 'emailOrder'])->middleware('throttle:pdf')->name('purchase-orders.email');
         Route::post('quotations/{quotation}/send', [QuotationController::class, 'send'])->name('quotations.send');
         Route::post('quotations/{quotation}/duplicate', [QuotationController::class, 'duplicate'])->name('quotations.duplicate');
         Route::post('quotations/{quotation}/revise', [QuotationController::class, 'revise'])->name('quotations.revise');
