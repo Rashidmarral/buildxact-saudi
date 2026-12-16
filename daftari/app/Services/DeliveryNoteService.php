@@ -123,6 +123,73 @@ class DeliveryNoteService
         });
     }
 
+    /**
+     * Ship goods against a confirmed sales order before it is invoiced. Each
+     * line is capped at what the order still has left to deliver, checked
+     * under a row lock like createFromInvoice(). No stock moves here: stock
+     * still leaves when the invoice is issued.
+     *
+     * @param  array<int, array{sales_order_item_id: int, quantity: float}>  $lines
+     */
+    public function createFromSalesOrder(\App\Models\SalesOrder $order, array $data, array $lines): DeliveryNote
+    {
+        if ($order->status !== 'confirmed') {
+            throw new RuntimeException(__('Only a confirmed sales order can be delivered.'));
+        }
+
+        $lines = array_values(array_filter($lines, fn ($line) => (float) $line['quantity'] > 0));
+
+        if (empty($lines)) {
+            throw new RuntimeException(__('Enter a quantity to deliver on at least one line.'));
+        }
+
+        return DB::transaction(function () use ($order, $data, $lines) {
+            $company = $order->company;
+
+            $note = DeliveryNote::create([
+                'company_id' => $company->id,
+                'client_id' => $order->client_id,
+                'sales_order_id' => $order->id,
+                'branch_id' => $company->default_branch_id,
+                'created_by' => Auth::id(),
+                'delivery_note_number' => $company->nextDeliveryNoteNumber(),
+                'status' => 'issued',
+                'issue_date' => $data['issue_date'],
+                'driver_name' => $data['driver_name'] ?? null,
+                'vehicle_number' => $data['vehicle_number'] ?? null,
+                'received_by_name' => $data['received_by_name'] ?? null,
+                'notes' => $data['notes'] ?? null,
+            ]);
+
+            foreach ($lines as $sort => $line) {
+                $orderItem = \App\Models\SalesOrderItem::whereKey($line['sales_order_item_id'])
+                    ->where('sales_order_id', $order->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                $remaining = $orderItem->remainingToDeliver();
+
+                if ((float) $line['quantity'] > $remaining + 0.004) {
+                    throw new RuntimeException(__('Only :remaining of ":description" is left to deliver on this order.', [
+                        'remaining' => rtrim(rtrim(number_format($remaining, 3), '0'), '.'),
+                        'description' => $orderItem->description,
+                    ]));
+                }
+
+                $note->items()->create([
+                    'sales_order_item_id' => $orderItem->id,
+                    'item_id' => $orderItem->item_id,
+                    'unit_id' => $orderItem->unit_id,
+                    'description' => $orderItem->description,
+                    'quantity' => $line['quantity'],
+                    'sort_order' => $sort,
+                ]);
+            }
+
+            return $note;
+        });
+    }
+
     public function cancel(DeliveryNote $note, ?string $reason): void
     {
         if (! $note->isIssued()) {

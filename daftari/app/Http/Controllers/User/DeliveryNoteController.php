@@ -46,6 +46,23 @@ class DeliveryNoteController extends Controller
      */
     public function create(Request $request)
     {
+        if ($request->filled('sales_order_id')) {
+            abort_unless(Auth::user()->company->delivery_from_orders_enabled, 404);
+            $order = \App\Models\SalesOrder::with('items.item', 'items.unit', 'client')->findOrFail($request->query('sales_order_id'));
+
+            if ($order->status !== 'confirmed') {
+                return redirect()->route('app.sales-orders.show', $order)
+                    ->withErrors(['order' => __('Only a confirmed sales order can be delivered.')]);
+            }
+
+            $company = Auth::user()->company;
+
+            return view('user.delivery-notes.create-from-order', [
+                'order' => $order,
+                'nextNumberPreview' => $company->delivery_note_prefix.'-'.str_pad((string) $company->next_delivery_note_number, 5, '0', STR_PAD_LEFT),
+            ]);
+        }
+
         if ($request->filled('invoice_id')) {
             $invoice = Invoice::with('items.item', 'items.unit', 'client')->findOrFail($request->query('invoice_id'));
 
@@ -106,7 +123,28 @@ class DeliveryNoteController extends Controller
     {
         $companyId = Auth::user()->company_id;
 
-        if ($request->filled('invoice_id')) {
+        if ($request->filled('sales_order_id')) {
+            abort_unless(Auth::user()->company->delivery_from_orders_enabled, 404);
+            $data = $request->validate([
+                'sales_order_id' => ['required', Rule::exists('sales_orders', 'id')->where('company_id', $companyId)],
+                'issue_date' => ['required', 'date'],
+                'driver_name' => ['nullable', 'string', 'max:255'],
+                'vehicle_number' => ['nullable', 'string', 'max:100'],
+                'received_by_name' => ['nullable', 'string', 'max:255'],
+                'notes' => ['nullable', 'string', 'max:2000'],
+                'items' => ['required', 'array', 'min:1'],
+                'items.*.sales_order_item_id' => ['required', Rule::exists('sales_order_items', 'id')],
+                'items.*.quantity' => ['required', 'numeric', 'min:0'],
+            ]);
+
+            $order = \App\Models\SalesOrder::findOrFail($data['sales_order_id']);
+
+            try {
+                $note = $service->createFromSalesOrder($order, $data, $data['items']);
+            } catch (RuntimeException $e) {
+                return back()->withErrors(['items' => $e->getMessage()])->withInput();
+            }
+        } elseif ($request->filled('invoice_id')) {
             $data = $request->validate([
                 'invoice_id' => ['required', Rule::exists('invoices', 'id')->where('company_id', $companyId)],
                 'issue_date' => ['required', 'date'],

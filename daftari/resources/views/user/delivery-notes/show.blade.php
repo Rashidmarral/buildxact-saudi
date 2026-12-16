@@ -37,6 +37,9 @@
 @endif
 
 <div class="bg-white rounded-xl border border-slate-100 p-8 print:border-0 print:shadow-none">
+    @if ($deliveryNote->salesOrder)
+        <p class="text-sm text-slate-500 mb-4 print:hidden">{{ __('Against sales order') }}: <a href="{{ route('app.sales-orders.show', $deliveryNote->salesOrder) }}" class="text-brand-700 hover:underline">{{ $deliveryNote->salesOrder->order_number }}</a></p>
+    @endif
     @if ($deliveryNote->invoice)
         <p class="text-sm text-slate-500 mb-4 print:hidden">{{ __('Against invoice') }}: <a href="{{ route('app.invoices.show', $deliveryNote->invoice) }}" class="text-brand-700 hover:underline">{{ $deliveryNote->invoice->invoice_number }}</a></p>
     @endif

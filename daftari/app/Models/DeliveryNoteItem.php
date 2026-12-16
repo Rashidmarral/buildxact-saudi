@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class DeliveryNoteItem extends Model
 {
     protected $fillable = [
-        'delivery_note_id', 'invoice_item_id', 'item_id', 'unit_id', 'description', 'quantity', 'sort_order',
+        'delivery_note_id', 'invoice_item_id', 'sales_order_item_id', 'item_id', 'unit_id', 'description', 'quantity', 'sort_order',
     ];
 
     protected function casts(): array

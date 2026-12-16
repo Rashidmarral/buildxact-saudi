@@ -34,6 +34,24 @@ class SalesOrderItem extends Model
             ->sum('quantity'), 3);
     }
 
+    public function deliveryNoteItems(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(DeliveryNoteItem::class);
+    }
+
+    /** Quantity already on an issued (not cancelled) delivery note raised from this order. */
+    public function deliveredQuantity(): float
+    {
+        return round((float) $this->deliveryNoteItems()
+            ->whereHas('deliveryNote', fn ($q) => $q->where('status', '!=', 'cancelled'))
+            ->sum('quantity'), 3);
+    }
+
+    public function remainingToDeliver(): float
+    {
+        return max(0.0, round((float) $this->quantity - $this->deliveredQuantity(), 3));
+    }
+
     public function remainingQuantity(): float
     {
         return max(0.0, round((float) $this->quantity - $this->invoicedQuantity(), 3));

@@ -139,6 +139,10 @@ class SalesOrderController extends Controller
             return back()->withErrors(['order' => __('This order already has invoices raised from it. Cancel those first.')]);
         }
 
+        if (\App\Models\DeliveryNote::where('sales_order_id', $salesOrder->id)->where('status', '!=', 'cancelled')->exists()) {
+            return back()->withErrors(['order' => __('This order already has delivery notes issued against it. Cancel those first.')]);
+        }
+
         $salesOrder->update(['status' => 'cancelled']);
         AuditLog::record('sales_order.cancel', $salesOrder, __('Cancelled sales order :n', ['n' => $salesOrder->order_number]));
 

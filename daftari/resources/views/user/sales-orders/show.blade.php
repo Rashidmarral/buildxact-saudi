@@ -20,6 +20,9 @@
             <form method="POST" action="{{ route('app.sales-orders.confirm', $order) }}">@csrf<button class="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white">{{ __('Confirm order') }}</button></form>
             <form method="POST" action="{{ route('app.sales-orders.destroy', $order) }}" data-confirm="{{ __('Delete this draft?') }}">@csrf @method('DELETE')<button class="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600">{{ __('Delete') }}</button></form>
         @elseif ($order->status === 'confirmed')
+            @if (auth()->user()->company->delivery_from_orders_enabled)
+                <a href="{{ route('app.delivery-notes.create', ['sales_order_id' => $order->id]) }}" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold">{{ __('Create delivery note') }}</a>
+            @endif
             <form method="POST" action="{{ route('app.sales-orders.cancel', $order) }}" data-confirm="{{ __('Cancel this sales order?') }}">@csrf<button class="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600">{{ __('Cancel order') }}</button></form>
         @endif
     </div>

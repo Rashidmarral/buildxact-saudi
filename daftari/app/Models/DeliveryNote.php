@@ -18,10 +18,15 @@ class DeliveryNote extends Model
     }
 
     protected $fillable = [
-        'company_id', 'client_id', 'invoice_id', 'branch_id', 'created_by',
+        'company_id', 'client_id', 'invoice_id', 'sales_order_id', 'branch_id', 'created_by',
         'delivery_note_number', 'status', 'issue_date',
         'driver_name', 'vehicle_number', 'received_by_name', 'notes', 'cancellation_reason', 'emailed_at', 'emailed_to',
     ];
+
+    public function salesOrder(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(SalesOrder::class);
+    }
 
     protected function casts(): array
     {
