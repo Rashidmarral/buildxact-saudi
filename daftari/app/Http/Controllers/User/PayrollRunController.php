@@ -171,7 +171,17 @@ class PayrollRunController extends Controller
             'other_deductions' => ['required', 'numeric', 'min:0'],
             'loan_deduction' => ['nullable', 'numeric', 'min:0'],
             'days_worked' => ['required', 'integer', 'min:0', 'max:31'],
+            'bonus_amount' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
+            'bonus_note' => ['nullable', 'string', 'max:160'],
         ]);
+
+        // A one-off earning (bonus, commission, allowance for this month only).
+        // It adds to gross pay but is not part of the GOSI wage, so the GOSI
+        // figures stay as generated.
+        $bonus = round((float) ($data['bonus_amount'] ?? $item->bonus_amount), 2);
+        $data['bonus_amount'] = $bonus;
+        $data['bonus_note'] = $bonus > 0 ? ($data['bonus_note'] ?? $item->bonus_note) : null;
+        $data['gross_salary'] = round((float) $item->gross_salary - (float) $item->bonus_amount + $bonus, 2);
 
         $data['loan_deduction'] = round((float) ($data['loan_deduction'] ?? $item->loan_deduction), 2);
         $loanCap = round($item->employee->activeLoans()->get()->sum(fn (\App\Models\EmployeeLoan $l) => $l->remaining()), 2);
@@ -179,7 +189,7 @@ class PayrollRunController extends Controller
             return back()->withErrors(['loan_deduction' => __('The loan deduction cannot exceed what the employee still owes (:left).', ['left' => number_format($loanCap, 2)])]);
         }
 
-        $data['net_salary'] = round((float) $item->gross_salary - (float) $item->gosi_employee_contribution - $data['other_deductions'] - $data['loan_deduction'], 2);
+        $data['net_salary'] = round($data['gross_salary'] - (float) $item->gosi_employee_contribution - $data['other_deductions'] - $data['loan_deduction'], 2);
 
         if ($data['net_salary'] < 0) {
             return back()->withErrors(['other_deductions' => __('Deductions cannot exceed gross salary.')]);

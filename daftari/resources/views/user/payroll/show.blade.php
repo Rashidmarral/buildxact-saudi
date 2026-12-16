@@ -89,12 +89,14 @@
                     </td>
                     <td class="px-4 py-3 text-end tabular-nums">{{ number_format($item->basic_salary, 2) }}</td>
                     <td class="px-4 py-3 text-end tabular-nums">{{ number_format($item->housing_allowance + $item->transport_allowance + $item->other_allowance, 2) }}</td>
-                    <td class="px-4 py-3 text-end tabular-nums">{{ number_format($item->gross_salary, 2) }}@if ((float) $item->overtime_pay > 0)<span class="block text-xs text-emerald-600">+ {{ number_format($item->overtime_pay, 2) }} {{ __('overtime') }}</span>@endif @if ((float) $item->absence_deduction > 0)<span class="block text-xs text-red-500">- {{ number_format($item->absence_deduction, 2) }} {{ __('absence') }}</span>@endif</td>
+                    <td class="px-4 py-3 text-end tabular-nums">{{ number_format($item->gross_salary, 2) }}@if ((float) $item->overtime_pay > 0)<span class="block text-xs text-emerald-600">+ {{ number_format($item->overtime_pay, 2) }} {{ __('overtime') }}</span>@endif @if ((float) $item->bonus_amount > 0)<span class="block text-xs text-emerald-600">+ {{ number_format($item->bonus_amount, 2) }} {{ __('bonus') }}</span>@endif @if ((float) $item->absence_deduction > 0)<span class="block text-xs text-red-500">- {{ number_format($item->absence_deduction, 2) }} {{ __('absence') }}</span>@endif</td>
                     <td class="px-4 py-3 text-end tabular-nums">{{ number_format($item->gosi_employee_contribution, 2) }}</td>
                     <td class="px-4 py-3 text-end">
                         @if ($payrollRun->status === 'draft')
                             <form method="POST" action="{{ route('app.payroll.items.update', [$payrollRun, $item]) }}" class="flex items-center justify-end gap-2">
                                 @csrf
+                                <input type="number" step="0.01" min="0" name="bonus_amount" value="{{ $item->bonus_amount }}" title="{{ __('Bonus / one-off payment') }}" placeholder="{{ __('Bonus') }}" class="w-20 rounded-lg border border-emerald-200 text-sm text-end focus:border-brand-500 focus:ring-brand-500">
+                                <input type="text" maxlength="160" name="bonus_note" value="{{ $item->bonus_note }}" placeholder="{{ __('Bonus note') }}" class="w-28 rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
                                 <input type="number" step="0.01" min="0" name="other_deductions" value="{{ $item->other_deductions }}" class="w-24 rounded-lg border border-slate-200 text-sm text-end focus:border-brand-500 focus:ring-brand-500">
                                 @if ((float) $item->loan_deduction > 0 || $item->employee->activeLoans()->exists())
                                     <input type="number" step="0.01" min="0" name="loan_deduction" value="{{ $item->loan_deduction }}" title="{{ __('Loan instalment') }}" class="w-20 rounded-lg border border-amber-200 text-sm text-end">
