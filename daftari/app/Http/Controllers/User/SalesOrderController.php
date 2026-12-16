@@ -35,6 +35,21 @@ class SalesOrderController extends Controller
         return view('user.sales-orders.form', ['order' => new SalesOrder(['order_date' => now(), 'currency' => Auth::user()->company->currency]), 'clients' => Client::orderBy('name')->get(), 'items' => Item::where('is_active', true)->orderBy('name')->get()]);
     }
 
+    /** Opens the new-order form prefilled from this order; nothing is saved until you press save. */
+    public function duplicate(SalesOrder $salesOrder)
+    {
+        $salesOrder->load('items');
+
+        return redirect()->route('app.sales-orders.create')->withInput([
+            'client_id' => $salesOrder->client_id, 'notes' => $salesOrder->notes,
+            'items' => $salesOrder->items->map(fn ($i) => [
+                'item_id' => $i->item_id, 'description' => $i->description, 'quantity' => (float) $i->quantity,
+                'unit_price' => (float) $i->unit_price, 'vat_rate' => (float) $i->vat_rate,
+                'discount_type' => $i->discount_type, 'discount_value' => $i->discount_value,
+            ])->values()->all(),
+        ])->with('status', __('Copied from sales order :number — review it and save.', ['number' => $salesOrder->order_number]));
+    }
+
     public function store(Request $request)
     {
         $data = $this->validated($request);

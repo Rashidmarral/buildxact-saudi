@@ -81,9 +81,16 @@ class ExpenseController extends Controller
     public function create(Request $request, ReceiptOcrService $ocr)
     {
         $fromReconciliation = $request->filled('bank_statement_line_id');
+        $source = $request->filled('duplicate') ? Expense::find($request->query('duplicate')) : null;
 
         return view('user.expenses.form', [
-            'expense' => new Expense([
+            'expense' => $source ? new Expense([
+                'expense_category_id' => $source->expense_category_id, 'project_id' => $source->project_id,
+                'machinery_asset_id' => $source->machinery_asset_id, 'bank_account_id' => $source->bank_account_id,
+                'employee_id' => $source->employee_id, 'paid_by_owner' => $source->paid_by_owner, 'account_id' => $source->account_id,
+                'vendor_name' => $source->vendor_name, 'description' => $source->description,
+                'gross_amount' => $source->gross_amount, 'tax_category' => $source->tax_category,
+            ]) : new Expense([
                 'project_id' => $request->integer('project_id') ?: null,
                 'machinery_hire_in_contract_id' => $request->integer('machinery_hire_in_contract_id') ?: null,
                 'bank_account_id' => $request->integer('bank_account_id') ?: null,

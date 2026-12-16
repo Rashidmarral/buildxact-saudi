@@ -413,7 +413,13 @@ document.getElementById('scan-line-barcode').addEventListener('click', () => {
     }, @json(__('Scan barcode')), @json(__('Point the camera at the item\'s barcode to add it as a line.')));
 });
 
-addRow();
+{{-- Lines copied from another bill (or kept after a validation error). --}}
+const PREFILL_LINES = {!! \Illuminate\Support\Js::from(array_values((array) old('items', []))) !!};
+if (PREFILL_LINES.length) {
+    PREFILL_LINES.forEach(line => addRow(line));
+} else {
+    addRow();
+}
 
 document.getElementById('bill-form').addEventListener('submit', (e) => {
     if (!tbody.querySelector('tr')) {

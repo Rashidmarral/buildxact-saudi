@@ -92,6 +92,19 @@ class PurchaseOrderController extends Controller
             }
         }
 
+        // "Duplicate": the same supplier and lines on a fresh draft.
+        $duplicateOf = null;
+        if ($duplicateId = $request->query('duplicate')) {
+            $duplicateOf = PurchaseOrder::with('items')->find($duplicateId);
+
+            if ($duplicateOf) {
+                $prefillItems = $duplicateOf->items->map(fn ($i) => new PurchaseOrderItem([
+                    'item_id' => $i->item_id, 'unit_id' => $i->unit_id, 'description' => $i->description,
+                    'quantity' => $i->quantity, 'unit_price' => $i->unit_price, 'vat_rate' => $i->vat_rate,
+                ]))->values();
+            }
+        }
+
         // Award from a request for quotation: the winning supplier, their quote
         // reference and their prices go straight onto a new order.
         $fromRfq = null;
@@ -122,7 +135,7 @@ class PurchaseOrderController extends Controller
 
         return view('user.purchase-orders.form', [
             'fromRfq' => $fromRfq,
-            'order' => new PurchaseOrder(array_merge(['order_date' => now()->toDateString(), 'project_id' => $fromRequisition?->project_id], $rfqOrder)),
+            'order' => new PurchaseOrder(array_merge(['order_date' => now()->toDateString(), 'project_id' => $fromRequisition?->project_id], $duplicateOf ? ['supplier_id' => $duplicateOf->supplier_id, 'project_id' => $duplicateOf->project_id, 'discount_type' => $duplicateOf->discount_type, 'discount_value' => $duplicateOf->discount_value, 'notes' => $duplicateOf->notes] : [], $rfqOrder)),
             'suppliers' => Supplier::orderBy('name')->get(),
             'items' => Item::where('is_active', true)->with('baseUnit', 'itemUnits.unit')->orderBy('name')->get(),
             'units' => Unit::orderBy('name')->get(),

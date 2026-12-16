@@ -102,6 +102,7 @@
                                     </form>
                                 @endif
                                 <x-icon-button menu href="{{ route('app.expenses.pdf', $expense) }}" target="_blank" icon="printer" title="{{ __('Print voucher') }}" />
+                                <x-icon-button menu href="{{ route('app.expenses.create', ['duplicate' => $expense->id]) }}" icon="clipboard" title="{{ __('Duplicate') }}" />
                                 <x-icon-button menu href="{{ route('app.expenses.edit', $expense) }}" icon="pencil" title="{{ __('Edit') }}" />
                                 <form method="POST" action="{{ route('app.expenses.destroy', $expense) }}" data-confirm="{{ __('Delete this expense?') }}">
                                     @csrf @method('DELETE')

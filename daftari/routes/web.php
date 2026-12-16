@@ -414,6 +414,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
 
     Route::middleware('permission:invoices')->group(function () {
         Route::resource('sales-orders', \App\Http\Controllers\User\SalesOrderController::class)->parameters(['sales-orders' => 'salesOrder']);
+        Route::get('sales-orders/{salesOrder}/duplicate', [\App\Http\Controllers\User\SalesOrderController::class, 'duplicate'])->name('sales-orders.duplicate');
         Route::get('sales-orders/{salesOrder}/pdf', [\App\Http\Controllers\User\SalesOrderController::class, 'downloadPdf'])->middleware('throttle:pdf')->name('sales-orders.pdf');
         Route::post('sales-orders/{salesOrder}/email', [\App\Http\Controllers\User\SalesOrderController::class, 'email'])->middleware('throttle:pdf')->name('sales-orders.email');
         Route::post('sales-orders/{salesOrder}/confirm', [\App\Http\Controllers\User\SalesOrderController::class, 'confirm'])->name('sales-orders.confirm');
@@ -840,6 +841,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::post('recurring-bills/{recurringBill}/pause', [RecurringBillController::class, 'pause'])->name('recurring-bills.pause');
         Route::post('recurring-bills/{recurringBill}/resume', [RecurringBillController::class, 'resume'])->name('recurring-bills.resume');
         Route::resource('bills', BillController::class)->only(['index', 'create', 'store', 'show']);
+        Route::get('bills/{bill}/duplicate', [BillController::class, 'duplicate'])->name('bills.duplicate');
         Route::post('bills/bulk-export', [BillController::class, 'bulkExport'])->name('bills.bulk-export');
         Route::post('bills/bulk-void', [BillController::class, 'bulkVoid'])->name('bills.bulk-void');
         Route::post('bills/{bill}/post', [BillController::class, 'post'])->name('bills.post');

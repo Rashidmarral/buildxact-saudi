@@ -156,6 +156,30 @@ class BillController extends Controller
         ]);
     }
 
+    /**
+     * Starts a new bill from an existing one: the supplier, lines, tax and notes are carried
+     * over and shown in the normal create form (nothing is saved until you press save). The
+     * supplier's own invoice reference and the dates are deliberately left blank.
+     */
+    public function duplicate(Bill $bill)
+    {
+        $bill->load('items');
+
+        $input = [
+            'supplier_id' => $bill->supplier_id, 'project_id' => $bill->project_id, 'warehouse_id' => $bill->warehouse_id,
+            'wht_rate_id' => $bill->wht_rate_id, 'reverse_charge' => $bill->reverse_charge ? '1' : null,
+            'currency' => $bill->currency, 'exchange_rate' => $bill->exchange_rate,
+            'discount_type' => $bill->discount_type, 'discount_value' => $bill->discount_value, 'notes' => $bill->notes,
+            'items' => $bill->items->map(fn ($i) => [
+                'item_id' => $i->item_id, 'unit_id' => $i->unit_id, 'account_id' => $i->account_id, 'description' => $i->description,
+                'quantity' => (float) $i->quantity, 'unit_price' => (float) $i->unit_price, 'vat_rate' => (float) $i->vat_rate,
+            ])->values()->all(),
+        ];
+
+        return redirect()->route('app.bills.create')->withInput($input)
+            ->with('status', __('Copied from bill :number — review it and save.', ['number' => $bill->bill_number]));
+    }
+
     public function store(Request $request, LedgerPostingService $ledger)
     {
         $data = $this->validated($request);
