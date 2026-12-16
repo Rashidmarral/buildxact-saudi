@@ -1349,6 +1349,10 @@
     </td></tr></table>
 @endif
 
+@unless ($layout === 'quotation_offer')
+    @include('documents.print.pdf-contact-line', ['company' => $company])
+@endunless
+
 @include('documents.print.pdf-terms-and-conditions', ['doc' => $doc])
 
 @if ($tplBorder)
