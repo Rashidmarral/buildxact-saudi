@@ -7943,5 +7943,18 @@
     "Optional extras": "الإضافات الاختيارية",
     "Only included extras are in the total, the PDF totals and the invoice made from this quotation.": "الإضافات المضمّنة فقط تدخل في الإجمالي وإجماليات ملف PDF والفاتورة المنشأة من عرض السعر.",
     "Included — click to leave out": "مضمّن — انقر للاستبعاد",
-    "Not included — click to include": "غير مضمّن — انقر للتضمين"
+    "Not included — click to include": "غير مضمّن — انقر للتضمين",
+    "Bulk edit on :n item(s): :fields": "تعديل جماعي على :n صنف: :fields",
+    ":n item(s) updated.": "تم تحديث :n صنف.",
+    "Invoice print template": "قالب طباعة الفواتير",
+    "Company default": "الافتراضي للشركة",
+    "Used for this client's invoices, credit and debit notes, delivery notes and sales orders.": "يُستخدم لفواتير هذا العميل وإشعارات الدائن والمدين وإشعارات التسليم وأوامر البيع.",
+    "Quotation print template": "قالب طباعة عروض الأسعار",
+    "Used for this client's quotations and proforma invoices.": "يُستخدم لعروض أسعار هذا العميل والفواتير الأولية.",
+    "Edit selected items": "تعديل الأصناف المحددة",
+    ":n selected item(s). Leave a field blank to keep each item's current value. You see the old and new values before anything is saved.": "تم تحديد :n صنف. اترك الحقل فارغاً للإبقاء على القيمة الحالية لكل صنف. سترى القيم القديمة والجديدة قبل الحفظ.",
+    "Keep as is": "إبقاء كما هو",
+    "The reorder point only applies to items that track inventory. Prices are changed with \"Update prices\".": "نقطة إعادة الطلب تنطبق فقط على الأصناف التي تتبع المخزون. تُغيَّر الأسعار عبر \"تحديث الأسعار\".",
+    "Does not apply": "لا ينطبق",
+    "Apply these changes to :n item(s)?": "تطبيق هذه التغييرات على :n صنف؟"
 }
