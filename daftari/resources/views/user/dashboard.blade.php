@@ -143,6 +143,35 @@
     @endforeach
 </div>
 
+@if ($cashPosition)
+    <div class="@if (in_array('cash_position', $hiddenSections)) hidden @endif mt-6 rounded-2xl border border-slate-100 bg-white p-6 shadow-card">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+            <div>
+                <h2 class="font-semibold text-slate-900">{{ __('Cash & bank balances') }}</h2>
+                <p class="text-xs text-slate-400">{{ __('What is in your bank and cash accounts right now, from the ledger.') }}</p>
+            </div>
+            <div class="text-end">
+                <p class="text-xs text-slate-500">{{ __('Total') }}@if ($cashPosition['has_foreign']) ({{ $company->currency }}) @endif</p>
+                <p class="text-2xl font-bold {{ $cashPosition['total'] < 0 ? 'text-red-600' : 'text-slate-900' }}">{{ \App\Support\Money::format($cashPosition['total']) }}</p>
+            </div>
+        </div>
+        <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            @foreach ($cashPosition['accounts']->take(8) as $row)
+                <a href="{{ route('app.reports.bank-account-statement', ['bank_account_id' => $row['account']->id]) }}" class="card-hover flex items-center justify-between gap-3 rounded-xl border border-slate-100 px-4 py-3">
+                    <span class="flex min-w-0 items-center gap-2">
+                        <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">@include('partials.icon', ['name' => $row['account']->type === 'cash' ? 'income' : 'bank', 'class' => 'h-4 w-4'])</span>
+                        <span class="truncate text-sm font-medium text-slate-700">{{ $row['account']->name }}</span>
+                    </span>
+                    <span class="shrink-0 text-sm font-semibold tabular-nums {{ $row['balance'] < 0 ? 'text-red-600' : 'text-slate-900' }}">{{ \App\Support\Money::format($row['balance'], $row['currency']) }}</span>
+                </a>
+            @endforeach
+        </div>
+        @if ($cashPosition['accounts']->count() > 8)
+            <a href="{{ route('app.bank-accounts.index') }}" class="mt-3 inline-block text-xs font-semibold text-brand-700 hover:underline">{{ __('View all :count accounts', ['count' => $cashPosition['accounts']->count()]) }}</a>
+        @endif
+    </div>
+@endif
+
 <div class="mt-6 grid gap-5 lg:grid-cols-3">
     <div class="@if (in_array('sales_purchases', $hiddenSections)) hidden @endif rounded-2xl border border-slate-100 bg-white p-6 shadow-card lg:col-span-2">
         <h2 class="mb-1 font-semibold text-slate-900">{{ __('Sales & Purchases') }}</h2>

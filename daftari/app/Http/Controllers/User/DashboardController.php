@@ -34,6 +34,7 @@ class DashboardController extends Controller
     /** Sections a user can switch off on their own dashboard (key => label). */
     public const SECTIONS = [
         'stats' => 'Key figures',
+        'cash_position' => 'Cash & bank balances',
         'sales_purchases' => 'Sales & Purchases',
         'top_items' => 'Top Selling Products',
         'payment_flow' => 'Payment Sent & Received',
@@ -193,9 +194,51 @@ class DashboardController extends Controller
             ? $custodyAccounts->sum(fn ($a) => $a->currentBalance())
             : null;
 
+        $cashPosition = Auth::user()->hasPermission('cash_banks') ? $this->cashPosition($company) : null;
+
         $hiddenSections = array_values(array_intersect((array) Auth::user()->dashboard_hidden, array_keys(self::SECTIONS)));
 
-        return view('user.dashboard', compact('company', 'stats', 'recentInvoices', 'aging', 'checklist', 'charts', 'vatDue', 'zatcaSlaWarning', 'hiddenSections'));
+        return view('user.dashboard', compact('company', 'cashPosition', 'stats', 'recentInvoices', 'aging', 'checklist', 'charts', 'vatDue', 'zatcaSlaWarning', 'hiddenSections'));
+    }
+
+    /**
+     * What is in the bank and in the tills right now, from the ledger — the
+     * same balance the Bank Accounts page shows. Personal custody accounts are
+     * left out (they have their own card), and so are inactive accounts with
+     * nothing in them. The headline total adds only accounts held in the
+     * company's own currency, since adding SAR to USD would be meaningless.
+     *
+     * @return array{accounts: \Illuminate\Support\Collection, total: float, has_foreign: bool}|null
+     */
+    private function cashPosition(\App\Models\Company $company): ?array
+    {
+        $accounts = BankAccount::where('is_personal', false)->orderBy('name')->get();
+
+        if ($accounts->isEmpty()) {
+            return null;
+        }
+
+        $movement = \App\Models\JournalEntryLine::query()
+            ->whereIn('account_id', $accounts->pluck('account_id')->filter())
+            ->selectRaw('account_id, SUM(debit) - SUM(credit) AS net')
+            ->groupBy('account_id')
+            ->pluck('net', 'account_id');
+
+        $rows = $accounts->map(fn (BankAccount $a) => [
+            'account' => $a,
+            'balance' => round((float) $a->opening_balance + (float) ($movement[$a->account_id] ?? 0), 2),
+            'currency' => $a->currency ?: $company->currency,
+        ])->filter(fn (array $r) => $r['account']->is_active || abs($r['balance']) > 0.004)->values();
+
+        if ($rows->isEmpty()) {
+            return null;
+        }
+
+        return [
+            'accounts' => $rows,
+            'total' => (float) $rows->where('currency', $company->currency)->sum('balance'),
+            'has_foreign' => $rows->contains(fn (array $r) => $r['currency'] !== $company->currency),
+        ];
     }
 
     /**
