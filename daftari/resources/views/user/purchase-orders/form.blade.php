@@ -158,6 +158,7 @@ $existingItems = $order->exists ? $order->items : ($prefillItems ?? collect());
 
     <div class="bg-white rounded-xl border border-slate-100 p-6">
         <label class="block text-sm font-medium text-slate-700">{{ __('Notes') }}</label>
+        @include('user.partials.text-snippet-picker')
         <textarea name="notes" id="pv-notes" rows="3" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">{{ old('notes', $order->notes) }}</textarea>
     </div>
 

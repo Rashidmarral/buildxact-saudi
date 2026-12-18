@@ -262,6 +262,7 @@ $initialTermsPreset = in_array($initialTermsDays, $presetTermsDays, true) ? (str
         </div>
         @endif
         <label class="block text-sm font-medium text-slate-700">{{ __('Notes') }}</label>
+        @include('user.partials.text-snippet-picker')
         <textarea name="notes" id="pv-notes" rows="3" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">{{ old('notes', $invoice->notes) }}</textarea>
     </div>
 

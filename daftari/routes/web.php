@@ -1239,6 +1239,10 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
     Route::get('settings/delegations', [\App\Http\Controllers\User\ApprovalDelegationController::class, 'index'])->name('approval-delegations.index');
     Route::post('settings/delegations', [\App\Http\Controllers\User\ApprovalDelegationController::class, 'store'])->name('approval-delegations.store');
     Route::delete('settings/delegations/{approvalDelegation}', [\App\Http\Controllers\User\ApprovalDelegationController::class, 'destroy'])->name('approval-delegations.destroy');
+    Route::get('text-snippets', [\App\Http\Controllers\User\TextSnippetController::class, 'index'])->name('text-snippets.index')->middleware('permission:settings');
+    Route::post('text-snippets', [\App\Http\Controllers\User\TextSnippetController::class, 'store'])->name('text-snippets.store')->middleware('permission:settings');
+    Route::put('text-snippets/{textSnippet}', [\App\Http\Controllers\User\TextSnippetController::class, 'update'])->name('text-snippets.update')->middleware('permission:settings');
+    Route::delete('text-snippets/{textSnippet}', [\App\Http\Controllers\User\TextSnippetController::class, 'destroy'])->name('text-snippets.destroy')->middleware('permission:settings');
     Route::get('email-templates', [EmailTemplateController::class, 'index'])->name('email-templates.index')->middleware('permission:settings');
     Route::put('email-templates/{key}', [EmailTemplateController::class, 'update'])->name('email-templates.update')->middleware('permission:settings');
     Route::delete('email-templates/{key}', [EmailTemplateController::class, 'reset'])->name('email-templates.reset')->middleware('permission:settings');

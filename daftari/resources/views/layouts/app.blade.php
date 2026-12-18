@@ -386,6 +386,7 @@
                     @include('partials.nav-item', ['route' => 'app.branches.index', 'label' => __('Branches'), 'icon' => 'branches'])
                     @include('partials.nav-item', ['route' => 'app.invoice-templates.gallery', 'label' => __('Invoice Templates'), 'icon' => 'templates'])
                     @include('partials.nav-item', ['route' => 'app.email-templates.index', 'label' => __('Email templates'), 'icon' => 'templates'])
+                    @include('partials.nav-item', ['route' => 'app.text-snippets.index', 'label' => __('Saved text'), 'icon' => 'templates'])
                     @include('partials.nav-item', ['route' => 'app.recycle-bin.index', 'label' => __('Recycle bin'), 'icon' => 'trash'])
                     @include('partials.nav-item', ['route' => 'app.activity.index', 'label' => __('Activity log'), 'icon' => 'activity'])
                     @include('partials.nav-item', ['route' => 'app.modules.index', 'label' => __('Modules'), 'icon' => 'puzzle'])
