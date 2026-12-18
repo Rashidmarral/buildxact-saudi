@@ -14,6 +14,22 @@
     </div>
 </div>
 
+@if ($categories->isNotEmpty() || request('category'))
+    <form method="GET" class="mb-3 flex flex-wrap items-center gap-2 text-sm">
+        @foreach (request()->except(['category', 'page']) as $key => $value)
+            @if (is_scalar($value))<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endif
+        @endforeach
+        <label class="text-slate-500">{{ __('Category') }}</label>
+        <select name="category" onchange="this.form.submit()" class="rounded-lg border border-slate-200 py-1.5 text-sm">
+            <option value="">{{ __('All categories') }}</option>
+            @foreach ($categories as $category)
+                <option value="{{ $category }}" @selected(strtolower((string) request('category')) === strtolower($category))>{{ $category }}</option>
+            @endforeach
+            <option value="__none" @selected(request('category') === '__none')>{{ __('No category') }}</option>
+        </select>
+    </form>
+@endif
+
 @if ($items->isEmpty())
     <div class="bg-white rounded-xl border border-slate-100">
         <p class="px-6 py-8 text-sm text-slate-500">{{ __('No items yet.') }}</p>

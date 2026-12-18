@@ -281,4 +281,28 @@ class Item extends Model
 
         return $factor > 0 ? $quantity / $factor : $quantity;
     }
+
+    /**
+     * Categories are free text, so "Spare parts" and "spare part " would
+     * otherwise become separate groups. A new value is trimmed and, when it
+     * matches an existing category ignoring case, takes that spelling.
+     */
+    public static function canonicalCategory(?string $category): ?string
+    {
+        $category = trim((string) $category);
+        if ($category === '') {
+            return null;
+        }
+
+        return static::query()->whereNotNull('category')
+            ->whereRaw('LOWER(category) = ?', [mb_strtolower($category)])
+            ->value('category') ?? $category;
+    }
+
+    /** @return \Illuminate\Support\Collection<int,string> */
+    public static function categoryNames(): \Illuminate\Support\Collection
+    {
+        return static::query()->whereNotNull('category')->where('category', '!=', '')
+            ->distinct()->orderBy('category')->pluck('category');
+    }
 }

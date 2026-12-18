@@ -34,13 +34,22 @@ class ItemController extends Controller
         \App\Support\ListSearch::apply($query, $request->query('search'), ['name','name_ar','sku','barcode','description','category']);
         \App\Models\Tag::filter($query, $request->query('tag'), 'item');
 
+        $category = trim((string) $request->query('category', ''));
+        if ($category === '__none') {
+            $query->where(fn ($q) => $q->whereNull('category')->orWhere('category', ''));
+        } elseif ($category !== '') {
+            $query->whereRaw('LOWER(category) = ?', [mb_strtolower($category)]);
+        }
+
         if ($request->query('export') === 'csv') {
             return $this->csvResponse('items.csv', $this->csvHeader(), $query->get()->map(fn ($item) => $this->csvRow($item)));
         }
 
         $items = $query->paginate($this->resolvePerPage($request))->withQueryString();
 
-        return view('user.items.index', compact('items'));
+        $categories = Item::categoryNames();
+
+        return view('user.items.index', compact('items', 'categories'));
     }
 
     /**
@@ -490,7 +499,7 @@ class ItemController extends Controller
                     'item_type' => strtolower($row['item_type'] ?? '') === 'service' ? 'service' : 'physical',
                     'sku' => $row['sku'] ?: null,
                     'barcode' => $row['barcode'] ?: null,
-                    'category' => $row['category'] ?: null,
+                    'category' => Item::canonicalCategory($row['category'] ?: null),
                     'unit_price' => $row['unit_price'] ?: null,
                     'purchase_price' => $row['purchase_price'] ?: null,
                     'vat_rate' => $row['vat_rate'] !== '' ? $row['vat_rate'] : TaxRate::defaultRate($companyId),
@@ -608,6 +617,8 @@ class ItemController extends Controller
         ]);
 
         unset($data['image']);
+
+        $data['category'] = Item::canonicalCategory($data['category'] ?? null);
 
         $data['is_active'] = $request->boolean('is_active', true);
         $data['is_kit'] = $request->boolean('is_kit');

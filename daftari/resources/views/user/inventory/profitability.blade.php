@@ -5,7 +5,11 @@
 @section('content')
 @include('user.inventory.partials.tabs')
 
-<div class="flex items-center justify-end mb-4">
+<div class="flex items-center justify-between mb-4">
+    <div class="inline-flex overflow-hidden rounded-lg border border-slate-200 bg-white text-sm font-semibold">
+        <a href="{{ route('app.inventory.profitability', array_merge(request()->query(), ['group' => 'item'])) }}" class="px-4 py-2 {{ $groupBy === 'item' ? 'bg-brand-600 text-white' : 'text-slate-600' }}">{{ __('By item') }}</a>
+        <a href="{{ route('app.inventory.profitability', array_merge(request()->query(), ['group' => 'category'])) }}" class="px-4 py-2 {{ $groupBy === 'category' ? 'bg-brand-600 text-white' : 'text-slate-600' }}">{{ __('By category') }}</a>
+    </div>
     <a href="{{ route('app.inventory.profitability', array_merge(request()->query(), ['export' => 'csv'])) }}" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Download CSV') }}</a>
 </div>
 
@@ -15,7 +19,7 @@
     <table class="w-full text-sm">
         <thead>
             <tr class="text-left text-slate-500 border-b border-slate-100">
-                <th class="px-6 py-3 font-medium">{{ __('Item') }}</th>
+                <th class="px-6 py-3 font-medium">{{ $groupBy === 'category' ? __('Category') : __('Item') }}</th>
                 <th class="px-6 py-3 font-medium text-end">{{ __('Qty sold') }}</th>
                 <th class="px-6 py-3 font-medium text-end">{{ __('Revenue') }}</th>
                 <th class="px-6 py-3 font-medium text-end">{{ __('Cost') }}</th>
@@ -26,7 +30,7 @@
         <tbody>
             @forelse ($rows as $row)
                 <tr class="border-b border-slate-50 last:border-0 hover:bg-slate-50">
-                    <td class="px-6 py-3 font-medium text-slate-800">{{ $row['item']->name }}</td>
+                    <td class="px-6 py-3 font-medium text-slate-800">{{ $row['label'] }}</td>
                     <td class="px-6 py-3 text-end">{{ rtrim(rtrim(number_format($row['quantity'], 2), '0'), '.') }}</td>
                     <td class="px-6 py-3 text-end">{{ \App\Support\Money::format($row['revenue']) }}</td>
                     <td class="px-6 py-3 text-end">{{ \App\Support\Money::format($row['cost']) }}</td>

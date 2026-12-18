@@ -180,6 +180,29 @@ class InventoryController extends Controller
             ->sortByDesc('margin')
             ->values();
 
+        // "By category" folds the item rows into one row per item category
+        // (case-insensitive, blank = Uncategorised) using the same numbers.
+        $groupBy = $request->query('group') === 'category' ? 'category' : 'item';
+        if ($groupBy === 'category') {
+            $rows = $rows->groupBy(fn (array $row) => mb_strtolower(trim((string) $row['item']->category)))
+                ->map(function ($group) {
+                    $revenue = (float) $group->sum('revenue');
+                    $cost = (float) $group->sum('cost');
+                    $name = trim((string) $group->first()['item']->category);
+
+                    return [
+                        'label' => $name === '' ? __('Uncategorised') : $name,
+                        'quantity' => (float) $group->sum('quantity'),
+                        'revenue' => $revenue,
+                        'cost' => $cost,
+                        'margin' => $revenue - $cost,
+                        'margin_percent' => $revenue > 0.004 ? (($revenue - $cost) / $revenue) * 100 : 0.0,
+                    ];
+                })->sortByDesc('margin')->values();
+        } else {
+            $rows = $rows->map(fn (array $row) => $row + ['label' => $row['item']->name]);
+        }
+
         $totals = [
             'revenue' => (float) $rows->sum('revenue'),
             'cost' => (float) $rows->sum('cost'),
@@ -188,9 +211,9 @@ class InventoryController extends Controller
 
         if ($request->query('export') === 'csv') {
             return $this->csvResponse('item-profitability.csv',
-                [__('Item'), __('Qty sold'), __('Revenue'), __('Cost'), __('Margin'), __('Margin %')],
+                [$groupBy === 'category' ? __('Category') : __('Item'), __('Qty sold'), __('Revenue'), __('Cost'), __('Margin'), __('Margin %')],
                 $rows->map(fn (array $row) => [
-                    $row['item']->name,
+                    $row['label'],
                     rtrim(rtrim(number_format($row['quantity'], 2, '.', ''), '0'), '.'),
                     number_format($row['revenue'], 2, '.', ''),
                     number_format($row['cost'], 2, '.', ''),
@@ -203,6 +226,7 @@ class InventoryController extends Controller
             'rows' => $rows,
             'totals' => $totals,
             'period' => $period,
+            'groupBy' => $groupBy,
         ]);
     }
 }

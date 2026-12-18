@@ -32,7 +32,12 @@
 
         <div>
             <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Category') }}</label>
-            <input type="text" name="category" value="{{ old('category', $item->category) }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+            <input type="text" name="category" list="item-categories" autocomplete="off" value="{{ old('category', $item->category) }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+            <datalist id="item-categories">
+                @foreach (\App\Models\Item::categoryNames() as $existingCategory)
+                    <option value="{{ $existingCategory }}">
+                @endforeach
+            </datalist>
         </div>
         <div>
             <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Expiry date') }}</label>
