@@ -1733,10 +1733,25 @@ class LedgerPostingService
 
         $this->requireAccounts(['expense account' => $expenseAccount, 'counterpart' => $counterpart], 'expense');
 
-        $lines = [
-            ['account_id' => $expenseAccount->id, 'debit' => $expense->amount, 'memo' => $expense->vendor_name],
-            ['account_id' => $counterpart->id, 'credit' => $expense->amount + $expense->vat_amount],
-        ];
+        $lines = [];
+
+        // A receipt split across categories debits each category's own
+        // account for its net share (the splits always add up to the
+        // expense's net amount); an unsplit expense keeps the single line.
+        $splits = $expense->splits()->with('category.linkedAccount')->get();
+        if ($splits->isNotEmpty()) {
+            foreach ($splits as $split) {
+                $lines[] = [
+                    'account_id' => ($split->category?->linkedAccount ?? $expenseAccount)->id,
+                    'debit' => $split->amount,
+                    'memo' => $expense->vendor_name,
+                ];
+            }
+        } else {
+            $lines[] = ['account_id' => $expenseAccount->id, 'debit' => $expense->amount, 'memo' => $expense->vendor_name];
+        }
+
+        $lines[] = ['account_id' => $counterpart->id, 'credit' => $expense->amount + $expense->vat_amount];
 
         if ($expense->vat_amount > 0 && $vatInput) {
             $lines[] = ['account_id' => $vatInput->id, 'debit' => $expense->vat_amount];

@@ -57,6 +57,34 @@
         </div>
     </div>
 
+    <div x-data="{ rows: @json(old('splits', $expense->exists ? $expense->splits->map(fn ($sp) => ['expense_category_id' => $sp->expense_category_id, 'gross_amount' => (string) $sp->gross_amount])->all() : [])), get on() { return this.rows.length > 0 }, total() { return this.rows.reduce((t, r) => t + (parseFloat(r.gross_amount) || 0), 0) }, gross() { return parseFloat(document.getElementById('gross_amount')?.value) || 0 } }" class="rounded-lg border border-slate-200 p-3">
+        <label class="flex items-center gap-2 text-sm text-slate-700">
+            <input type="checkbox" :checked="on" @change="$event.target.checked ? rows = [{expense_category_id: '', gross_amount: ''}, {expense_category_id: '', gross_amount: ''}] : rows = []">
+            {{ __('Split this receipt across several categories') }}
+        </label>
+        <template x-if="on">
+            <div class="mt-3 space-y-2">
+                <template x-for="(row, i) in rows" :key="i">
+                    <div class="flex items-center gap-2">
+                        <select :name="`splits[${i}][expense_category_id]`" x-model="row.expense_category_id" class="w-full rounded-lg border border-slate-200 text-sm">
+                            <option value="">{{ __('None') }}</option>
+                            @foreach ($categories as $category)
+                                <option value="{{ $category->id }}">{{ $category->name }}</option>
+                            @endforeach
+                        </select>
+                        <input type="number" step="0.01" min="0.01" :name="`splits[${i}][gross_amount]`" x-model="row.gross_amount" placeholder="{{ __('Amount incl. VAT') }}" class="w-40 rounded-lg border border-slate-200 text-sm">
+                        <button type="button" @click="rows.splice(i, 1)" x-show="rows.length > 2" class="text-xs text-rose-600">{{ __('Remove') }}</button>
+                    </div>
+                </template>
+                <div class="flex items-center justify-between text-xs">
+                    <button type="button" @click="rows.push({expense_category_id: '', gross_amount: ''})" x-show="rows.length < 10" class="font-medium text-brand-600">+ {{ __('Add category') }}</button>
+                    <span :class="Math.abs(total() - gross()) < 0.005 ? 'text-emerald-600' : 'text-rose-600'">{{ __('Split total') }}: <span x-text="total().toFixed(2)"></span> / <span x-text="gross().toFixed(2)"></span></span>
+                </div>
+                @error('splits')<p class="text-sm text-rose-600">{{ $message }}</p>@enderror
+            </div>
+        </template>
+    </div>
+
     <div class="grid sm:grid-cols-2 gap-4">
         <div>
             <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Financial account') }}</label>

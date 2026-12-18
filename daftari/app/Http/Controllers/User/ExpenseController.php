@@ -144,8 +144,12 @@ class ExpenseController extends Controller
         $requiresApproval = $chainSteps !== null ? $chainSteps->isNotEmpty() : $company->expenseRequiresApproval($amount);
         $data['status'] = $requiresApproval ? 'pending_approval' : 'approved';
 
-        $expense = DB::transaction(function () use ($data, $requiresApproval, $ledger, $chain, $chainSteps) {
+        $splitRows = $data['_splits'] ?? [];
+        unset($data['_splits']);
+
+        $expense = DB::transaction(function () use ($data, $splitRows, $requiresApproval, $ledger, $chain, $chainSteps) {
             $expense = Expense::create($data);
+            $this->syncSplits($expense, $splitRows);
 
             if ($chainSteps !== null && $chainSteps->isNotEmpty()) {
                 $chain->start($expense, $chainSteps);
@@ -233,8 +237,12 @@ class ExpenseController extends Controller
         $wasPosted = $expense->status === 'approved' && ! $expense->linked_journal_entry_id;
         $old = ['gross_amount' => $expense->gross_amount, 'tax_category' => $expense->tax_category, 'expense_date' => $expense->expense_date?->toDateString()];
 
-        DB::transaction(function () use ($expense, $data, $ledger, $wasPosted) {
+        $splitRows = $data['_splits'] ?? [];
+        unset($data['_splits']);
+
+        DB::transaction(function () use ($expense, $data, $splitRows, $ledger, $wasPosted) {
             $expense->update($data);
+            $this->syncSplits($expense, $splitRows);
 
             // Still awaiting approval — nothing was ever posted, so there's
             // nothing to repost either; the approve action does that once.
@@ -306,6 +314,7 @@ class ExpenseController extends Controller
         $expenses = Expense::whereIn('id', $data['ids'])
             ->whereIn('status', ['pending_approval', 'approved'])
             ->whereNull('linked_journal_entry_id')
+            ->whereDoesntHave('splits')
             ->get();
 
         $recoded = 0;
@@ -518,7 +527,48 @@ class ExpenseController extends Controller
         $data['vat_amount'] = $vat;
         $data['amount'] = round($gross - $vat, 2);
 
+        $rows = collect($data['splits'] ?? [])
+            ->filter(fn ($row) => ! empty($row['gross_amount']))
+            ->values();
+        unset($data['splits']);
+
+        // A single row is just a normal expense; two or more must add up
+        // to the receipt total, and the net shares must add up to the
+        // expense's net amount (the last row absorbs any rounding cent).
+        if ($rows->count() >= 2) {
+            if (abs($rows->sum(fn ($row) => (float) $row['gross_amount']) - $gross) > 0.005) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'splits' => __('The split amounts (:split) must add up to the total (:total).', [
+                        'split' => number_format($rows->sum(fn ($row) => (float) $row['gross_amount']), 2),
+                        'total' => number_format($gross, 2),
+                    ]),
+                ]);
+            }
+
+            $netLeft = $data['amount'];
+            $built = [];
+            foreach ($rows as $i => $row) {
+                $g = (float) $row['gross_amount'];
+                $net = $i === $rows->count() - 1 ? round($netLeft, 2) : round($g - round($g * $rate / (100 + $rate), 2), 2);
+                $netLeft = round($netLeft - $net, 2);
+                $built[] = ['expense_category_id' => $row['expense_category_id'] ?: null, 'gross_amount' => $g, 'amount' => $net];
+            }
+            $data['_splits'] = $built;
+            // Reports and limits that look at one category follow the largest share.
+            $data['expense_category_id'] = collect($built)->sortByDesc('gross_amount')->first()['expense_category_id'];
+        } elseif ($rows->count() === 1 && empty($data['expense_category_id'])) {
+            $data['expense_category_id'] = $rows->first()['expense_category_id'] ?: null;
+        }
+
         return $data;
+    }
+
+    private function syncSplits(Expense $expense, array $splits): void
+    {
+        $expense->splits()->delete();
+        foreach ($splits as $split) {
+            $expense->splits()->create($split + ['company_id' => $expense->company_id]);
+        }
     }
 
     private function validated(Request $request): array
@@ -540,6 +590,9 @@ class ExpenseController extends Controller
             'tax_category' => ['required', Rule::in(Expense::TAX_CATEGORIES)],
             'reference' => ['nullable', 'string', 'max:255'],
             'expense_date' => ['required', 'date'],
+            'splits' => ['nullable', 'array', 'max:10'],
+            'splits.*.expense_category_id' => ['nullable', Rule::exists('expense_categories', 'id')->where('company_id', $companyId)],
+            'splits.*.gross_amount' => ['nullable', 'numeric', 'min:0.01'],
         ]);
 
         // "Paid personally by the owner" always means no company account

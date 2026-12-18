@@ -56,6 +56,11 @@ class Expense extends Model
         return $this->belongsTo(User::class, 'approved_by');
     }
 
+    public function splits(): HasMany
+    {
+        return $this->hasMany(ExpenseSplit::class);
+    }
+
     public function category(): BelongsTo
     {
         return $this->belongsTo(ExpenseCategory::class, 'expense_category_id');
