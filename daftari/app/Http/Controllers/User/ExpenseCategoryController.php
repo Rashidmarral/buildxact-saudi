@@ -123,6 +123,7 @@ class ExpenseCategoryController extends Controller
                 Rule::exists('expense_categories', 'id')->where(fn ($q) => $q->where('company_id', $companyId)),
                 $category?->exists ? Rule::notIn([$category->id]) : 'nullable',
             ],
+            'monthly_limit' => ['nullable', 'numeric', 'min:0.01', 'max:999999999'],
             'linked_account_id' => [
                 'nullable',
                 Rule::exists('accounts', 'id')->where(fn ($q) => $q->where('company_id', $companyId)),

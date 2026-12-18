@@ -158,6 +158,10 @@ class ExpenseController extends Controller
             return $expense;
         });
 
+        if ($warning = $expense->category?->monthlyLimitWarning($expense->expense_date)) {
+            session()->flash('warning', $warning);
+        }
+
         $bankStatementLineId = $request->integer('bank_statement_line_id') ?: null;
         $reconciliationLine = $bankStatementLineId ? BankStatementLine::find($bankStatementLineId) : null;
 
@@ -245,6 +249,10 @@ class ExpenseController extends Controller
                 $ledger->postExpense($expense);
             }
         });
+
+        if ($warning = $expense->fresh()->category?->monthlyLimitWarning($expense->fresh()->expense_date)) {
+            session()->flash('warning', $warning);
+        }
 
         AuditLog::record(
             'expense.update',

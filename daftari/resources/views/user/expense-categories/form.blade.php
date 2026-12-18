@@ -42,6 +42,11 @@
 
         <div class="bg-white rounded-xl border border-slate-100 p-6 space-y-5">
             <div>
+                <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Monthly spending limit') }}</label>
+                <input type="number" step="0.01" min="0" name="monthly_limit" value="{{ old('monthly_limit', $category->monthly_limit) }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+                <p class="text-xs text-slate-400 mt-1">{{ __('Optional. You are warned when a month\'s expenses in this category pass it. Nothing is blocked.') }}</p>
+            </div>
+            <div>
                 <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Posts to GL account') }}</label>
                 <select name="linked_account_id" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
                     <option value="">{{ __('— Use the company default (Operating Expenses) —') }}</option>
