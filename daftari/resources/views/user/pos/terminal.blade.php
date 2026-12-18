@@ -9,6 +9,9 @@
         registerId: {{ $register->id }},
         itemLookupUrl: '{{ route('app.pos.item-lookup') }}',
         checkoutUrl: '{{ route('app.pos.checkout') }}',
+        holdUrl: '{{ route('app.pos.hold') }}',
+        heldUrlBase: '{{ url('app/pos/held') }}',
+        held: @js($heldSales),
     })" class="grid lg:grid-cols-3 gap-6">
 
     {{-- Search & cart --}}
@@ -67,6 +70,23 @@
                 </tbody>
             </table>
         </div>
+
+        <template x-if="held.length > 0">
+            <div class="rounded-xl border border-amber-200 bg-amber-50 p-4">
+                <h3 class="mb-2 text-sm font-semibold text-amber-900">{{ __('Held sales') }} (<span x-text="held.length"></span>)</h3>
+                <ul class="space-y-1.5">
+                    <template x-for="h in held" :key="h.id">
+                        <li class="flex items-center justify-between gap-3 rounded-lg bg-white px-3 py-2 text-sm">
+                            <span class="text-slate-700"><span class="font-medium" x-text="h.label || '{{ __('Held sale') }}'"></span> · <span x-text="h.lines"></span> {{ __('lines') }} · <span class="tabular-nums" x-text="h.total.toFixed(2)"></span> · <span class="text-slate-400" x-text="h.at"></span></span>
+                            <span class="flex items-center gap-3">
+                                <button type="button" @click="resume(h)" class="font-semibold text-brand-700 hover:underline">{{ __('Resume') }}</button>
+                                <button type="button" @click="discard(h)" class="text-red-500 hover:text-red-700" title="{{ __('Discard') }}">✕</button>
+                            </span>
+                        </li>
+                    </template>
+                </ul>
+            </div>
+        </template>
     </div>
 
     {{-- Totals & payment --}}
@@ -109,6 +129,7 @@
                 <p class="text-xs text-red-600" x-text="error"></p>
             </template>
 
+            <button type="button" @click="hold()" :disabled="cart.length === 0 || submitting" class="w-full rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50">{{ __('Hold this sale') }}</button>
             <button type="button" @click="checkout()" :disabled="cart.length === 0 || submitting" class="w-full rounded-lg bg-brand-600 px-4 py-3 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
                 <span x-show="!submitting">{{ __('Complete sale') }}</span>
                 <span x-show="submitting">{{ __('Processing...') }}</span>
@@ -146,6 +167,42 @@ function posTerminal(config) {
         total: 0,
         error: null,
         submitting: false,
+        held: config.held || [],
+
+        headers() {
+            return { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.getElementById('csrf-token').value, 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
+        },
+
+        async hold() {
+            if (this.cart.length === 0) return;
+            this.error = null;
+            const res = await fetch(config.holdUrl, {
+                method: 'POST', headers: this.headers(),
+                body: JSON.stringify({ register_id: this.registerId, lines: this.cart.map(l => ({ item_id: l.item_id, name: l.name, quantity: l.quantity, unit_price: l.unit_price, vat_rate: l.vat_rate })) }),
+            });
+            if (!res.ok) { this.error = @js(__('Something went wrong.')); return; }
+            this.held.unshift(await res.json());
+            this.cart = [];
+            this.payments = [];
+            this.recalc();
+        },
+
+        async resume(h) {
+            if (this.cart.length > 0 && !(await window.appDialog.confirm({ message: @js(__('Replace the current cart with this held sale?')) }))) return;
+            const res = await fetch(config.heldUrlBase + '/' + h.id + '/resume', { method: 'POST', headers: this.headers() });
+            if (!res.ok) { this.error = @js(__('That held sale is no longer available.')); this.held = this.held.filter(x => x.id !== h.id); return; }
+            const data = await res.json();
+            this.cart = data.lines;
+            this.payments = [];
+            this.held = this.held.filter(x => x.id !== h.id);
+            this.recalc();
+        },
+
+        async discard(h) {
+            if (!(await window.appDialog.confirm({ message: @js(__('Discard this held sale?')), tone: 'danger' }))) return;
+            await fetch(config.heldUrlBase + '/' + h.id, { method: 'DELETE', headers: this.headers() });
+            this.held = this.held.filter(x => x.id !== h.id);
+        },
 
         async search(forceFirst = false) {
             if (this.query.trim().length < 1) { this.results = []; return; }

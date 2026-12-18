@@ -49,7 +49,68 @@ class PosController extends Controller
             'registers' => $registers,
             'shift' => $shift,
             'extraPaymentModes' => $this->extraPaymentModes(),
+            'heldSales' => \App\Models\PosHeldSale::where('pos_register_id', $register->id)->latest()->get()
+                ->map(fn ($h) => $this->heldPayload($h))->values(),
         ]);
+    }
+
+    /** @return array<string,mixed> */
+    private function heldPayload(\App\Models\PosHeldSale $held): array
+    {
+        return [
+            'id' => $held->id,
+            'label' => $held->label,
+            'lines' => count($held->lines),
+            'total' => (float) $held->total,
+            'at' => $held->created_at->format('H:i'),
+            'by' => $held->user?->name,
+        ];
+    }
+
+    /** Set the current cart aside so the next customer can be served. */
+    public function holdSale(Request $request)
+    {
+        $companyId = Auth::user()->company_id;
+        $data = $request->validate([
+            'register_id' => ['required', Rule::exists('pos_registers', 'id')->where('company_id', $companyId)],
+            'label' => ['nullable', 'string', 'max:60'],
+            'lines' => ['required', 'array', 'min:1', 'max:200'],
+            'lines.*.item_id' => ['required', Rule::exists('items', 'id')->where('company_id', $companyId)],
+            'lines.*.name' => ['nullable', 'string', 'max:255'],
+            'lines.*.quantity' => ['required', 'numeric', 'min:0.001'],
+            'lines.*.unit_price' => ['nullable', 'numeric', 'min:0'],
+            'lines.*.vat_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
+        ]);
+
+        $lines = collect($data['lines'])->map(fn ($l) => [
+            'item_id' => (int) $l['item_id'], 'name' => (string) ($l['name'] ?? ''), 'quantity' => (float) $l['quantity'],
+            'unit_price' => (float) ($l['unit_price'] ?? 0), 'vat_rate' => (float) ($l['vat_rate'] ?? 0),
+        ])->values()->all();
+
+        $total = round(collect($lines)->sum(fn ($l) => $l['quantity'] * $l['unit_price'] * (1 + $l['vat_rate'] / 100)), 2);
+
+        $held = \App\Models\PosHeldSale::create([
+            'company_id' => $companyId, 'pos_register_id' => $data['register_id'], 'user_id' => Auth::id(),
+            'label' => $data['label'] ?? null, 'lines' => $lines, 'total' => $total,
+        ]);
+
+        return response()->json($this->heldPayload($held->load('user')));
+    }
+
+    /** Take a held sale back: returns its lines and removes it, so it can't be resumed twice. */
+    public function resumeHeld(\App\Models\PosHeldSale $held)
+    {
+        $lines = $held->lines;
+        $held->delete();
+
+        return response()->json(['lines' => $lines]);
+    }
+
+    public function discardHeld(\App\Models\PosHeldSale $held)
+    {
+        $held->delete();
+
+        return response()->json(['ok' => true]);
     }
 
     /**

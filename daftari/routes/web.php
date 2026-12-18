@@ -974,6 +974,9 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::post('pos/shift/{shift}/close', [PosController::class, 'closeShift'])->name('pos.shift.close');
         Route::get('pos/shift/{shift}', [PosController::class, 'showShift'])->name('pos.shifts.show');
         Route::post('pos/checkout', [PosController::class, 'checkout'])->name('pos.checkout');
+        Route::post('pos/hold', [PosController::class, 'holdSale'])->name('pos.hold');
+        Route::post('pos/held/{held}/resume', [PosController::class, 'resumeHeld'])->name('pos.held.resume');
+        Route::delete('pos/held/{held}', [PosController::class, 'discardHeld'])->name('pos.held.discard');
         Route::get('pos-sales', [PosController::class, 'index'])->name('pos.sales.index');
         Route::post('pos-sales/{sale}/void', [PosController::class, 'voidSale'])->name('pos.sales.void');
         Route::get('pos-sales/{sale}/return', [\App\Http\Controllers\User\PosReturnController::class, 'create'])->name('pos.returns.create');
