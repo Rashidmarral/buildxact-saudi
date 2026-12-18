@@ -45,6 +45,86 @@ window.initSearchableSelect = function (select, options = {}) {
     });
 };
 
+// Type-to-search for every client, supplier and product picker in the app.
+// A plain <select> only jumps to the first option starting with the typed
+// letter, so finding "Ramy Trading" among 300 clients meant scrolling.
+// Instead of editing 200 views, any select whose name is a client/supplier/
+// item reference is upgraded automatically — including ones that appear
+// later (rows added by JS or Alpine). Add data-searchable to opt another
+// select in, or data-no-search to opt one out.
+const SEARCHABLE_SELECT = [
+    'select[name="client_id"]', 'select[name="supplier_id"]', 'select[name="item_id"]',
+    'select[name$="[item_id]"]', 'select[name="component_item_id"]', 'select[name$="[component_item_id]"]',
+    'select[data-searchable]',
+].join(',');
+const valueDescriptor = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+
+function enhanceSearchableSelect(select) {
+    if (select.tomselect || select.hasAttribute('data-no-search') || select.closest('.ts-wrapper')) {
+        return;
+    }
+    // A handful of options is quicker to scan than to search.
+    if (select.options.length < 6 && ! select.hasAttribute('data-searchable')) {
+        return;
+    }
+
+    const ts = window.initSearchableSelect(select, {
+        // Inside a <dialog> the page-level body would sit behind it.
+        dropdownParent: select.closest('dialog') ? undefined : 'body',
+    });
+    if (! ts) {
+        return;
+    }
+
+    // Page scripts assign select.value (and append options) directly, e.g.
+    // after "New client" or when a form is pre-filled. Re-read the select so
+    // what the user sees always matches what will be submitted.
+    Object.defineProperty(select, 'value', {
+        configurable: true,
+        get() { return valueDescriptor.get.call(this); },
+        set(v) { valueDescriptor.set.call(this, v); ts.sync(); },
+    });
+
+    if (select.disabled) {
+        ts.disable();
+    }
+}
+
+function enhanceSearchableSelectsIn(root) {
+    if (root.nodeType !== 1) {
+        return;
+    }
+    if (root.matches(SEARCHABLE_SELECT)) {
+        enhanceSearchableSelect(root);
+    }
+    root.querySelectorAll(SEARCHABLE_SELECT).forEach(enhanceSearchableSelect);
+}
+
+function startSearchableSelects() {
+    enhanceSearchableSelectsIn(document.body);
+
+    new MutationObserver((mutations) => {
+        for (const m of mutations) {
+            if (m.type === 'childList') {
+                m.addedNodes.forEach(enhanceSearchableSelectsIn);
+            } else if (m.target.tagName === 'SELECT') {
+                // Alpine sets :name / :disabled after the node is created.
+                if (m.target.tomselect) {
+                    m.target.disabled ? m.target.tomselect.disable() : m.target.tomselect.enable();
+                } else if (m.target.matches(SEARCHABLE_SELECT)) {
+                    enhanceSearchableSelect(m.target);
+                }
+            }
+        }
+    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['name', 'disabled'] });
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', startSearchableSelects);
+} else {
+    startSearchableSelects();
+}
+
 document.addEventListener('alpine:init', () => {
     Alpine.directive('reveal', (el) => {
         el.classList.add('reveal-init');
