@@ -483,9 +483,10 @@ class InvoiceController extends Controller
         $pdfBinary = $renderer->render('documents.print.pdf', $invoice->pdfData());
 
         $mailService->applyFor($invoice->company);
-        Mail::to($recipient)->send(new InvoiceMail($invoice, $pdfBinary));
+        $send = \App\Support\EmailRecipients::fromRequest($request, $invoice->client->loadMissing('contacts'));
+        Mail::to($send['to'])->cc($send['cc'])->send(new InvoiceMail($invoice, $pdfBinary, $send['note']));
 
-        return back()->with('status', __('Invoice emailed to :email.', ['email' => $recipient]));
+        return back()->with('status', __('Invoice emailed to :email.', ['email' => implode(', ', array_merge($send['to'], $send['cc']))]));
     }
 
     /**

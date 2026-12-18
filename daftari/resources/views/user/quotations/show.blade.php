@@ -73,6 +73,7 @@
                 @csrf
                 <button type="submit" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Email to client') }}</button>
             </form>
+            @include('user.partials.email-options', ['document' => $quotation, 'action' => route('app.quotations.email', $quotation)])
         @endif
         <button onclick="window.print()" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Print / PDF') }}</button>
     </div>

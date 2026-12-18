@@ -29,6 +29,7 @@ class QuotationMail extends Mailable implements ShouldQueue
     public function __construct(
         public readonly Quotation $quotation,
         string $pdfBinary,
+        public readonly ?string $personalNote = null,
     ) {
         $this->pdfBase64 = base64_encode($pdfBinary);
     }
@@ -54,6 +55,7 @@ class QuotationMail extends Mailable implements ShouldQueue
                 'company' => $this->quotation->company,
                 'client' => $this->quotation->client,
                 'typeLabel' => $this->quotation->type === 'proforma' ? __('Proforma Invoice') : __('Quotation'),
+                'personalNote' => $this->personalNote,
                 'customBody' => $this->customTemplate()['body'] ?? null,
             ],
         );

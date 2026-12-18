@@ -9,6 +9,10 @@
 {{ __('Please find attached invoice :number from :company.', ['number' => $invoice->invoice_number, 'company' => $company->name]) }}
 @endif
 
+@if (! empty($personalNote))
+> {{ $personalNote }}
+
+@endif
 @component('mail::table')
 | | |
 |:---|---:|

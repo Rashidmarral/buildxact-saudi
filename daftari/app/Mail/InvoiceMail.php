@@ -34,6 +34,7 @@ class InvoiceMail extends Mailable implements ShouldQueue
     public function __construct(
         public readonly Invoice $invoice,
         string $pdfBinary,
+        public readonly ?string $personalNote = null,
     ) {
         $this->pdfBase64 = base64_encode($pdfBinary);
     }
@@ -57,6 +58,7 @@ class InvoiceMail extends Mailable implements ShouldQueue
                 'invoice' => $this->invoice,
                 'company' => $this->invoice->company,
                 'client' => $this->invoice->client,
+                'personalNote' => $this->personalNote,
                 'customBody' => $this->customTemplate()['body'] ?? null,
             ],
         );

@@ -161,7 +161,7 @@ class QuotationController extends Controller
         ]);
     }
 
-    public function emailQuotation(Quotation $quotation, MpdfRenderer $renderer, CompanyMailService $mailService)
+    public function emailQuotation(Quotation $quotation, \Illuminate\Http\Request $request, MpdfRenderer $renderer, CompanyMailService $mailService)
     {
         if (! $quotation->client) {
             return back()->withErrors(['quotation' => __('This client record no longer exists.')]);
@@ -176,9 +176,10 @@ class QuotationController extends Controller
         $pdfBinary = $renderer->render('documents.print.pdf', $quotation->pdfData());
 
         $mailService->applyFor($quotation->company);
-        Mail::to($recipient)->send(new QuotationMail($quotation, $pdfBinary));
+        $send = \App\Support\EmailRecipients::fromRequest($request, $quotation->client->loadMissing('contacts'));
+        Mail::to($send['to'])->cc($send['cc'])->send(new QuotationMail($quotation, $pdfBinary, $send['note']));
 
-        return back()->with('status', __('Quotation emailed to :email.', ['email' => $recipient]));
+        return back()->with('status', __('Quotation emailed to :email.', ['email' => implode(', ', array_merge($send['to'], $send['cc']))]));
     }
 
     public function edit(Quotation $quotation)

@@ -9,6 +9,10 @@
 {{ __('Please find attached :type :number from :company.', ['type' => strtolower($typeLabel), 'number' => $quotation->quotation_number, 'company' => $company->name]) }}
 @endif
 
+@if (! empty($personalNote))
+> {{ $personalNote }}
+
+@endif
 @component('mail::table')
 | | |
 |:---|---:|
