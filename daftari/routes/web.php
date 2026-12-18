@@ -384,6 +384,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::post('clients/bulk-destroy', [ClientController::class, 'bulkDestroy'])->name('clients.bulk-destroy');
         Route::get('clients/{client}/outstanding-invoices', [ClientController::class, 'outstandingInvoices'])->name('clients.outstanding-invoices');
         Route::post('clients/{client}/log-contact', [ClientController::class, 'logContact'])->name('clients.log-contact');
+        Route::post('clients/{client}/overdue-summary', [ClientController::class, 'emailOverdueSummary'])->middleware('throttle:6,1')->name('clients.overdue-summary');
         Route::post('clients/{client}/collection-notes', [CollectionNoteController::class, 'store'])->name('clients.collection-notes.store');
         Route::delete('collection-notes/{collectionNote}', [CollectionNoteController::class, 'destroy'])->name('collection-notes.destroy');
         Route::post('clients/{client}/credit-hold', [CollectionNoteController::class, 'toggleHold'])->name('clients.credit-hold');

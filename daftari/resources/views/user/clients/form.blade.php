@@ -245,7 +245,10 @@
                         {{ __('Last contacted') }}:
                         <span class="font-medium text-slate-700">{{ $client->last_contacted_at ? $client->last_contacted_at->format('Y-m-d H:i') : __('Never') }}</span>
                     </p>
-                    <button type="submit" form="log-contact-form" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-brand-300">{{ __('Log contact now') }}</button>
+                    <div class="flex items-center gap-2">
+                        <button type="submit" form="overdue-summary-form" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-brand-300">{{ __('Email overdue summary') }}</button>
+                        <button type="submit" form="log-contact-form" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-brand-300">{{ __('Log contact now') }}</button>
+                    </div>
                 </div>
             @endif
         </div>
@@ -386,6 +389,9 @@
 
 
 @if ($client->exists)
+    <form id="overdue-summary-form" method="POST" action="{{ route('app.clients.overdue-summary', $client) }}" class="hidden" data-confirm="{{ __('Email this client a summary of all their overdue invoices?') }}">
+        @csrf
+    </form>
     <form id="log-contact-form" method="POST" action="{{ route('app.clients.log-contact', $client) }}" class="hidden">
         @csrf
     </form>

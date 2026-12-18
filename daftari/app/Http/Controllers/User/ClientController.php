@@ -337,6 +337,35 @@ class ClientController extends Controller
         return back()->with('status', __('Contact logged for :name.', ['name' => $client->name]));
     }
 
+    /** Emails the client one summary of every invoice that is past due. */
+    public function emailOverdueSummary(Client $client)
+    {
+        if (! $client->email) {
+            return back()->withErrors(['email' => __(':name has no email address on file.', ['name' => $client->name])]);
+        }
+
+        $invoices = $client->invoices()
+            ->whereIn('status', ['sent', 'partially_paid'])
+            ->whereNull('disputed_at')
+            ->whereNotNull('due_date')
+            ->where('due_date', '<', now()->toDateString())
+            ->orderBy('due_date')->get()
+            ->filter(fn ($invoice) => $invoice->isOverdue() && $invoice->balanceDue() > 0.004)
+            ->values();
+
+        if ($invoices->isEmpty()) {
+            return back()->with('status', __(':name has no overdue invoices.', ['name' => $client->name]));
+        }
+
+        $total = round((float) $invoices->sum(fn ($invoice) => $invoice->balanceDue()), 2);
+
+        \Illuminate\Support\Facades\Mail::to($client->email)->send(new \App\Mail\OverdueSummaryMail(Auth::user()->company, $client, $invoices, $total));
+        $client->update(['last_contacted_at' => now()]);
+        AuditLog::record('client.overdue_summary', $client, __('Emailed an overdue summary to :name (:count invoices)', ['name' => $client->name, 'count' => $invoices->count()]));
+
+        return back()->with('status', __('Overdue summary sent to :email.', ['email' => $client->email]));
+    }
+
     public function showImport()
     {
         return view('user.clients.import');
