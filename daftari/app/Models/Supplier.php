@@ -12,7 +12,20 @@ use Illuminate\Support\Facades\DB;
 
 class Supplier extends Model
 {
-    use BelongsToCompany, HasBilingualName, HasCustomFields;
+    use BelongsToCompany, HasBilingualName, HasCustomFields, \App\Models\Concerns\RecordsChanges;
+
+    public function changeLogFields(): array
+    {
+        return [
+            'name' => __('Name'), 'vat_number' => __('VAT number'), 'cr_number' => __('Commercial registration'), 'credit_limit' => __('Credit limit'),
+            'payment_terms_days' => __('Payment terms (days)'), 'email' => __('Email'), 'phone' => __('Phone'), 'mobile' => __('Mobile'),
+        ];
+    }
+
+    public function changeLogMoney(): array
+    {
+        return ['credit_limit'];
+    }
 
     public const CUSTOM_FIELD_ENTITY_TYPE = 'supplier';
 

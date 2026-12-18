@@ -9,7 +9,27 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Employee extends Model
 {
-    use BelongsToCompany;
+    use BelongsToCompany, \App\Models\Concerns\RecordsChanges;
+
+    public function changeLogFields(): array
+    {
+        return [
+            'full_name' => __('Name'), 'national_id' => __('National ID / Iqama'), 'job_title' => __('Job title'), 'department' => __('Department'),
+            'employment_type' => __('Employment type'), 'iban' => __('IBAN'), 'bank_name' => __('Bank'),
+            'basic_salary' => __('Basic salary'), 'housing_allowance' => __('Housing allowance'), 'transport_allowance' => __('Transport allowance'),
+            'other_allowance' => __('Other allowance'), 'hire_date' => __('Hire date'), 'contract_end_date' => __('Contract end date'), 'status' => __('Status'),
+        ];
+    }
+
+    public function changeLogMasked(): array
+    {
+        return ['iban', 'national_id'];
+    }
+
+    public function changeLogName(): string
+    {
+        return (string) $this->full_name;
+    }
 
     protected $fillable = [
         'company_id', 'branch_id', 'employee_number', 'full_name', 'full_name_ar',
