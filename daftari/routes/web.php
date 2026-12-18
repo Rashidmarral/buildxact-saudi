@@ -581,6 +581,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::get('balance-sheet-detailed', [ReportController::class, 'balanceSheetDetailed'])->name('balance-sheet-detailed')->middleware('feature:financial_statements');
         Route::get('balance-sheet-summary', [ReportController::class, 'balanceSheetSummary'])->name('balance-sheet-summary')->middleware('feature:financial_statements');
         Route::get('account-statement', [ReportController::class, 'accountStatement'])->name('account-statement');
+        Route::post('account-statement/email-supplier', [ReportController::class, 'emailSupplierStatement'])->middleware('throttle:pdf')->name('account-statement.email-supplier');
         Route::get('receivables-payables-by-contact', [ReportController::class, 'receivablesPayablesByContact'])->name('receivables-payables-by-contact');
         Route::get('bank-account-statement', [ReportController::class, 'bankAccountStatement'])->name('bank-account-statement');
         Route::get('journal-export', [ReportController::class, 'journalExport'])->name('journal-export');

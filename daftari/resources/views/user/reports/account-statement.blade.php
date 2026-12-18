@@ -13,6 +13,17 @@
            class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold {{ $party ? 'text-slate-600 hover:border-slate-300' : 'text-slate-300 pointer-events-none' }}">{{ __('Download Excel') }}</a>
         <a href="{{ route('app.reports.account-statement', array_filter(['type' => $type, 'client_id' => request('client_id'), 'supplier_id' => request('supplier_id'), 'currency' => $currency, 'period' => $period['preset'], 'from' => $period['from']->toDateString(), 'to' => $period['to']->toDateString(), 'export' => 'pdf'])) }}"
            class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold {{ $party ? 'text-slate-600 hover:border-slate-300' : 'text-slate-300 pointer-events-none' }}">{{ __('Download PDF') }}</a>
+        @if ($type === 'supplier' && $party)
+            <form method="POST" action="{{ route('app.reports.account-statement.email-supplier') }}" data-confirm="{{ __('Email this statement to :name?', ['name' => $party->name]) }}">
+                @csrf
+                <input type="hidden" name="supplier_id" value="{{ $party->id }}">
+                <input type="hidden" name="currency" value="{{ $currency }}">
+                <input type="hidden" name="period" value="{{ $period['preset'] }}">
+                <input type="hidden" name="from" value="{{ $period['from']->toDateString() }}">
+                <input type="hidden" name="to" value="{{ $period['to']->toDateString() }}">
+                <button type="submit" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Email to supplier') }}</button>
+            </form>
+        @endif
     </div>
 </div>
 

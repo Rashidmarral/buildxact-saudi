@@ -1652,6 +1652,43 @@ class ReportController extends Controller
     }
 
     /**
+     * Email a supplier their statement of account (the same PDF as the
+     * download) so both sides can agree a balance before a payment.
+     */
+    public function emailSupplierStatement(Request $request, \App\Services\CompanyMailService $mailService)
+    {
+        $request->validate(['supplier_id' => ['required', 'integer']]);
+
+        $company = Auth::user()->company;
+        $supplier = Supplier::findOrFail($request->input('supplier_id'));
+
+        if (! $supplier->email) {
+            return back()->withErrors(['statement' => __('This supplier has no email address on file. Add one on the supplier record first.')]);
+        }
+
+        $period = $this->resolvePeriod($request);
+        $currencies = $this->partyCurrencies($supplier, 'supplier', $company);
+        $currency = $this->resolveStatementCurrency($request, $currencies, $company);
+        [$lines, $openingBalance] = $this->supplierStatementLines($supplier, $period, $currency);
+        $closingBalance = (float) ($lines->last()->balance ?? $openingBalance);
+        [$outstandingRows, $agingBuckets] = $this->partyOutstandingSummary($supplier, 'supplier', $currency);
+
+        $pdf = app(MpdfRenderer::class)->render('user.reports.pdf.account-statement', [
+            'company' => $company, 'period' => $period, 'party' => $supplier, 'type' => 'supplier',
+            'lines' => $lines, 'openingBalance' => $openingBalance, 'closingBalance' => $closingBalance,
+            'totalInvoiced' => (float) $lines->sum('debit'), 'totalReceived' => (float) $lines->sum('credit'),
+            'outstandingRows' => $outstandingRows, 'agingBuckets' => $agingBuckets,
+            'currency' => $currency,
+            'template' => $company->defaultTemplateFor('account_statement'),
+        ]);
+
+        $mailService->applyFor($company);
+        \Illuminate\Support\Facades\Mail::to($supplier->email)->send(new \App\Mail\SupplierStatementMail($supplier, $company, $closingBalance, $pdf, $currency));
+
+        return back()->with('status', __('Statement emailed to :email.', ['email' => $supplier->email]));
+    }
+
+    /**
      * "add more reports... Receivables/Payables by contact" — every
      * customer's or supplier's own balance on the receivable/payable
      * control account, with opening, movement and closing for the
