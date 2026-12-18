@@ -34,7 +34,7 @@ class BankAccount extends Model
     protected $fillable = [
         'company_id', 'name', 'bank_name', 'account_holder_name', 'account_number', 'iban',
         'bank_phone', 'bank_address', 'type', 'bank_account_type_id', 'opening_balance', 'opening_balance_date',
-        'opening_balance_reference', 'currency', 'is_active', 'is_personal', 'personal_owner_name', 'imprest_amount',
+        'opening_balance_reference', 'currency', 'is_active', 'is_personal', 'personal_owner_name', 'imprest_amount', 'min_balance', 'low_balance_notified_at',
         // Not set from form input (see BankAccountController::validated()) —
         // only ever written by glAccount() itself, below.
         'account_id',
@@ -46,6 +46,8 @@ class BankAccount extends Model
             'is_active' => 'boolean',
             'is_personal' => 'boolean',
             'imprest_amount' => 'decimal:2',
+            'min_balance' => 'decimal:2',
+            'low_balance_notified_at' => 'datetime',
             'opening_balance_date' => 'date',
         ];
     }

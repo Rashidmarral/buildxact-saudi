@@ -59,7 +59,14 @@ class BankAccountController extends Controller
 
     public function update(Request $request, BankAccount $bankAccount)
     {
-        $bankAccount->update($this->validated($request) + [
+        $data = $this->validated($request);
+
+        // A new threshold re-arms the low-balance alert.
+        if (abs((float) ($data['min_balance'] ?? 0) - (float) $bankAccount->min_balance) > 0.004) {
+            $data['low_balance_notified_at'] = null;
+        }
+
+        $bankAccount->update($data + [
             'is_active' => $request->boolean('is_active', true),
             'is_personal' => $request->boolean('is_personal'),
         ]);
@@ -255,6 +262,7 @@ class BankAccountController extends Controller
             'opening_balance_date' => ['nullable', 'date'],
             'opening_balance_reference' => ['nullable', 'string', 'max:255'],
             'personal_owner_name' => ['nullable', 'string', 'max:255'],
+            'min_balance' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
         ]);
 
         // A left-blank field reaches here as an explicit null, which the

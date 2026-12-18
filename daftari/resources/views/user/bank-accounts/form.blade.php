@@ -89,6 +89,12 @@
         </div>
 
         <div class="border-t border-slate-100 pt-5">
+            <label class="block text-sm font-medium text-slate-700">{{ __('Low balance alert (optional)') }}</label>
+            <input type="number" step="0.01" min="0" name="min_balance" value="{{ old('min_balance', $account->min_balance) }}" placeholder="{{ __('Minimum balance') }}" class="mt-1 w-full max-w-xs rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+            <p class="text-xs text-slate-400 mt-1">{{ __('Users with cash and bank access are notified once when the balance falls below this amount, and again only after it has recovered. Leave empty for no alert. Not used for personal accounts.') }}</p>
+        </div>
+
+        <div class="border-t border-slate-100 pt-5">
             <h4 class="font-semibold text-slate-900">{{ __('Opening balance (optional)') }}</h4>
             <div class="grid sm:grid-cols-2 gap-4 mt-3">
                 <div>
