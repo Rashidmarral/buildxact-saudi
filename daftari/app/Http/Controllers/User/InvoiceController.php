@@ -139,6 +139,27 @@ class InvoiceController extends Controller
         return $this->csvResponse('invoices-selected.csv', $this->csvHeader(), $invoices->map(fn ($invoice) => $this->csvRow($invoice)));
     }
 
+    /**
+     * The selected invoices as one ZIP of PDFs (up to 50 at a time), each one
+     * rendered exactly like its own "Download PDF".
+     */
+    public function bulkPdf(Request $request, MpdfRenderer $renderer)
+    {
+        $ids = $this->validatedBulkIds($request);
+
+        if (count($ids) > \App\Support\PdfZip::MAX_FILES) {
+            return back()->withErrors(['bulk' => __('Select at most :max documents at a time for a PDF download.', ['max' => \App\Support\PdfZip::MAX_FILES])]);
+        }
+
+        $files = [];
+
+        foreach (Invoice::whereIn('id', $ids)->orderBy('id')->get() as $doc) {
+            $files[$doc->invoice_number.'.pdf'] = $this->downloadPdf($doc, $renderer)->getContent();
+        }
+
+        return \App\Support\PdfZip::download('invoices-pdfs.zip', $files);
+    }
+
     public function bulkDestroy(Request $request)
     {
         $ids = $this->validatedBulkIds($request);

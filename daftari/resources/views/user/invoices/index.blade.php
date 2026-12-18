@@ -40,6 +40,7 @@
             'formId' => 'bulk-invoices',
             'exportRoute' => route('app.invoices.bulk-export'),
             'extraActions' => [
+                ['route' => route('app.invoices.bulk-pdf'), 'label' => __('Download PDFs (ZIP)'), 'confirm' => __('Download the selected documents as one ZIP of PDFs?')],
                 ['route' => route('app.invoices.bulk-email'), 'label' => __('Email selected'), 'confirm' => __('Email the PDF of each selected invoice to its client?')],
                 ['route' => route('app.invoices.bulk-remind'), 'label' => __('Send payment reminder'), 'confirm' => __('Send a payment reminder for each selected overdue invoice?')],
             ],

@@ -84,6 +84,27 @@ class BillController extends Controller
      * posting, so only currently-posted bills are eligible; an already-
      * void or still-draft bill is skipped rather than double-reversed.
      */
+    /**
+     * The selected bills as one ZIP of PDFs (up to 50 at a time), each one
+     * rendered exactly like its own "Download PDF".
+     */
+    public function bulkPdf(Request $request, MpdfRenderer $renderer)
+    {
+        $ids = $this->validatedBulkIds($request);
+
+        if (count($ids) > \App\Support\PdfZip::MAX_FILES) {
+            return back()->withErrors(['bulk' => __('Select at most :max documents at a time for a PDF download.', ['max' => \App\Support\PdfZip::MAX_FILES])]);
+        }
+
+        $files = [];
+
+        foreach (Bill::whereIn('id', $ids)->orderBy('id')->get() as $doc) {
+            $files[$doc->bill_number.'.pdf'] = $this->downloadPdf($doc, $renderer)->getContent();
+        }
+
+        return \App\Support\PdfZip::download('bills-pdfs.zip', $files);
+    }
+
     public function bulkVoid(Request $request, LedgerPostingService $ledger)
     {
         $ids = $this->validatedBulkIds($request);

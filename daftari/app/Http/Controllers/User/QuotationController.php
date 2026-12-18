@@ -303,6 +303,27 @@ class QuotationController extends Controller
      * even though the single-row action (once fixed) refuses it —
      * tightened here for consistency, not just converted ones.
      */
+    /**
+     * The selected quotations as one ZIP of PDFs (up to 50 at a time), each one
+     * rendered exactly like its own "Download PDF".
+     */
+    public function bulkPdf(Request $request, MpdfRenderer $renderer)
+    {
+        $ids = $this->validatedBulkIds($request);
+
+        if (count($ids) > \App\Support\PdfZip::MAX_FILES) {
+            return back()->withErrors(['bulk' => __('Select at most :max documents at a time for a PDF download.', ['max' => \App\Support\PdfZip::MAX_FILES])]);
+        }
+
+        $files = [];
+
+        foreach (Quotation::whereIn('id', $ids)->orderBy('id')->get() as $doc) {
+            $files[$doc->quotation_number.'.pdf'] = $this->downloadPdf($doc, $renderer)->getContent();
+        }
+
+        return \App\Support\PdfZip::download('quotations-pdfs.zip', $files);
+    }
+
     public function bulkDestroy(Request $request)
     {
         $ids = $this->validatedBulkIds($request);

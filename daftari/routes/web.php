@@ -423,6 +423,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::post('quotations/{quotation}/sales-order', [\App\Http\Controllers\User\SalesOrderController::class, 'fromQuotation'])->name('quotations.sales-order');
         Route::resource('invoices', InvoiceController::class);
         Route::post('invoices/bulk-export', [InvoiceController::class, 'bulkExport'])->name('invoices.bulk-export');
+        Route::post('invoices/bulk-pdf', [InvoiceController::class, 'bulkPdf'])->middleware('throttle:6,1')->name('invoices.bulk-pdf');
         Route::post('invoices/bulk-destroy', [InvoiceController::class, 'bulkDestroy'])->name('invoices.bulk-destroy');
         Route::post('invoices/bulk-email', [InvoiceController::class, 'bulkEmail'])->middleware('throttle:6,1')->name('invoices.bulk-email');
         Route::post('invoices/bulk-remind', [InvoiceController::class, 'bulkRemind'])->middleware('throttle:6,1')->name('invoices.bulk-remind');
@@ -492,6 +493,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
     Route::middleware(['permission:quotations', 'feature:quotations'])->group(function () {
         Route::resource('quotations', QuotationController::class);
         Route::post('quotations/bulk-export', [QuotationController::class, 'bulkExport'])->name('quotations.bulk-export');
+        Route::post('quotations/bulk-pdf', [QuotationController::class, 'bulkPdf'])->middleware('throttle:6,1')->name('quotations.bulk-pdf');
         Route::post('quotations/bulk-destroy', [QuotationController::class, 'bulkDestroy'])->name('quotations.bulk-destroy');
         Route::post('purchase-orders/{purchase_order}/email', [PurchaseOrderController::class, 'emailOrder'])->middleware('throttle:pdf')->name('purchase-orders.email');
         Route::post('quotations/{quotation}/send', [QuotationController::class, 'send'])->name('quotations.send');
@@ -844,6 +846,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::resource('bills', BillController::class)->only(['index', 'create', 'store', 'show']);
         Route::get('bills/{bill}/duplicate', [BillController::class, 'duplicate'])->name('bills.duplicate');
         Route::post('bills/bulk-export', [BillController::class, 'bulkExport'])->name('bills.bulk-export');
+        Route::post('bills/bulk-pdf', [BillController::class, 'bulkPdf'])->middleware('throttle:6,1')->name('bills.bulk-pdf');
         Route::post('bills/bulk-void', [BillController::class, 'bulkVoid'])->name('bills.bulk-void');
         Route::post('bills/{bill}/post', [BillController::class, 'post'])->name('bills.post');
         Route::post('bills/{bill}/approve', [BillController::class, 'approvePending'])->name('bills.approve');

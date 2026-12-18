@@ -37,6 +37,9 @@
         @include('user.partials.bulk-actions-toolbar', [
             'formId' => 'bulk-bills',
             'exportRoute' => route('app.bills.bulk-export'),
+            'extraActions' => [
+                ['route' => route('app.bills.bulk-pdf'), 'label' => __('Download PDFs (ZIP)'), 'confirm' => __('Download the selected documents as one ZIP of PDFs?')],
+            ],
             'destroyRoute' => route('app.bills.bulk-void'),
             'destroyLabel' => __('Void selected'),
             'destroyConfirm' => __('Void the selected bills? Only posted bills will be voided.'),

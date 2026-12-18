@@ -48,6 +48,9 @@
         @include('user.partials.bulk-actions-toolbar', [
             'formId' => 'bulk-quotations',
             'exportRoute' => route('app.quotations.bulk-export'),
+            'extraActions' => [
+                ['route' => route('app.quotations.bulk-pdf'), 'label' => __('Download PDFs (ZIP)'), 'confirm' => __('Download the selected documents as one ZIP of PDFs?')],
+            ],
             'destroyRoute' => route('app.quotations.bulk-destroy'),
             'destroyLabel' => __('Delete selected'),
             'destroyConfirm' => __('Delete the selected quotations? Converted quotations will be skipped.'),
