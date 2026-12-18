@@ -456,7 +456,19 @@ class InvoiceController extends Controller
 
     public function downloadPdf(Invoice $invoice, MpdfRenderer $renderer)
     {
-        $pdf = $renderer->render('documents.print.pdf', $invoice->pdfData());
+        $data = $invoice->pdfData();
+
+        // Opt-in: the first download from the app is the original; every later
+        // one is stamped COPY so a reprint can't pass for it.
+        if ($invoice->company->mark_reprints_as_copy) {
+            if ($invoice->first_downloaded_at === null) {
+                $invoice->forceFill(['first_downloaded_at' => now()])->saveQuietly();
+            } else {
+                $data['copyMark'] = true;
+            }
+        }
+
+        $pdf = $renderer->render('documents.print.pdf', $data);
 
         return response($pdf, 200, [
             'Content-Type' => 'application/pdf',

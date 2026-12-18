@@ -467,6 +467,9 @@
                         <p class="text-xs text-slate-500">{{ __('Two-factor uses an authenticator app. Anyone it applies to who has none is taken to the setup page once the grace period ends.') }}</p>
                     </div>
                     @endif
+                    <input type="hidden" name="mark_reprints_as_copy" value="0">
+                    <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="mark_reprints_as_copy" value="1" class="rounded border-slate-300" @checked(old('mark_reprints_as_copy', $company->mark_reprints_as_copy))> {{ __('Stamp COPY on invoice PDFs downloaded after the first time') }}</label>
+                    <p class="-mt-1 text-xs text-slate-500">{{ __('The first download from the app is the original. Emailed invoices and the customer\'s own pay link are not stamped.') }}</p>
                     <input type="hidden" name="new_device_alert" value="0">
                     <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="new_device_alert" value="1" class="rounded border-slate-300" @checked(old('new_device_alert', $company->new_device_alert))> {{ __('Email a user when their account signs in from a new device or browser') }}</label>
                     <input type="hidden" name="duplicate_bill_guard" value="0">

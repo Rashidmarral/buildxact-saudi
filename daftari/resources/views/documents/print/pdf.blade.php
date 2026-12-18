@@ -139,6 +139,9 @@
 </style>
 </head>
 <body>
+@if (! empty($copyMark))
+<div style="position: fixed; top: 8mm; right: 12mm; border: 2px solid #b91c1c; color: #b91c1c; font-size: 14pt; font-weight: bold; padding: 2px 10px;">COPY &nbsp;|&nbsp; <span dir="rtl">نسخة</span></div>
+@endif
 @if ($tplBorder)
 <div class="doc-frame">
 @endif
