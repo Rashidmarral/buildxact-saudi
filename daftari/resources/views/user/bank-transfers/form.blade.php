@@ -34,6 +34,11 @@
                 <input type="number" step="0.01" min="0.01" name="amount" value="{{ old('amount', $transfer->amount ?? '') }}" required class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
             </div>
             <div>
+                <label class="block text-sm font-medium text-slate-700">{{ __('Bank fee (optional)') }}</label>
+                <input type="number" step="0.01" min="0" name="fee_amount" value="{{ old('fee_amount', ($transfer->fee_amount ?? 0) > 0 ? $transfer->fee_amount : '') }}" placeholder="0.00" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+                <p class="mt-1 text-xs text-slate-400">{{ __('The charge the bank takes for this transfer. It is booked as a bank charges expense and taken from the sending account on top of the amount.') }}</p>
+            </div>
+            <div>
                 <label class="block text-sm font-medium text-slate-700">{{ __('Date') }}</label>
                 <input type="date" name="date" value="{{ old('date', isset($transfer) ? $transfer->date->toDateString() : now()->toDateString()) }}" required class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
             </div>

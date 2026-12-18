@@ -53,6 +53,12 @@
             <p class="text-xs font-semibold uppercase text-slate-500">{{ __('Amount') }}</p>
             <p class="mt-1 text-lg font-bold text-slate-900">{{ \App\Support\Money::format($transfer->amount) }}</p>
         </div>
+        @if ((float) $transfer->fee_amount > 0)
+            <div>
+                <p class="text-xs font-semibold uppercase text-slate-500">{{ __('Bank fee') }}</p>
+                <p class="mt-1 text-lg font-bold text-slate-900">{{ \App\Support\Money::format($transfer->fee_amount) }}</p>
+            </div>
+        @endif
         <div>
             <p class="text-xs font-semibold uppercase text-slate-500">{{ __('Project') }}</p>
             <p class="mt-1 font-medium text-slate-900">{{ $transfer->project?->name ?? '—' }}</p>

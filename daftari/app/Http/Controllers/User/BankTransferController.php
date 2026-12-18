@@ -172,6 +172,7 @@ class BankTransferController extends Controller
             'to_bank_account_id' => ['required', Rule::exists('bank_accounts', 'id')->where('company_id', $companyId)],
             'project_id' => ['nullable', Rule::exists('projects', 'id')->where('company_id', $companyId)],
             'amount' => ['required', 'numeric', 'min:0.01'],
+            'fee_amount' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
             'date' => ['required', 'date'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);

@@ -1951,11 +1951,9 @@ class LedgerPostingService
         $company = $transfer->company;
         $from = $transfer->fromAccount;
         $to = $transfer->toAccount;
+        $fee = round((float) $transfer->fee_amount, 2);
 
-        if (! $from || ! $to || $from->type === $to->type) {
-            // Same-type transfers (bank-to-bank or cash-to-cash) share one
-            // mapped GL account each — there's no distinguishable pair of
-            // accounts to post between, so no journal entry is recorded.
+        if (! $from || ! $to) {
             return null;
         }
 
@@ -1964,10 +1962,34 @@ class LedgerPostingService
 
         $this->requireAccounts(['from account' => $fromAccount, 'to account' => $toAccount], 'bank transfer');
 
-        return $this->post($company, 'bank_transfer', $transfer->id, __('Transfer :from -> :to', ['from' => $from->name, 'to' => $to->name]), $transfer->date, [
-            ['account_id' => $toAccount->id, 'debit' => $transfer->amount],
-            ['account_id' => $fromAccount->id, 'credit' => $transfer->amount],
-        ]);
+        // Same-type transfers (bank to bank, cash to cash) have never posted
+        // the transfer itself — existing books and the home-expense
+        // reclassification seeder rely on that — so only a bank-and-cash
+        // transfer moves money between ledger accounts. A fee is a real
+        // expense either way and always posts.
+        $moves = $from->type !== $to->type && $fromAccount->id !== $toAccount->id;
+
+        if (! $moves && $fee <= 0) {
+            return null;
+        }
+
+        $lines = [];
+
+        if ($moves) {
+            $lines[] = ['account_id' => $toAccount->id, 'debit' => $transfer->amount];
+        }
+
+        if ($fee > 0) {
+            // The bank's charge for making the transfer: an expense paid out
+            // of the sending account on top of the amount that arrives.
+            $feeExpense = $this->account($company, 'CARD_PROCESSING_FEE_EXPENSE') ?? $this->account($company, 'DEFAULT_OPERATING_EXPENSES');
+            $this->requireAccounts(['bank charges expense' => $feeExpense], 'bank transfer fee');
+            $lines[] = ['account_id' => $feeExpense->id, 'debit' => $fee, 'memo' => __('Bank transfer fee')];
+        }
+
+        $lines[] = ['account_id' => $fromAccount->id, 'credit' => round(($moves ? (float) $transfer->amount : 0.0) + $fee, 2)];
+
+        return $this->post($company, 'bank_transfer', $transfer->id, __('Transfer :from -> :to', ['from' => $from->name, 'to' => $to->name]), $transfer->date, $lines);
     }
 
     /**

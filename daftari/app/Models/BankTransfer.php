@@ -14,12 +14,12 @@ class BankTransfer extends Model
 
     protected $fillable = [
         'company_id', 'from_bank_account_id', 'to_bank_account_id', 'project_id', 'created_by',
-        'amount', 'date', 'notes', 'status',
+        'amount', 'fee_amount', 'date', 'notes', 'status',
     ];
 
     protected function casts(): array
     {
-        return ['date' => 'date'];
+        return ['date' => 'date', 'fee_amount' => 'decimal:2'];
     }
 
     public function fromAccount(): BelongsTo

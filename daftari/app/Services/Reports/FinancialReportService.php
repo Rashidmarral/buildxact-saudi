@@ -1198,7 +1198,7 @@ class FinancialReportService
             ->whereDate('date', '<=', $asOf->toDateString())
             ->whereNotIn('id', $alreadyMatched('bank_transfer'))
             ->get()
-            ->map(fn ($t) => ['type' => 'bank_transfer', 'id' => $t->id, 'date' => $t->date, 'amount' => -(float) $t->amount, 'label' => __('Transfer to :account', ['account' => $t->toAccount->name])]);
+            ->map(fn ($t) => ['type' => 'bank_transfer', 'id' => $t->id, 'date' => $t->date, 'amount' => -((float) $t->amount + (float) $t->fee_amount), 'label' => __('Transfer to :account', ['account' => $t->toAccount->name])]);
 
         $transfersIn = BankTransfer::where('to_bank_account_id', $accountId)
             ->where('status', 'issued')
