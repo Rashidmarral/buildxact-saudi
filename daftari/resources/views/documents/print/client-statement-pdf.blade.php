@@ -53,6 +53,9 @@
     .status-unpaid { color: #b45309; font-weight: bold; }
     .status-overdue { color: #b91c1c; font-weight: bold; }
     .closing-banner { margin-top: 16px; padding: 12px 16px; background: #fff7ed; border: 1pt solid #fed7aa; }
+    table.ageing { width: 100%; margin-top: 8px; border-collapse: collapse; }
+    table.ageing th { background: #f1f5f9; color: #475569; font-size: 7.5pt; text-align: right; padding: 4px 6px; border: 1px solid #e2e8f0; }
+    table.ageing td { font-size: 9pt; text-align: right; padding: 4px 6px; border: 1px solid #e2e8f0; }
     .closing-banner .k { color: #9a3412; font-size: 9pt; font-weight: bold; }
     .closing-banner .sub { color: #c2703d; font-size: 7.5pt; margin-top: 2px; }
     .closing-banner .v { color: #9a3412; font-size: 15pt; font-weight: bold; }
@@ -261,6 +264,8 @@
         </td>
     </tr>
 </table>
+
+@include('user.client-statements.partials-ageing')
 
 <table style="margin-top: 8px;">
     <tr><td class="footer-note">

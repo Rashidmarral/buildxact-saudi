@@ -221,4 +221,18 @@
         <p class="text-xl font-bold text-amber-900">{{ \App\Support\Money::format($closingBalance, $currency) }}</p>
     </div>
 </div>
+
+@if (! empty($ageing))
+    <div class="mt-4 rounded-xl border border-slate-100 bg-white p-5">
+        <h3 class="mb-3 text-sm font-semibold text-slate-700">{{ __('Ageing of what is owed') }}</h3>
+        <div class="grid grid-cols-2 gap-3 text-sm sm:grid-cols-6">
+            @foreach ([['current', __('Current')], ['1_30', __('1–30 days')], ['31_60', __('31–60 days')], ['61_90', __('61–90 days')], ['over_90', __('Over 90 days')]] as [$key, $label])
+                <div><p class="text-xs text-slate-500">{{ $label }}</p><p class="font-semibold {{ $key !== 'current' && $ageing['buckets'][$key] > 0.004 ? 'text-red-600' : 'text-slate-800' }}">{{ \App\Support\Money::format($ageing['buckets'][$key], $currency) }}</p></div>
+            @endforeach
+            @if (abs($ageing['other']) > 0.004)
+                <div><p class="text-xs text-slate-500">{{ __('Other') }}</p><p class="font-semibold text-slate-800">{{ \App\Support\Money::format($ageing['other'], $currency) }}</p></div>
+            @endif
+        </div>
+    </div>
+@endif
 @endsection

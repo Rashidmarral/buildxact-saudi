@@ -285,6 +285,9 @@ class ClientStatementController extends Controller
             });
 
         return [
+            // Ageing is measured to today at the latest — a statement whose period runs
+            // to a future year end must not make every invoice look overdue.
+            'ageing' => $this->ageing($invoices, $period['to']->lte(now()) ? $period['to'] : now(), $balance),
             'openingBalance' => $openingBalance,
             'closingBalance' => $balance,
             'totalInvoiced' => (float) $invoiceRows->sum('total'),
@@ -295,6 +298,52 @@ class ClientStatementController extends Controller
             'paymentRows' => $paymentRows,
             'ledgerRows' => $ledgerRows,
         ];
+    }
+
+    /**
+     * What is still unpaid on each invoice as of the statement's end date,
+     * grouped by how long past its due date it is. Anything in the closing
+     * balance that isn't an invoice (a carried-forward opening balance,
+     * deposits, refunds) is shown separately so the buckets always add up.
+     *
+     * @return array{buckets: array<string,float>, other: float}|null
+     */
+    private function ageing($invoices, Carbon $asOf, float $closingBalance): ?array
+    {
+        $asOf = $asOf->copy()->endOfDay();
+        $buckets = ['current' => 0.0, '1_30' => 0.0, '31_60' => 0.0, '61_90' => 0.0, 'over_90' => 0.0];
+
+        foreach ($invoices as $invoice) {
+            if ($invoice->issue_date->gt($asOf)) {
+                continue;
+            }
+
+            $open = (float) $invoice->total
+                + (float) $invoice->debitNotes->filter(fn ($n) => $n->issue_date->lte($asOf))->sum('total')
+                - (float) $invoice->invoicePayments->filter(fn ($p) => $p->paid_at->lte($asOf))->sum('amount')
+                - (float) $invoice->creditNotes->filter(fn ($n) => $n->issue_date->lte($asOf))->sum('total');
+
+            if ($open <= 0.004) {
+                continue;
+            }
+
+            $due = ($invoice->due_date ?? $invoice->issue_date)->copy()->endOfDay();
+            $late = $due->gte($asOf) ? 0 : (int) $due->diffInDays($asOf);
+            $key = match (true) {
+                $late <= 0 => 'current',
+                $late <= 30 => '1_30',
+                $late <= 60 => '31_60',
+                $late <= 90 => '61_90',
+                default => 'over_90',
+            };
+            $buckets[$key] += $open;
+        }
+
+        if (array_sum($buckets) <= 0.004) {
+            return null;
+        }
+
+        return ['buckets' => $buckets, 'other' => round($closingBalance - array_sum($buckets), 2)];
     }
 
     /**
