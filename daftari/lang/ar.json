@@ -7890,5 +7890,16 @@
     "The fee must be less than the receipt amount.": "يجب أن تكون الرسوم أقل من مبلغ السند.",
     "The first download from the app is the original. Emailed invoices and the customer's own pay link are not stamped.": "أول تنزيل من التطبيق هو الأصل. الفواتير المرسلة بالبريد ورابط الدفع الخاص بالعميل لا تُختم.",
     "This client has invoices in more than one currency — amounts can only be totaled one currency at a time.": "لدى هذا العميل فواتير بأكثر من عملة — لا يمكن جمع المبالغ إلا عملة واحدة في كل مرة.",
-    "To pay back: :amount": "المطلوب سداده: :amount"
+    "To pay back: :amount": "المطلوب سداده: :amount",
+    ":n item(s) below zero": ":n صنف تحت الصفر",
+    "Alert note": "ملاحظة تنبيه",
+    "Edit sales order": "تعديل أمر البيع",
+    "Fix these with a stock adjustment, or record the missing purchase bill. Value uses each item's purchase price.": "عالجها بتسوية مخزون أو بتسجيل فاتورة الشراء الناقصة. تعتمد القيمة على سعر شراء كل صنف.",
+    "Negative stock": "المخزون السالب",
+    "New sales order": "أمر بيع جديد",
+    "No item has negative stock.": "لا يوجد صنف برصيد سالب.",
+    "Shown as a warning when this client is picked on a new invoice, quotation or sales order.": "تظهر كتحذير عند اختيار هذا العميل في فاتورة أو عرض سعر أو أمر بيع جديد.",
+    "To bring back to zero": "للإعادة إلى الصفر",
+    "Value at cost": "القيمة بالتكلفة",
+    "e.g. Cash only — check with accounts before shipping": "مثال: دفع نقدي فقط — راجع الحسابات قبل الشحن"
 }
