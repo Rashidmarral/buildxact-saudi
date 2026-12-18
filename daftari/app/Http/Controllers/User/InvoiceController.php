@@ -1042,7 +1042,13 @@ class InvoiceController extends Controller
             // back to the invoice's rate in postInvoicePayment(), so no FX
             // gain/loss is recognized unless a real rate was given.
             'exchange_rate' => ['nullable', 'numeric', 'min:0.000001'],
+            // Bank / card charge withheld from this payment (optional).
+            'fee_amount' => ['nullable', 'numeric', 'min:0'],
         ]);
+        $data['fee_amount'] = round((float) ($data['fee_amount'] ?? 0), 2);
+        if ($data['fee_amount'] >= (float) $data['amount']) {
+            return back()->withInput()->withErrors(['fee_amount' => __('The fee must be less than the payment amount.')]);
+        }
 
         // "1 document(s) are marked posted but have no matching ledger
         // entry" (Company Audit's ledger-integrity check) — a draft
@@ -1145,7 +1151,12 @@ class InvoiceController extends Controller
             'reference' => ['nullable', 'string', 'max:255'],
             'bank_account_id' => ['nullable', Rule::exists('bank_accounts', 'id')->where('company_id', $invoice->company_id)],
             'exchange_rate' => ['nullable', 'numeric', 'min:0.000001'],
+            'fee_amount' => ['nullable', 'numeric', 'min:0'],
         ]);
+        $data['fee_amount'] = round((float) ($data['fee_amount'] ?? 0), 2);
+        if ($data['fee_amount'] >= (float) $data['amount']) {
+            return back()->withInput()->withErrors(['fee_amount' => __('The fee must be less than the payment amount.')]);
+        }
 
         DB::transaction(function () use ($invoice, $payment, $data, $ledger) {
             $ledger->deletePosting($invoice->company, 'invoice_payment', $payment->id);

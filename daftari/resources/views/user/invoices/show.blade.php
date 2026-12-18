@@ -288,6 +288,10 @@
                                     <label class="block text-[11px] font-medium text-slate-500">{{ __('Amount') }}</label>
                                     <input type="number" step="0.01" min="0.01" name="amount" value="{{ $payment->amount }}" required class="mt-1 w-28 rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
                                 </div>
+                                <div>
+                                    <label class="block text-[11px] font-medium text-slate-500">{{ __('Bank / card fee') }}</label>
+                                    <input type="number" step="0.01" min="0" name="fee_amount" value="{{ (float) $payment->fee_amount > 0 ? $payment->fee_amount : '' }}" class="mt-1 w-24 rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
+                                </div>
                                 <button type="submit" class="rounded-lg bg-brand-600 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Save changes') }}</button>
                                 <button type="button" @click="editingPayment = null" class="text-sm font-medium text-slate-500 hover:underline">{{ __('Cancel') }}</button>
                             </form>
@@ -311,6 +315,10 @@
                     <input type="number" id="payment-custom-percent" placeholder="{{ __('Custom %') }}" step="0.01" min="0.01" max="100" oninput="setPaymentPercent(this.value)" class="w-16 rounded-md border border-slate-200 text-[11px] px-1.5 py-0.5 focus:border-brand-500 focus:ring-brand-500">
                 </div>
                 <input type="number" step="0.01" min="0.01" max="{{ $invoice->balanceDue() }}" name="amount" id="payment-amount" value="{{ $invoice->balanceDue() }}" required class="mt-1 w-32 rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-500">{{ __('Bank / card fee') }} <span class="text-slate-400">({{ __('optional') }})</span></label>
+                <input type="number" step="0.01" min="0" name="fee_amount" value="{{ old('fee_amount') }}" class="mt-1 w-24 rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
             </div>
             <div>
                 <label class="block text-xs font-medium text-slate-500">{{ __('Date') }}</label>

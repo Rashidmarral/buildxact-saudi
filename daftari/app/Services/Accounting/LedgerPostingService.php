@@ -827,10 +827,22 @@ class LedgerPostingService
 
         [$ordinaryRelief, $retentionRelief] = $this->splitInvoiceRelief($invoice, $payment);
 
+        // A bank / card charge kept by the processor: the customer settled the
+        // full amount (AR is relieved in full) but only the net reached the
+        // bank, the difference being a fee expense.
+        $fee = min(round((float) $payment->fee_amount * $paymentRate, 2), $cashReceived);
+        $feeExpense = $fee > 0 ? $this->account($company, 'CARD_PROCESSING_FEE_EXPENSE') : null;
+        if ($fee > 0) {
+            $this->requireAccounts(['CARD_PROCESSING_FEE_EXPENSE' => $feeExpense], 'invoice payment fee');
+        }
+
         $lines = [
-            ['account_id' => $cashOrBank->id, 'debit' => $cashReceived],
+            ['account_id' => $cashOrBank->id, 'debit' => round($cashReceived - $fee, 2)],
             ['account_id' => $ar->id, 'credit' => round($arRelief - $retentionRelief, 2)],
         ];
+        if ($fee > 0) {
+            $lines[] = ['account_id' => $feeExpense->id, 'debit' => $fee, 'memo' => __('Bank / card fee')];
+        }
         if ($retentionRelief > 0) {
             $arRetention = $this->account($company, 'AR_RETENTION', $invoice->branch_id) ?: $ar;
             $lines[] = ['account_id' => $arRetention->id, 'credit' => $retentionRelief, 'memo' => __('Retention released on :number', ['number' => $invoice->invoice_number])];
