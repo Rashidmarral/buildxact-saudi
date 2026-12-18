@@ -12,7 +12,10 @@
     line discount; the overall discount comes off the net subtotal and VAT
     is reduced in the same proportion (App\Models\Concerns\ComputesDiscount).
 --}}
-const LINE_OPTS = @json(['discounts' => (bool) $showLineDiscounts, 'costPrice' => (bool) ($showCostPrice ?? false), 'optional' => (bool) ($showOptionalLines ?? false), 'defaultVat' => (float) $defaultVat]);
+@php
+    $lineOpts = ['discounts' => (bool) $showLineDiscounts, 'costPrice' => (bool) ($showCostPrice ?? false), 'optional' => (bool) ($showOptionalLines ?? false), 'defaultVat' => (float) $defaultVat];
+@endphp
+const LINE_OPTS = @json($lineOpts);
 const BASE_CURRENCY_SYMBOL = CURRENCY_SYMBOL;
 const FIELD = 'h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500';
 let formDirty = false;
