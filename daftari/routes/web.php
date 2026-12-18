@@ -376,6 +376,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
     Route::post('wathq/national-address', [WathqLookupController::class, 'nationalAddress'])->name('wathq.national-address');
 
     Route::middleware('permission:clients')->group(function () {
+        Route::post('clients/quick', [ClientController::class, 'quickStore'])->name('clients.quick');
         Route::resource('clients', ClientController::class)->except(['show']);
         Route::get('clients/pipeline', [ClientController::class, 'pipeline'])->name('clients.pipeline');
         Route::post('clients/{client}/advance-stage', [ClientController::class, 'advanceStage'])->name('clients.advance-stage');

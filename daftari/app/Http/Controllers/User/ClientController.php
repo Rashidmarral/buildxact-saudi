@@ -232,6 +232,53 @@ class ClientController extends Controller
         return redirect()->route('app.clients.index')->with('status', __('Client saved.'));
     }
 
+    /**
+     * Minimal create used by the "New client" dialog on the invoice and
+     * quotation forms, so a missing client doesn't mean leaving the page.
+     * Returns JSON the form can drop straight into its client list.
+     */
+    public function quickStore(Request $request)
+    {
+        $company = Auth::user()->company;
+        if ($company->hasReachedPlanLimit('customers')) {
+            return response()->json(['message' => __('You have reached your plan\'s customer limit. Upgrade your plan to add more customers.')], 422);
+        }
+
+        $data = $request->validate([
+            'type' => ['required', 'in:individual,company'],
+            'name' => ['required', 'string', 'max:255'],
+            'vat_number' => ['nullable', 'string', new SaudiVatNumber],
+            'email' => ['nullable', 'email', 'max:255'],
+            'phone' => ['nullable', 'string', new SaudiPhoneNumber],
+        ]);
+
+        $existing = Client::query()
+            ->where(function ($q) use ($data) {
+                $q->whereRaw('LOWER(name) = ?', [mb_strtolower($data['name'])]);
+                if (! empty($data['vat_number'])) {
+                    $q->orWhere('vat_number', $data['vat_number']);
+                }
+            })->first();
+        if ($existing) {
+            return response()->json(['message' => __('A client named ":name" already exists. Pick it from the list instead.', ['name' => $existing->name])], 422);
+        }
+
+        $data['is_vat_registered'] = ! empty($data['vat_number']);
+        $client = Client::create($data);
+
+        AuditLog::record('client.create', $client, __('Created client :name', ['name' => $client->name]));
+        Webhook::trigger($client->company_id, 'client.created', [
+            'id' => $client->id, 'client_code' => $client->client_code, 'name' => $client->name, 'email' => $client->email,
+        ]);
+
+        return response()->json([
+            'id' => $client->id,
+            'name' => $client->name,
+            'terms_days' => $client->payment_terms_days,
+            'vat_registered' => (bool) $client->is_vat_registered,
+        ]);
+    }
+
     public function edit(Client $client)
     {
         $client->load(['contacts', 'customFieldValues', 'collectionNotes.creator']);

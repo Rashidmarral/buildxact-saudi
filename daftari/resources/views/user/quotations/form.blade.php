@@ -85,6 +85,7 @@ $showLineDiscounts = $company->allowsLineDiscounts($quotation->exists ? $quotati
                     <option value="{{ $client->id }}" data-default-vat="{{ $client->default_vat_rate }}"@if (auth()->user()->company->client_default_discount_enabled) data-default-discount="{{ $client->default_discount_percent }}"@endif @selected(old('client_id', $quotation->client_id) == $client->id)>{{ $client->display_name }}</option>
                 @endforeach
             </select>
+            @include('user.partials.quick-add-client')
         </div>
         <div>
             <label class="block text-sm font-medium text-slate-700">{{ __('Issue date') }}</label>

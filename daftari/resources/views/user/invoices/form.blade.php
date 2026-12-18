@@ -80,6 +80,7 @@ $initialTermsPreset = in_array($initialTermsDays, $presetTermsDays, true) ? (str
                     <option value="{{ $client->id }}" data-terms-days="{{ $client->payment_terms_days }}" data-vat-registered="{{ $client->is_vat_registered ? '1' : '0' }}" data-default-vat="{{ $client->default_vat_rate }}"@if (auth()->user()->company->client_default_discount_enabled) data-default-discount="{{ $client->default_discount_percent }}"@endif @selected(old('client_id', $invoice->client_id) == $client->id)>{{ $client->display_name }}</option>
                 @endforeach
             </select>
+            @include('user.partials.quick-add-client')
         </div>
         <div>
             <label class="block text-sm font-medium text-slate-700">{{ __('Type') }}</label>
