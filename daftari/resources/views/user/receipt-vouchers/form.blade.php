@@ -198,6 +198,10 @@
                     <input type="number" step="0.01" min="0.01" name="amount" id="amount" value="{{ old('amount', $voucher->amount ?? request()->query('amount', '')) }}" required class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
                 </div>
                 <div>
+                    <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Bank / card fee') }} <span class="font-normal normal-case text-slate-400">({{ __('optional') }})</span></label>
+                    <input type="number" step="0.01" min="0" name="fee_amount" id="fee_amount" value="{{ old('fee_amount', (float) ($voucher->fee_amount ?? 0) > 0 ? $voucher->fee_amount : '') }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+                </div>
+                <div>
                     <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Payment method') }}</label>
                     <select name="method" id="method" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
                         @php $currentMethod = old('method', $voucher->method ?? 'cash'); @endphp

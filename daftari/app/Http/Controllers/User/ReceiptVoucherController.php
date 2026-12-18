@@ -258,6 +258,7 @@ class ReceiptVoucherController extends Controller
                 'party_email' => $data['party_email'] ?? null,
                 'party_address' => $data['party_address'] ?? null,
                 'amount' => $data['amount'],
+                'fee_amount' => round((float) ($data['fee_amount'] ?? 0), 2),
                 'method' => $data['method'],
                 'cheque_number' => $data['method'] === 'cheque' ? $data['cheque_number'] : null,
                 'cheque_date' => $data['method'] === 'cheque' ? $data['cheque_date'] : null,
@@ -572,6 +573,7 @@ class ReceiptVoucherController extends Controller
                 'party_email' => $data['party_email'] ?? null,
                 'party_address' => $data['party_address'] ?? null,
                 'amount' => $data['amount'],
+                'fee_amount' => round((float) ($data['fee_amount'] ?? 0), 2),
                 'method' => $data['method'],
                 'cheque_number' => $data['method'] === 'cheque' ? $data['cheque_number'] : null,
                 'cheque_date' => $data['method'] === 'cheque' ? $data['cheque_date'] : null,
@@ -818,6 +820,18 @@ class ReceiptVoucherController extends Controller
             'party_email' => ['nullable', 'email', 'max:255'],
             'party_address' => ['nullable', 'string', 'max:255'],
             'amount' => ['required', 'numeric', 'min:0.01'],
+            // Bank / card charge withheld from the deposit (optional). Not for a
+            // cheque: it sits in the holding account until it clears.
+            'fee_amount' => ['nullable', 'numeric', 'min:0', function ($attribute, $value, $fail) use ($request) {
+                if ((float) $value <= 0) {
+                    return;
+                }
+                if ($request->input('method') === 'cheque') {
+                    $fail(__('A fee can\'t be recorded on a cheque receipt.'));
+                } elseif ((float) $value >= (float) $request->input('amount')) {
+                    $fail(__('The fee must be less than the receipt amount.'));
+                }
+            }],
             'method' => ['required', 'in:cash,bank_transfer,card,cheque'],
             'cheque_number' => ['nullable', 'required_if:method,cheque', 'string', 'max:50'],
             'cheque_date' => ['nullable', 'required_if:method,cheque', 'date'],

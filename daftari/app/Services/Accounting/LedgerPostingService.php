@@ -910,7 +910,18 @@ class LedgerPostingService
             $retentionRelief = min(round($retentionRelief, 2), round((float) $voucher->amount, 2));
         }
 
-        $lines = [['account_id' => $cashOrBank->id, 'debit' => $voucher->amount]];
+        // A bank / card charge kept out of the deposit: the party settled the full
+        // amount, only the net reached the bank, the rest is a fee expense.
+        $fee = $voucher->isUnclearedCheque() ? 0.0 : min(round((float) $voucher->fee_amount, 2), round((float) $voucher->amount, 2));
+        $feeExpense = $fee > 0 ? $this->account($company, 'CARD_PROCESSING_FEE_EXPENSE') : null;
+        if ($fee > 0) {
+            $this->requireAccounts(['CARD_PROCESSING_FEE_EXPENSE' => $feeExpense], 'receipt voucher fee');
+        }
+
+        $lines = [['account_id' => $cashOrBank->id, 'debit' => round((float) $voucher->amount - $fee, 2)]];
+        if ($fee > 0) {
+            $lines[] = ['account_id' => $feeExpense->id, 'debit' => $fee, 'memo' => __('Bank / card fee')];
+        }
         if ($retentionRelief > 0) {
             $lines[] = ['account_id' => $counterpart->id, 'credit' => round((float) $voucher->amount - $retentionRelief, 2)];
             $lines[] = ['account_id' => ($retentionAccount ?: $counterpart)->id, 'credit' => $retentionRelief, 'memo' => __('Retention released')];
