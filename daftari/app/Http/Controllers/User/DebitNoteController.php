@@ -244,11 +244,13 @@ class DebitNoteController extends Controller
         ]);
     }
 
-    public function void(DebitNote $debitNote, LedgerPostingService $ledger)
+    public function void(DebitNote $debitNote, LedgerPostingService $ledger, Request $request)
     {
         if ($debitNote->status === 'void') {
             return back();
         }
+
+        $reason = \App\Support\VoidReason::resolve($request, $debitNote->company);
 
         if ($debitNote->isZatcaSynced()) {
             return back()->withErrors(['debit_note' => __('This debit note has been cleared/reported to ZATCA and is now part of an immutable tax record — it can no longer be voided.')]);
@@ -271,7 +273,7 @@ class DebitNoteController extends Controller
             $debitNote->update(['status' => 'void']);
         });
 
-        AuditLog::record('debit_note.void', $debitNote, __('Voided debit note :number', ['number' => $debitNote->debit_note_number]));
+        AuditLog::record('debit_note.void', $debitNote, \App\Support\VoidReason::describe(__('Voided debit note :number', ['number' => $debitNote->debit_note_number]), $reason), null, null, $reason ? ['reason' => $reason] : null);
 
         return back()->with('status', __('Debit note voided.'));
     }

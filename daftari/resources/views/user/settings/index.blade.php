@@ -433,6 +433,9 @@
                     <input type="hidden" name="branch_document_numbering" value="0">
                     <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="branch_document_numbering" value="1" class="rounded border-slate-300" @checked(old('branch_document_numbering', $company->branch_document_numbering))> {{ __('Separate invoice numbers per branch') }}</label>
                     <p class="-mt-1 text-xs text-slate-500">{{ __('Give each branch an invoice prefix (Branches) and its invoices count 1, 2, 3 on their own, for example INV-RUH-00001 and INV-JED-00001. Branches without a prefix keep the company-wide numbering.') }}</p>
+                    <input type="hidden" name="require_void_reason" value="0">
+                    <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="require_void_reason" value="1" class="rounded border-slate-300" @checked(old('require_void_reason', $company->require_void_reason))> {{ __('Require a reason when cancelling or voiding an invoice, bill, credit note or debit note') }}</label>
+                    <p class="-mt-1 text-xs text-slate-500">{{ __('The reason is kept in the document\'s history. Bulk voiding is switched off while this is on, so every void gets its own reason.') }}</p>
                     <input type="hidden" name="warn_below_cost" value="0">
                     <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="warn_below_cost" value="1" class="rounded border-slate-300" @checked(old('warn_below_cost', $company->warn_below_cost))> {{ __('Warn when an invoice or quotation line is priced below the item\'s cost') }}</label>
                     <p class="-mt-1 text-xs text-slate-500">{{ __('A heads-up only — the document is still saved. It compares each line\'s price after discount with the item\'s purchase price.') }}</p>

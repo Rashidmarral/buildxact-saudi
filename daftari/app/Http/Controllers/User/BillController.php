@@ -107,6 +107,10 @@ class BillController extends Controller
 
     public function bulkVoid(Request $request, LedgerPostingService $ledger)
     {
+        if (Auth::user()->company->require_void_reason) {
+            return back()->withErrors(['bills' => __('A reason is required to void a bill, so void them one at a time.')]);
+        }
+
         $ids = $this->validatedBulkIds($request);
         $bills = Bill::whereIn('id', $ids)->get();
 
@@ -117,7 +121,7 @@ class BillController extends Controller
                 continue;
             }
 
-            $this->void($bill, $ledger);
+            $this->void($bill, $ledger, $request);
             $voided++;
         }
 
@@ -448,8 +452,10 @@ class BillController extends Controller
         return back()->with('status', __('Bill rejected and returned to draft.'));
     }
 
-    public function void(Bill $bill, LedgerPostingService $ledger)
+    public function void(Bill $bill, LedgerPostingService $ledger, Request $request)
     {
+        $reason = \App\Support\VoidReason::resolve($request, $bill->company);
+
         DB::transaction(function () use ($bill, $ledger) {
             if ($bill->stock_received) {
                 $this->applyStock($bill, -1);
@@ -462,7 +468,7 @@ class BillController extends Controller
             $ledger->reverse($bill->company, 'bill', $bill->id, __('Bill :number voided', ['number' => $bill->bill_number]));
         });
 
-        AuditLog::record('bill.void', $bill, __('Voided bill :number', ['number' => $bill->bill_number]));
+        AuditLog::record('bill.void', $bill, \App\Support\VoidReason::describe(__('Voided bill :number', ['number' => $bill->bill_number]), $reason), null, null, $reason ? ['reason' => $reason] : null);
 
         return back()->with('status', __('Bill voided.'));
     }

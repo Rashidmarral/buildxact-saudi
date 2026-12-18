@@ -979,8 +979,10 @@ class InvoiceController extends Controller
         return back()->with('status', __('Dispute resolved. Reminders and late fees apply again.'));
     }
 
-    public function cancel(Invoice $invoice, LedgerPostingService $ledger)
+    public function cancel(Invoice $invoice, LedgerPostingService $ledger, Request $request)
     {
+        $reason = \App\Support\VoidReason::resolve($request, $invoice->company);
+
         if (in_array($invoice->status, ['draft', 'cancelled'], true)) {
             return back()->withErrors(['invoice' => __('This invoice cannot be cancelled.')]);
         }
@@ -1014,7 +1016,7 @@ class InvoiceController extends Controller
             $ledger->reverse($invoice->company, 'invoice', $invoice->id, __('Invoice :number cancelled', ['number' => $invoice->invoice_number]));
         });
 
-        AuditLog::record('invoice.cancel', $invoice, __('Cancelled invoice :number', ['number' => $invoice->invoice_number]));
+        AuditLog::record('invoice.cancel', $invoice, \App\Support\VoidReason::describe(__('Cancelled invoice :number', ['number' => $invoice->invoice_number]), $reason), null, null, $reason ? ['reason' => $reason] : null);
 
         return back()->with('status', __('Invoice cancelled.'));
     }

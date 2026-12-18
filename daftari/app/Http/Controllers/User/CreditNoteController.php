@@ -340,11 +340,13 @@ class CreditNoteController extends Controller
         ]);
     }
 
-    public function void(CreditNote $creditNote, LedgerPostingService $ledger)
+    public function void(CreditNote $creditNote, LedgerPostingService $ledger, Request $request)
     {
         if ($creditNote->status === 'void') {
             return back();
         }
+
+        $reason = \App\Support\VoidReason::resolve($request, $creditNote->company);
 
         // A credit note raised by a POS return also restocked goods and paid
         // the customer from the till — voiding just the journal would leave
@@ -383,7 +385,7 @@ class CreditNoteController extends Controller
             $creditNote->update(['status' => 'void']);
         });
 
-        AuditLog::record('credit_note.void', $creditNote, __('Voided credit note :number', ['number' => $creditNote->credit_note_number]));
+        AuditLog::record('credit_note.void', $creditNote, \App\Support\VoidReason::describe(__('Voided credit note :number', ['number' => $creditNote->credit_note_number]), $reason), null, null, $reason ? ['reason' => $reason] : null);
 
         return back()->with('status', __('Credit note voided.'));
     }

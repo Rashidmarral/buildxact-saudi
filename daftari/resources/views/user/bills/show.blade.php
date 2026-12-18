@@ -28,6 +28,7 @@
         @if (! in_array($bill->status, ['void', 'pending_approval'], true))
             <form method="POST" action="{{ route('app.bills.void', $bill) }}" data-confirm="{{ __('Void this bill?') }}">
                 @csrf
+                <input type="text" name="reason" maxlength="255" placeholder="{{ __('Reason') }}@if (auth()->user()->company->require_void_reason) *@endif" @if (auth()->user()->company->require_void_reason) required @endif class="rounded-lg border border-slate-200 px-3 py-2 text-sm">
                 <button type="submit" class="rounded-lg border border-red-200 text-red-600 px-4 py-2 text-sm font-semibold hover:bg-red-50">{{ __('Void') }}</button>
             </form>
         @endif
