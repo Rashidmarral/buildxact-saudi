@@ -173,7 +173,7 @@ class Quotation extends Model
 
     public function recalculateTotals(): void
     {
-        $items = $this->items;
+        $items = $this->items->filter(fn (QuotationItem $item) => $item->counts());
 
         $this->subtotal = $items->sum(fn ($item) => $item->quantity * $item->unit_price);
         $this->discount_total = $this->computeDiscountTotal($this->subtotal);
@@ -181,6 +181,32 @@ class Quotation extends Model
         $this->total = $this->subtotal - $this->discount_total + $this->vat_total;
 
         $this->save();
+    }
+
+    /**
+     * Lines as printed: an optional extra carries a marker saying whether it
+     * is part of the total, so the customer can see what they are (not)
+     * paying for. Works on copies, so nothing is saved back.
+     */
+    public function printLines()
+    {
+        return $this->items->map(function (QuotationItem $item) {
+            if (! $item->is_optional) {
+                return $item;
+            }
+
+            $copy = clone $item;
+            $copy->description = $item->description.' ['.($item->optional_accepted
+                ? __('Optional — included').' | اختياري — مضمّن'
+                : __('Optional — not included').' | اختياري — غير مضمّن').']';
+
+            return $copy;
+        });
+    }
+
+    public function hasOptionalLines(): bool
+    {
+        return $this->items->contains(fn (QuotationItem $item) => $item->is_optional);
     }
 
     public function isExpired(): bool
@@ -261,11 +287,11 @@ class Quotation extends Model
             'party_label_ar' => 'العميل',
             'party' => $this->client,
             'allows_english_only' => true,
-            'lines' => $this->items,
+            'lines' => $this->printLines(),
             'subtotal' => $this->subtotal,
             'discount_total' => $this->discount_total,
             'discount_percent' => $this->discount_type === 'percentage' ? $this->discount_value : null,
-            'line_discount_total' => round((float) $this->items->sum(fn ($item) => $item->lineDiscountTotal()), 2),
+            'line_discount_total' => round((float) $this->items->filter(fn ($item) => $item->counts())->sum(fn ($item) => $item->lineDiscountTotal()), 2),
             'vat_total' => $this->vat_total,
             'total' => $this->total,
             'extra_rows' => $this->paymentExtraRows(),

@@ -130,6 +130,19 @@
     // terms_sections) silently never reached the other.
     $doc = $quotation->pdfData()['doc'];
 @endphp
+@if ($quotation->hasOptionalLines() && $quotation->status !== 'converted')
+    <div class="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 print:hidden">
+        <h3 class="text-sm font-semibold text-amber-900">{{ __('Optional extras') }}</h3>
+        <p class="text-xs text-amber-800 mb-2">{{ __('Only included extras are in the total, the PDF totals and the invoice made from this quotation.') }}</p>
+        @foreach ($quotation->items->where('is_optional', true) as $opt)
+            <form method="POST" action="{{ route('app.quotations.optional-line', [$quotation, $opt->id]) }}" class="flex items-center justify-between gap-3 py-1 text-sm">
+                @csrf
+                <span class="text-slate-700">{{ $opt->description }} — {{ number_format((float) $opt->line_total, 2) }}</span>
+                <button class="rounded-lg border {{ $opt->optional_accepted ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-slate-300 bg-white text-slate-600' }} px-3 py-1 text-xs font-semibold">{{ $opt->optional_accepted ? __('Included — click to leave out') : __('Not included — click to include') }}</button>
+            </form>
+        @endforeach
+    </div>
+@endif
 <div class="bg-white rounded-xl border border-slate-100 p-8 print:border-0 print:shadow-none">
     @include('documents.print.body', ['doc' => $doc, 'company' => $quotation->company, 'template' => $template])
 </div>

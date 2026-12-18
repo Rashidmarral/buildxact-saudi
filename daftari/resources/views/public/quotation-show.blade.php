@@ -53,6 +53,18 @@
 
             <form id="accept-form" method="POST" action="{{ route('public.quotations.accept', ['id' => $quotation->id, 'token' => $quotation->public_token]) }}" class="hidden mt-2 rounded-lg border border-slate-200 p-4 space-y-3">
                 @csrf
+                @if ($quotation->hasOptionalLines())
+                    <div class="rounded-lg border border-slate-200 bg-white p-3">
+                        <p class="text-xs font-semibold uppercase text-slate-500 mb-2">{{ __('Optional extras — tick the ones you want') }}</p>
+                        @foreach ($quotation->items->where('is_optional', true) as $opt)
+                            <label class="flex items-center gap-2 py-1 text-sm text-slate-700">
+                                <input type="checkbox" name="optional_items[]" value="{{ $opt->id }}" @checked($opt->optional_accepted) class="rounded border-slate-300">
+                                <span>{{ $opt->description }} — {{ number_format((float) $opt->line_total, 2) }}</span>
+                            </label>
+                        @endforeach
+                        <p class="mt-1 text-xs text-slate-400">{{ __('The total is updated when you confirm.') }}</p>
+                    </div>
+                @endif
                 <p class="text-xs text-slate-500">{{ __('Type your name and sign below to confirm your acceptance.') }}</p>
 
                 <div>

@@ -437,6 +437,7 @@ class QuotationController extends Controller
                 'discount_value' => $item->discount_value,
                 'cost_price' => $item->cost_price,
                 'vat_rate' => $item->vat_rate,
+                'is_optional' => $item->is_optional,
             ])->all();
 
             $validityDays = $quotation->issue_date && $quotation->expiry_date
@@ -531,6 +532,28 @@ class QuotationController extends Controller
         return back()->with('status', __('Quotation marked as accepted.'));
     }
 
+    /** Staff include or leave out one optional extra (for example after the client says yes by phone). */
+    public function toggleOptionalLine(Request $request, Quotation $quotation, int $line)
+    {
+        if (in_array($quotation->status, ['converted'])) {
+            return back()->withErrors(['quotation' => __('A converted quotation can no longer be changed.')]);
+        }
+
+        $row = $quotation->items()->where('id', $line)->where('is_optional', true)->firstOrFail();
+        $row->update(['optional_accepted' => ! $row->optional_accepted]);
+
+        $quotation->load('items');
+        $quotation->recalculateTotals();
+
+        AuditLog::record('quotation.optional_line', $quotation, __(':action optional line ":line" on quotation :number', [
+            'action' => $row->optional_accepted ? __('Included') : __('Left out'),
+            'line' => $row->description,
+            'number' => $quotation->quotation_number,
+        ]));
+
+        return back()->with('status', $row->optional_accepted ? __('Optional line included in the total.') : __('Optional line left out of the total.'));
+    }
+
     public function reject(Quotation $quotation)
     {
         if (! in_array($quotation->status, ['converted'])) {
@@ -567,7 +590,7 @@ class QuotationController extends Controller
                 'notes' => $quotation->notes,
             ]);
 
-            foreach ($quotation->items as $sort => $qItem) {
+            foreach ($quotation->items->filter(fn ($i) => $i->counts())->values() as $sort => $qItem) {
                 $invoice->items()->create([
                     'item_id' => $qItem->item_id,
                     'unit_id' => $qItem->unit_id,
@@ -891,6 +914,8 @@ class QuotationController extends Controller
                 'cost_price' => $row['cost_price'] ?? null,
                 'vat_rate' => $row['vat_rate'] ?? TaxRate::defaultRate($quotation->company_id),
                 'sort_order' => $sort,
+                'is_optional' => ! empty($row['is_optional']),
+                'optional_accepted' => ! empty($row['is_optional']) && ! empty($row['optional_accepted']),
             ]);
             $line->recalculate();
             $line->save();
@@ -970,6 +995,8 @@ class QuotationController extends Controller
             'items.*.discount_type' => ['nullable', 'in:fixed,percent'],
             'items.*.discount_value' => ['nullable', 'numeric', 'min:0'],
             'items.*.cost_price' => ['nullable', 'numeric', 'min:0'],
+            'items.*.is_optional' => ['nullable', 'boolean'],
+            'items.*.optional_accepted' => ['nullable', 'boolean'],
             'items.*.vat_rate' => ['required', 'numeric', 'min:0', 'max:100'],
             // A dedicated bilingual Terms & Conditions page, separate
             // from the plain `notes` field above — "my terms have more

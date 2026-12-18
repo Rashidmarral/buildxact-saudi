@@ -74,6 +74,17 @@ class PublicQuotationController extends Controller
             'accepted_signature' => ['required', 'string', 'starts_with:data:image/png;base64,'],
         ]);
 
+        $optionalIds = array_map('intval', (array) $request->input('optional_items', []));
+        if ($quotation->hasOptionalLines()) {
+            foreach ($quotation->items as $line) {
+                if ($line->is_optional) {
+                    $line->update(['optional_accepted' => in_array($line->id, $optionalIds, true)]);
+                }
+            }
+            $quotation->load('items');
+            $quotation->recalculateTotals();
+        }
+
         $quotation->update([
             'status' => 'accepted',
             'accepted_at' => now(),
@@ -140,7 +151,7 @@ class PublicQuotationController extends Controller
             'party_label' => __('To'),
             'party_label_ar' => 'العميل',
             'party' => $quotation->client,
-            'lines' => $quotation->items,
+            'lines' => $quotation->printLines(),
             'subtotal' => $quotation->subtotal,
             'discount_total' => $quotation->discount_total,
             'vat_total' => $quotation->vat_total,

@@ -13,8 +13,19 @@ class QuotationItem extends Model
     protected $fillable = [
         'list_price', 'discount_type', 'discount_value',
         'quotation_id', 'item_id', 'unit_id', 'description', 'name_ar', 'item_description', 'quantity', 'unit_price', 'cost_price',
-        'vat_rate', 'vat_amount', 'line_total', 'sort_order',
+        'vat_rate', 'vat_amount', 'line_total', 'sort_order', 'is_optional', 'optional_accepted',
     ];
+
+    protected function casts(): array
+    {
+        return ['is_optional' => 'boolean', 'optional_accepted' => 'boolean'];
+    }
+
+    /** A normal line always counts; an optional extra counts only once accepted. */
+    public function counts(): bool
+    {
+        return ! $this->is_optional || $this->optional_accepted;
+    }
 
     public function quotation(): BelongsTo
     {

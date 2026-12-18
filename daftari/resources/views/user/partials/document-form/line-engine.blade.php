@@ -12,7 +12,7 @@
     line discount; the overall discount comes off the net subtotal and VAT
     is reduced in the same proportion (App\Models\Concerns\ComputesDiscount).
 --}}
-const LINE_OPTS = @json(['discounts' => (bool) $showLineDiscounts, 'costPrice' => (bool) ($showCostPrice ?? false), 'defaultVat' => (float) $defaultVat]);
+const LINE_OPTS = @json(['discounts' => (bool) $showLineDiscounts, 'costPrice' => (bool) ($showCostPrice ?? false), 'optional' => (bool) ($showOptionalLines ?? false), 'defaultVat' => (float) $defaultVat]);
 const BASE_CURRENCY_SYMBOL = CURRENCY_SYMBOL;
 const FIELD = 'h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm shadow-sm focus:border-brand-500 focus:ring-brand-500';
 let formDirty = false;
@@ -37,6 +37,15 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 });
 
+function optionalCell(i, data) {
+    if (! LINE_OPTS.optional) return '';
+    return `<label class="mt-1 flex items-center gap-1.5 text-xs text-slate-500" title="${@json(__('The client may take or leave this line. It is left out of the total until accepted.'))}">
+        <input type="checkbox" name="items[${i}][is_optional]" value="1" data-role="is_optional" ${data.is_optional ? 'checked' : ''} class="rounded border-slate-300 text-brand-600">
+        ${@json(__('Optional extra'))}
+        <input type="hidden" name="items[${i}][optional_accepted]" data-role="optional_accepted" value="${data.optional_accepted ? 1 : 0}">
+    </label>`;
+}
+
 function addRow(data, focus) {
     data = data || { item_id: '', description: '', quantity: 1, unit_price: 0, vat_rate: LINE_OPTS.defaultVat };
     const i = rowIndex++;
@@ -60,7 +69,7 @@ function addRow(data, focus) {
             </span>
         </td>
         <td class="px-2 py-2.5">${itemCellHtml(i, data)}</td>
-        <td class="px-2 py-2.5"><input type="text" name="items[${i}][description]" data-role="description" value="${escapeHtml(data.description || '')}" required class="${FIELD}"></td>
+        <td class="px-2 py-2.5"><input type="text" name="items[${i}][description]" data-role="description" value="${escapeHtml(data.description || '')}" required class="${FIELD}">${optionalCell(i, data)}</td>
         <td class="px-2 py-2.5"><input type="number" step="0.01" min="0.01" name="items[${i}][quantity]" data-role="quantity" value="${data.quantity}" required class="${FIELD} text-end tabular-nums"></td>
         <td class="px-2 py-2.5"><select name="items[${i}][unit_id]" data-role="unit" disabled class="${FIELD}"></select></td>
         <td class="px-2 py-2.5"><input type="number" step="0.01" min="0" name="items[${i}][unit_price]" data-role="unit_price" value="${data.unit_price}" required class="${FIELD} text-end tabular-nums"></td>
@@ -91,6 +100,7 @@ function addRow(data, focus) {
     tr.querySelector('[data-role="quantity"]').addEventListener('input', () => { if (typeof applyBreakPrice === 'function') applyBreakPrice(tr); });
     tr.querySelectorAll('input[type="number"]').forEach(el => el.addEventListener('input', recalc));
     tr.querySelector('[data-role="discount_type"]')?.addEventListener('change', recalc);
+    tr.querySelector('[data-role="is_optional"]')?.addEventListener('change', recalc);
     tr.querySelector('[data-role="remove"]').addEventListener('click', () => { tr.remove(); recalc(); });
 
     recalc();
@@ -126,7 +136,11 @@ function computeTotals() {
         const v = parseFloat(tr.querySelector('[data-role="vat_rate"]').value) || 0;
         const lineNet = q * netPrice(tr);
         const lineVat = lineNet * (v / 100);
+        const optionalBox = tr.querySelector('[data-role="is_optional"]');
+        const leftOut = optionalBox && optionalBox.checked && tr.querySelector('[data-role="optional_accepted"]').value !== '1';
         tr.querySelector('[data-role="line_total"]').textContent = fmt(lineNet + lineVat);
+        tr.classList.toggle('opacity-60', !! leftOut);
+        if (leftOut) return;
         gross += q * list;
         subtotal += lineNet;
         vatBefore += lineVat;

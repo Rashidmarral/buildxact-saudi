@@ -196,7 +196,7 @@ $showLineDiscounts = $company->allowsLineDiscounts($quotation->exists ? $quotati
         ];
     })->values());
     $existingJson = \Illuminate\Support\Js::from($existingItems->map(function ($i) {
-        return ['item_id' => $i->item_id, 'unit_id' => $i->unit_id, 'description' => $i->description, 'quantity' => (float) $i->quantity, 'unit_price' => \App\Support\LineDiscount::formPrice($i), 'discount_type' => $i->discount_type, 'discount_value' => $i->discount_value !== null ? (float) $i->discount_value : null, 'cost_price' => $i->cost_price !== null ? (float) $i->cost_price : null, 'vat_rate' => (float) $i->vat_rate];
+        return ['item_id' => $i->item_id, 'unit_id' => $i->unit_id, 'description' => $i->description, 'quantity' => (float) $i->quantity, 'unit_price' => \App\Support\LineDiscount::formPrice($i), 'discount_type' => $i->discount_type, 'discount_value' => $i->discount_value !== null ? (float) $i->discount_value : null, 'cost_price' => $i->cost_price !== null ? (float) $i->cost_price : null, 'vat_rate' => (float) $i->vat_rate, 'is_optional' => (bool) $i->is_optional, 'optional_accepted' => (bool) $i->optional_accepted];
     })->values());
     $unitsJson = \Illuminate\Support\Js::from($units->map(fn ($u) => ['id' => $u->id, 'label' => $u->label()])->values());
     $termsSectionsJson = \Illuminate\Support\Js::from($quotation->terms_sections ?? []);
@@ -285,7 +285,7 @@ function fmt(n) {
 
 @include('user.partials.item-picker', ['priceMap' => \App\Models\PriceList::clientPriceMap(), 'breakMap' => \App\Models\PriceList::clientBreakMap()])
 
-@include('user.partials.document-form.line-engine', ['showLineDiscounts' => $showLineDiscounts, 'showCostPrice' => true, 'defaultVat' => \App\Models\TaxRate::defaultRate(auth()->user()->company_id)])
+@include('user.partials.document-form.line-engine', ['showLineDiscounts' => $showLineDiscounts, 'showCostPrice' => true, 'showOptionalLines' => true, 'defaultVat' => \App\Models\TaxRate::defaultRate(auth()->user()->company_id)])
 
 function populateUnitOptions(tr, itemId, selectedUnitId) {
     const unitSelect = tr.querySelector('[data-role="unit"]');

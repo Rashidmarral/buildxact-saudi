@@ -219,7 +219,7 @@ class SalesOrderController extends Controller
                 'order_number' => SalesOrder::nextNumber($company->id), 'order_date' => now()->toDateString(), 'currency' => $quotation->currency ?: $company->currency,
                 'notes' => $quotation->notes, 'status' => 'draft',
             ]);
-            foreach ($quotation->items as $sort => $q) {
+            foreach ($quotation->items->filter(fn ($i) => $i->counts())->values() as $sort => $q) {
                 $order->items()->create([
                     'item_id' => $q->item_id, 'unit_id' => $q->unit_id, 'description' => $q->description, 'quantity' => $q->quantity, 'unit_price' => $q->unit_price,
                     'vat_rate' => $q->vat_rate, 'vat_amount' => $q->vat_amount, 'line_total' => $q->line_total, 'sort_order' => $sort,
