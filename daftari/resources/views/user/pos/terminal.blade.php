@@ -95,6 +95,7 @@
                             <option value="{{ $extraMode->code }}">{{ $extraMode->name }}</option>
                         @endforeach
                     </select>
+                    <input x-show="payment.method === 'gift_card'" x-cloak type="text" x-model="payment.reference" placeholder="{{ __('Gift card code') }}" class="w-32 rounded-lg border border-slate-200 text-sm uppercase focus:border-brand-500 focus:ring-brand-500">
                     <input type="number" min="0" step="0.01" x-model.number="payment.amount" class="w-24 rounded-lg border border-slate-200 text-sm text-end focus:border-brand-500 focus:ring-brand-500">
                     <button type="button" @click="payments.splice(index, 1)" class="text-red-500 hover:text-red-700">✕</button>
                 </div>

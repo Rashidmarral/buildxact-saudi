@@ -95,6 +95,12 @@ class PosSaleService
             }
 
             foreach ($payments as $payment) {
+                if (($payment['method'] ?? null) === GiftCardService::MODE_CODE) {
+                    app(GiftCardService::class)->redeem($company, $payment['reference'] ?? null, (float) $payment['amount'], $sale);
+                }
+            }
+
+            foreach ($payments as $payment) {
                 $sale->payments()->create([
                     'method' => $payment['method'],
                     'amount' => $payment['amount'],
@@ -243,6 +249,7 @@ class PosSaleService
             }
 
             $ledger->reverse($sale->company, 'pos_sale', $sale->id, __('POS sale :number voided', ['number' => $sale->sale_number]));
+            app(GiftCardService::class)->restoreForSale($sale);
 
             $sale->update(['status' => 'void', 'voided_at' => now(), 'void_reason' => $reason]);
         });

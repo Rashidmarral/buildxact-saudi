@@ -960,6 +960,11 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
 
         Route::get('pos', [PosController::class, 'terminal'])->name('pos.terminal');
         Route::get('pos/item-lookup', [PosController::class, 'lookupItem'])->name('pos.item-lookup');
+        Route::get('gift-cards', [\App\Http\Controllers\User\GiftCardController::class, 'index'])->name('gift-cards.index');
+        Route::get('gift-cards/create', [\App\Http\Controllers\User\GiftCardController::class, 'create'])->name('gift-cards.create');
+        Route::post('gift-cards', [\App\Http\Controllers\User\GiftCardController::class, 'store'])->name('gift-cards.store');
+        Route::get('gift-cards/{giftCard}', [\App\Http\Controllers\User\GiftCardController::class, 'show'])->name('gift-cards.show');
+        Route::post('gift-cards/{giftCard}/void', [\App\Http\Controllers\User\GiftCardController::class, 'void'])->name('gift-cards.void');
         Route::post('pos/shift/open', [PosController::class, 'openShift'])->name('pos.shift.open');
         Route::post('pos/shift/{shift}/close', [PosController::class, 'closeShift'])->name('pos.shift.close');
         Route::get('pos/shift/{shift}', [PosController::class, 'showShift'])->name('pos.shifts.show');

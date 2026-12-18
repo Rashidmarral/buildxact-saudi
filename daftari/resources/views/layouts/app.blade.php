@@ -202,7 +202,7 @@
                 @endif
 
                 @if ($navCompany && $moduleAccess->enabled($navCompany, 'pos'))
-                    @php($posActive = request()->routeIs('app.pos.*') || request()->routeIs('app.pos-registers.*'))
+                    @php($posActive = request()->routeIs('app.pos.*') || request()->routeIs('app.pos-registers.*') || request()->routeIs('app.gift-cards.*'))
                     <details class="group" @if($posActive) open @endif>
                         <summary class="flex cursor-pointer list-none items-center gap-3 rounded-xl px-3 py-2.5 transition-colors {{ $posActive ? 'text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white' }}">
                             <span class="shrink-0 text-slate-500">@include('partials.icon', ['name' => 'pos', 'class' => 'h-[18px] w-[18px]'])</span>
@@ -212,6 +212,7 @@
                         <div class="ms-6 mt-1 space-y-0.5 border-s border-white/5 ps-3">
                             @include('partials.nav-subitem', ['route' => 'app.pos.terminal', 'label' => __('Checkout')])
                             @include('partials.nav-subitem', ['route' => 'app.pos.sales.index', 'label' => __('Sales history')])
+                            @include('partials.nav-subitem', ['route' => 'app.gift-cards.index', 'label' => __('Gift cards')])
                             @include('partials.nav-subitem', ['route' => 'app.pos-registers.index', 'label' => __('Registers')])
                             @include('partials.nav-subitem', ['route' => 'app.receipt-templates.index', 'label' => __('Receipt template')])
                         </div>

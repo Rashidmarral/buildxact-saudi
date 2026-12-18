@@ -1571,6 +1571,12 @@ class LedgerPostingService
         foreach ($sale->payments as $payment) {
             $mode = $paymentModes->get($payment->method);
             $account = $mode?->linkedAccount ?? $fallbackAccounts[$payment->method] ?? $bank;
+
+            if ($payment->method === \App\Services\Pos\GiftCardService::MODE_CODE) {
+                // A gift card pays out of the liability booked when it was sold.
+                $account = app(\App\Services\Pos\GiftCardService::class)->liabilityAccount($company);
+            }
+
             $this->requireAccounts(['payment account' => $account], 'POS sale payment');
             $lines[] = ['account_id' => $account->id, 'debit' => $payment->amount, 'memo' => $sale->sale_number];
         }
