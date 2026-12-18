@@ -35,6 +35,36 @@ class InventoryController extends Controller
     }
 
     /**
+     * Items whose stock has gone below zero in some warehouse — sold or
+     * issued before the purchase was recorded, or a missing stock take. The
+     * quantity needed to bring each back to zero is shown so a manager can
+     * fix them with a stock adjustment or the missing bill.
+     */
+    public function negativeStock(Request $request)
+    {
+        $rows = ItemStock::with('item', 'warehouse')
+            ->where('quantity', '<', 0)
+            ->whereHas('item', fn ($q) => $q->where('track_inventory', true))
+            ->get()
+            ->sortBy(fn (ItemStock $s) => (float) $s->quantity)
+            ->values()
+            ->map(fn (ItemStock $s) => [
+                'item' => $s->item,
+                'warehouse' => $s->warehouse,
+                'qty' => (float) $s->quantity,
+                'value' => round((float) $s->quantity * (float) ($s->item->purchase_price ?? 0), 2),
+            ]);
+
+        if ($request->query('export') === 'csv') {
+            return $this->csvResponse('negative-stock-'.now()->format('Y-m-d').'.csv',
+                [__('Item'), __('SKU'), __('Warehouse'), __('Quantity'), __('To bring back to zero'), __('Value at cost')],
+                $rows->map(fn ($r) => [$r['item']->name, $r['item']->sku, $r['warehouse']?->name, $r['qty'], abs($r['qty']), $r['value']]));
+        }
+
+        return view('user.inventory.negative-stock', ['rows' => $rows, 'totalValue' => $rows->sum('value')]);
+    }
+
+    /**
      * Stock that hasn't sold for N days: cash sitting on a shelf. "Sold" =
      * on a non-draft, non-cancelled invoice line or a completed POS sale.
      * Items first created inside the window are left out (they haven't had
