@@ -575,6 +575,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::get('supplier-delivery-performance', \App\Http\Controllers\User\SupplierDeliveryPerformanceController::class)->name('supplier-delivery-performance');
         Route::get('fixed-asset-register', \App\Http\Controllers\User\FixedAssetRegisterController::class)->name('fixed-asset-register');
         Route::get('customer-payment-behaviour', \App\Http\Controllers\User\CustomerPaymentBehaviourController::class)->name('customer-payment-behaviour');
+        Route::get('sales-analysis', \App\Http\Controllers\User\SalesAnalysisController::class)->name('sales-analysis');
         Route::get('number-gaps', \App\Http\Controllers\User\NumberGapController::class)->name('number-gaps');
         Route::get('financial-ratios', \App\Http\Controllers\User\FinancialRatiosController::class)->name('financial-ratios')->middleware('feature:financial_statements');
         Route::get('trial-balance', [ReportController::class, 'trialBalance'])->name('trial-balance');
