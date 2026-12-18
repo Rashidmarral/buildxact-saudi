@@ -325,7 +325,7 @@ class InvoiceController extends Controller
                 'client_id' => $data['client_id'],
                 'bank_account_id' => $data['bank_account_id'] ?? null,
                 'warehouse_id' => $data['warehouse_id'] ?? null,
-                'branch_id' => $company->default_branch_id,
+                'branch_id' => Auth::user()->documentBranchId(),
                 'salesperson_id' => $data['salesperson_id'] ?? null,
                 'project_id' => $data['project_id'] ?? null,
                 'applies_prepayment_invoice_id' => $data['applies_prepayment_invoice_id'] ?? null,

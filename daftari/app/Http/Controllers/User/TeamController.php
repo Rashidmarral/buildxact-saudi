@@ -29,7 +29,9 @@ class TeamController extends Controller
         $members = User::with('roles')->where('company_id', Auth::user()->company_id)->orderBy('name')->get();
         $roles = Role::orderByDesc('is_system')->orderBy('name')->get();
 
-        return view('user.team.index', compact('members', 'roles'));
+        $branches = \App\Models\Branch::orderBy('name')->get();
+
+        return view('user.team.index', compact('members', 'roles', 'branches'));
     }
 
     public function store(Request $request)
@@ -46,6 +48,7 @@ class TeamController extends Controller
             'role' => ['required', 'in:owner,staff'],
             'role_ids' => ['nullable', 'array'],
             'role_ids.*' => [Rule::exists('roles', 'id')->where('company_id', $companyId)],
+            'branch_id' => ['nullable', Rule::exists('branches', 'id')->where('company_id', $companyId)],
         ]);
 
         // No password is set yet — the invitee chooses their own when they
@@ -59,6 +62,7 @@ class TeamController extends Controller
             'email' => $data['email'],
             'password' => Hash::make(Str::random(40)),
             'role' => $data['role'],
+            'branch_id' => $data['role'] === 'owner' ? null : ($data['branch_id'] ?? null),
             'status' => 'invited',
         ]);
 
@@ -70,6 +74,23 @@ class TeamController extends Controller
 
         return back()->with('status', __('Invitation sent to :email.', ['email' => $member->email]))
             ->with('dev_invite_url', $devInviteUrl);
+    }
+
+    public function updateBranch(Request $request, User $user)
+    {
+        abort_unless($user->company_id === Auth::user()->company_id, 404);
+
+        $data = $request->validate([
+            'branch_id' => ['nullable', Rule::exists('branches', 'id')->where('company_id', Auth::user()->company_id)],
+        ]);
+
+        abort_if($user->role === 'owner' && ! empty($data['branch_id']), 422, __('An owner always sees every branch.'));
+
+        $user->update(['branch_id' => $data['branch_id'] ?? null]);
+
+        AuditLog::record('team.branch', $user, __(':name now sees :scope', ['name' => $user->name, 'scope' => $data['branch_id'] ?? null ? __('one branch only') : __('every branch')]));
+
+        return back()->with('status', __('Branch access updated.'));
     }
 
     public function resendInvite(User $user)

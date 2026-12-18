@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class PurchaseOrder extends Model
 {
-    use BelongsToCompany, ComputesDiscount;
+    use BelongsToCompany, \App\Models\Concerns\RestrictedToUserBranch, ComputesDiscount;
 
     /** Routes by the document's own number, not the internal id — see Invoice::getRouteKeyName(). */
     public function getRouteKeyName(): string

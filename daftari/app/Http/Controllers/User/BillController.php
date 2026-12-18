@@ -225,7 +225,7 @@ class BillController extends Controller
             $bill = Bill::create([
                 'supplier_id' => $data['supplier_id'],
                 'project_id' => $data['project_id'] ?? null,
-                'branch_id' => $company->default_branch_id,
+                'branch_id' => Auth::user()->documentBranchId(),
                 'warehouse_id' => $data['warehouse_id'] ?? null,
                 'wht_rate_id' => $whtRateId,
                 'reverse_charge' => (bool) ($data['reverse_charge'] ?? false),

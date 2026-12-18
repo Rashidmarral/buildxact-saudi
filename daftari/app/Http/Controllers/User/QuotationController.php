@@ -109,7 +109,7 @@ class QuotationController extends Controller
                 'client_id' => $data['client_id'],
                 'project_id' => $data['project_id'] ?? null,
                 'bank_account_id' => $data['bank_account_id'] ?? null,
-                'branch_id' => $company->default_branch_id,
+                'branch_id' => Auth::user()->documentBranchId(),
                 'salesperson_id' => $data['salesperson_id'] ?? null,
                 'created_by' => Auth::id(),
                 'quotation_number' => $company->nextQuotationNumber($data['type']),

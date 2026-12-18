@@ -14,7 +14,7 @@ use Illuminate\Support\Str;
 
 class Quotation extends Model
 {
-    use BelongsToCompany, ComputesDiscount, SoftDeletes;
+    use BelongsToCompany, \App\Models\Concerns\RestrictedToUserBranch, ComputesDiscount, SoftDeletes;
     use \App\Models\Concerns\TracksCustomerViews;
 
     /** Routes by the document's own number, not the internal id — see Invoice::getRouteKeyName(). */

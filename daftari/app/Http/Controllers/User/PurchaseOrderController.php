@@ -158,7 +158,7 @@ class PurchaseOrderController extends Controller
                 'supplier_id' => $data['supplier_id'],
                 'project_id' => $data['project_id'] ?? null,
                 'quotation_reference' => $data['quotation_reference'] ?? null,
-                'branch_id' => $company->default_branch_id,
+                'branch_id' => Auth::user()->documentBranchId(),
                 'created_by' => Auth::id(),
                 'po_number' => $company->nextPoNumber(),
                 'status' => 'draft',

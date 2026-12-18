@@ -20,7 +20,7 @@ use Illuminate\Support\Str;
 
 class Invoice extends Model
 {
-    use BelongsToCompany, ComputesDiscount, SoftDeletes;
+    use BelongsToCompany, \App\Models\Concerns\RestrictedToUserBranch, ComputesDiscount, SoftDeletes;
     use \App\Models\Concerns\TracksCustomerViews;
 
     /**

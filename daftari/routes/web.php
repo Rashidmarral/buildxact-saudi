@@ -1223,6 +1223,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::get('team', [TeamController::class, 'index'])->name('team.index');
         Route::post('team', [TeamController::class, 'store'])->name('team.store');
         Route::delete('team/{user}', [TeamController::class, 'destroy'])->name('team.destroy');
+        Route::put('team/{user}/branch', [TeamController::class, 'updateBranch'])->name('team.branch');
         Route::post('team/{user}/resend-invite', [TeamController::class, 'resendInvite'])->name('team.resend-invite');
 
         Route::resource('roles', RoleController::class)->except(['show']);

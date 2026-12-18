@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class CreditNote extends Model
 {
-    use BelongsToCompany;
+    use BelongsToCompany, \App\Models\Concerns\RestrictedToUserBranch;
 
     /** Routes by the document's own number, not the internal id — see Invoice::getRouteKeyName(). */
     public function getRouteKeyName(): string

@@ -26,6 +26,7 @@
                 <th class="px-6 py-3 font-medium">{{ __('Name') }}</th>
                 <th class="px-6 py-3 font-medium">{{ __('Email') }}</th>
                 <th class="px-6 py-3 font-medium">{{ __('Roles') }}</th>
+                <th class="px-6 py-3 font-medium">{{ __('Branch') }}</th>
                 <th class="px-6 py-3"></th>
             </tr>
         </thead>
@@ -48,6 +49,21 @@
                             @foreach ($member->roles as $role)
                                 <span class="inline-block rounded-full bg-slate-100 text-slate-600 text-xs font-medium px-2.5 py-1 me-1">{{ $role->name }}</span>
                             @endforeach
+                        @endif
+                    </td>
+                    <td class="px-6 py-3">
+                        @if ($member->role === 'owner')
+                            <span class="text-xs text-slate-400">{{ __('All branches') }}</span>
+                        @else
+                            <form method="POST" action="{{ route('app.team.branch', $member) }}">
+                                @csrf @method('PUT')
+                                <select name="branch_id" onchange="this.form.submit()" class="rounded-lg border border-slate-200 py-1 text-xs focus:border-brand-500 focus:ring-brand-500">
+                                    <option value="">{{ __('All branches') }}</option>
+                                    @foreach ($branches as $branch)
+                                        <option value="{{ $branch->id }}" @selected($member->branch_id === $branch->id)>{{ $branch->name }}</option>
+                                    @endforeach
+                                </select>
+                            </form>
                         @endif
                     </td>
                     <td class="px-6 py-3 text-right">
@@ -91,6 +107,16 @@
                 <option value="staff">{{ __('Staff (access controlled by roles below)') }}</option>
                 <option value="owner">{{ __('Owner (full access)') }}</option>
             </select>
+        </div>
+        <div>
+            <label class="block text-sm font-medium text-slate-700">{{ __('Branch') }}</label>
+            <select name="branch_id" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+                <option value="">{{ __('All branches') }}</option>
+                @foreach ($branches as $branch)
+                    <option value="{{ $branch->id }}">{{ $branch->name }}</option>
+                @endforeach
+            </select>
+            <p class="text-xs text-slate-400 mt-1">{{ __('Pick a branch to limit this member to that branch\'s invoices, quotations, bills, purchase orders and credit notes.') }}</p>
         </div>
         <div>
             <label class="block text-sm font-medium text-slate-700 mb-1">{{ __('Roles') }}</label>

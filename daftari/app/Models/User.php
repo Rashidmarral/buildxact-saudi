@@ -20,6 +20,12 @@ class User extends Authenticatable implements MustVerifyEmailContract
     // model — applying the scope here causes infinite recursion. Team
     // routes scope User queries manually instead (see TeamController).
 
+    /** The branch new documents are filed under: the user's own, else the company default. */
+    public function documentBranchId(): ?int
+    {
+        return $this->branch_id ?: $this->company?->default_branch_id;
+    }
+
     protected static function booted(): void
     {
         // Every way a password changes (settings, reset, invite, admin)
@@ -33,6 +39,7 @@ class User extends Authenticatable implements MustVerifyEmailContract
 
     protected $fillable = [
         'company_id',
+        'branch_id',
         'name',
         'email',
         'phone',

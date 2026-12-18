@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class Bill extends Model
 {
-    use BelongsToCompany, ComputesDiscount, \App\Models\Concerns\RecordsChanges;
+    use BelongsToCompany, \App\Models\Concerns\RestrictedToUserBranch, ComputesDiscount, \App\Models\Concerns\RecordsChanges;
 
     public function changeLogMoney(): array
     {
