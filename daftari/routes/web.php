@@ -402,6 +402,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
     Route::post('items/labels', [ItemController::class, 'labels'])->name('items.labels')->middleware('permission:items');
     Route::post('items/bulk-export', [ItemController::class, 'bulkExport'])->name('items.bulk-export')->middleware('permission:items');
     Route::post('items/bulk-price', [ItemController::class, 'bulkPrice'])->name('items.bulk-price')->middleware('permission:items');
+    Route::post('items/bulk-edit', [ItemController::class, 'bulkEdit'])->name('items.bulk-edit')->middleware('permission:items');
     Route::post('items/bulk-destroy', [ItemController::class, 'bulkDestroy'])->name('items.bulk-destroy')->middleware('permission:items');
     Route::get('items-generate-barcode', [ItemController::class, 'generateBarcode'])->name('items.generate-barcode')->middleware('permission:items');
     Route::get('items-import', [ItemController::class, 'showImport'])->name('items.import')->middleware('permission:items');

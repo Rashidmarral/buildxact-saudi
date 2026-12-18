@@ -226,6 +226,72 @@ class ItemController extends Controller
         };
     }
 
+    /** Bulk edit of category, VAT rate, reorder point and active status (blank keeps each item's own value). */
+    public function bulkEdit(Request $request)
+    {
+        $ids = array_slice($this->validatedBulkIds($request), 0, 500);
+        $stage = $request->input('stage', 'form');
+        $items = Item::whereIn('id', $ids)->orderBy('name')->get();
+        $shared = ['items' => $items, 'ids' => $ids];
+
+        if ($stage === 'form') {
+            return view('user.items.bulk-edit', $shared + ['rule' => null, 'rows' => null]);
+        }
+
+        $rule = $request->validate([
+            'category' => ['nullable', 'string', 'max:100'],
+            'vat_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'reorder_point' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+            'is_active' => ['nullable', Rule::in(['1', '0'])],
+        ]);
+        $rule = array_filter($rule, fn ($v) => $v !== null && trim((string) $v) !== '');
+
+        if ($rule === []) {
+            return back()->withErrors(['category' => __('Fill in at least one field to change.')])->withInput();
+        }
+
+        if (isset($rule['category'])) {
+            $rule['category'] = Item::canonicalCategory($rule['category']);
+        }
+
+        $rows = $items->map(function (Item $item) use ($rule) {
+            $changes = [];
+            foreach ($rule as $field => $new) {
+                if ($field === 'reorder_point' && ! $item->track_inventory) {
+                    continue;
+                }
+                $old = $item->{$field};
+                $newValue = $field === 'is_active' ? (bool) (int) $new : $new;
+                $oldComparable = $field === 'is_active' ? (bool) $old : $old;
+                $same = in_array($field, ['vat_rate', 'reorder_point'], true)
+                    ? ($old !== null && abs((float) $old - (float) $newValue) < 0.005)
+                    : $oldComparable === $newValue;
+                $changes[$field] = ['old' => $old, 'new' => $newValue, 'same' => $same];
+            }
+
+            return ['item' => $item, 'changes' => $changes, 'skip' => $changes === [] || collect($changes)->every(fn ($c) => $c['same'])];
+        });
+
+        if ($stage === 'preview') {
+            return view('user.items.bulk-edit', $shared + ['rule' => $rule, 'rows' => $rows]);
+        }
+
+        $changed = 0;
+        \DB::transaction(function () use ($rows, &$changed) {
+            foreach ($rows as $row) {
+                if ($row['skip']) {
+                    continue;
+                }
+                $row['item']->update(collect($row['changes'])->map(fn ($c) => $c['new'])->all());
+                $changed++;
+            }
+        });
+
+        AuditLog::record('items.bulk_edit', null, __('Bulk edit on :n item(s): :fields', ['n' => $changed, 'fields' => collect($rule)->map(fn ($v, $k) => $k.' = '.$v)->implode(', ')]));
+
+        return redirect()->route('app.items.index')->with('status', __(':n item(s) updated.', ['n' => $changed]));
+    }
+
     private function validatedBulkIds(Request $request): array
     {
         return $request->validate(['ids' => ['required', 'array', 'min:1'], 'ids.*' => ['integer']])['ids'];
