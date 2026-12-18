@@ -67,7 +67,7 @@ class Company extends Model
         'cost_center_required_on_sales', 'cost_center_required_on_expenses', 'cost_center_scope',
         'financial_statements_auto_email_enabled', 'financial_statements_last_sent_period',
         'default_payment_terms_days', 'company_group_id',
-        'price_lists_enabled', 'warn_below_cost', 'require_void_reason', 'password_min_length', 'password_require_complexity', 'password_expiry_days', 'branch_document_numbering', 'customer_po_enabled', 'delivery_from_orders_enabled', 'max_discount_enabled', 'max_discount_percent', 'client_default_discount_enabled', 'early_payment_discount_enabled', 'due_reminder_enabled', 'due_reminder_days', 'quotation_expiry_reminder_enabled', 'quotation_expiry_reminder_days', 'quotation_expiry_reminder_email_client', 'duplicate_bill_guard', 'payment_receipt_email', 'new_device_alert', 'auto_exchange_rates', 'mileage_rate', 'per_diem_rate', 'early_discount_percent', 'early_discount_days', 'stock_control', 'ip_allowlist', 'line_discounts_enabled', 'show_payment_terms', 'goods_receipts_enabled', 'overtime_multiplier', 'rounding_tolerance', 'inventory_costing_method', 'auto_statements_enabled', 'auto_statements_day', 'supplier_portal_enabled', 'nitaqat_thresholds', 'late_fee_enabled', 'late_fee_type', 'late_fee_value', 'late_fee_grace_days', 'late_fee_vat_rate',
+        'price_lists_enabled', 'warn_below_cost', 'require_void_reason', 'password_min_length', 'password_require_complexity', 'password_expiry_days', 'require_two_factor', 'two_factor_enforce_from', 'idle_timeout_minutes', 'branch_document_numbering', 'customer_po_enabled', 'delivery_from_orders_enabled', 'max_discount_enabled', 'max_discount_percent', 'client_default_discount_enabled', 'early_payment_discount_enabled', 'due_reminder_enabled', 'due_reminder_days', 'quotation_expiry_reminder_enabled', 'quotation_expiry_reminder_days', 'quotation_expiry_reminder_email_client', 'duplicate_bill_guard', 'payment_receipt_email', 'new_device_alert', 'auto_exchange_rates', 'mileage_rate', 'per_diem_rate', 'early_discount_percent', 'early_discount_days', 'stock_control', 'ip_allowlist', 'line_discounts_enabled', 'show_payment_terms', 'goods_receipts_enabled', 'overtime_multiplier', 'rounding_tolerance', 'inventory_costing_method', 'auto_statements_enabled', 'auto_statements_day', 'supplier_portal_enabled', 'nitaqat_thresholds', 'late_fee_enabled', 'late_fee_type', 'late_fee_value', 'late_fee_grace_days', 'late_fee_vat_rate',
         'zatca_environment', 'zatca_sync_frequency', 'zatca_sync_b2b', 'zatca_sync_b2c', 'zatca_integration_mode',
         'zatca_onboarding_status', 'zatca_egs_serial', 'zatca_common_name', 'zatca_organization_unit_name',
         'zatca_business_category', 'zatca_csr', 'zatca_private_key',
@@ -159,6 +159,7 @@ class Company extends Model
     {
         return [
             'trial_ends_at' => 'datetime',
+            'two_factor_enforce_from' => 'datetime',
             'is_demo' => 'boolean',
             'pos_auto_print_receipt' => 'boolean',
             'sku_auto_generate' => 'boolean',

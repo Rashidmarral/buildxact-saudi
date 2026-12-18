@@ -447,6 +447,26 @@
                         <div class="flex flex-wrap items-center gap-2 text-sm text-slate-600">{{ __('Ask for a new password every') }} <input type="number" min="30" max="730" name="password_expiry_days" value="{{ old('password_expiry_days', $company->password_expiry_days) }}" placeholder="—" class="w-24 rounded-lg border border-slate-200"> {{ __('days (leave empty for never)') }}</div>
                         <p class="text-xs text-slate-500">{{ __('Applies when someone sets or changes a password from now on. Existing passwords stay valid until they expire or are changed.') }}</p>
                     </div>
+                    @if (auth()->user()->isOwner())
+                    <div class="rounded-lg border border-slate-100 p-3 space-y-2">
+                        <p class="text-sm font-medium text-slate-700">{{ __('Sign-in protection') }}</p>
+                        <div class="flex flex-wrap items-center gap-2 text-sm text-slate-600">
+                            {{ __('Require two-factor authentication for') }}
+                            <select name="require_two_factor" class="rounded-lg border border-slate-200 text-sm">
+                                <option value="" @selected(! old('require_two_factor', $company->require_two_factor))>{{ __('Nobody') }}</option>
+                                <option value="owner" @selected(old('require_two_factor', $company->require_two_factor) === 'owner')>{{ __('The owner only') }}</option>
+                                <option value="all" @selected(old('require_two_factor', $company->require_two_factor) === 'all')>{{ __('Everyone') }}</option>
+                            </select>
+                            {{ __('after a grace period of') }}
+                            <input type="number" min="0" max="60" name="two_factor_grace_days" value="{{ old('two_factor_grace_days', 7) }}" class="w-16 rounded-lg border border-slate-200"> {{ __('days') }}
+                        </div>
+                        @if ($company->require_two_factor && $company->two_factor_enforce_from)
+                            <p class="text-xs text-slate-500">{{ $company->two_factor_enforce_from->isFuture() ? __('Enforced from :date.', ['date' => $company->two_factor_enforce_from->format('Y-m-d')]) : __('Enforced now.') }}</p>
+                        @endif
+                        <div class="flex flex-wrap items-center gap-2 text-sm text-slate-600">{{ __('Sign users out after') }} <input type="number" min="5" max="720" name="idle_timeout_minutes" value="{{ old('idle_timeout_minutes', $company->idle_timeout_minutes) }}" placeholder="—" class="w-24 rounded-lg border border-slate-200"> {{ __('idle minutes (leave empty for never)') }}</div>
+                        <p class="text-xs text-slate-500">{{ __('Two-factor uses an authenticator app. Anyone it applies to who has none is taken to the setup page once the grace period ends.') }}</p>
+                    </div>
+                    @endif
                     <input type="hidden" name="new_device_alert" value="0">
                     <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="new_device_alert" value="1" class="rounded border-slate-300" @checked(old('new_device_alert', $company->new_device_alert))> {{ __('Email a user when their account signs in from a new device or browser') }}</label>
                     <input type="hidden" name="duplicate_bill_guard" value="0">

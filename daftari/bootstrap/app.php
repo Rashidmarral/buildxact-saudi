@@ -91,6 +91,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'company.active' => EnsureCompanyActive::class,
             'ip.allowed' => \App\Http\Middleware\EnsureIpAllowed::class,
             'password.fresh' => \App\Http\Middleware\EnsurePasswordNotExpired::class,
+            'security.policy' => \App\Http\Middleware\EnforceCompanySecurityPolicy::class,
             'api.company.active' => EnsureApiCompanyActive::class,
             'api.feature' => EnsureApiFeatureEnabled::class,
             'company.member' => EnsureUserBelongsToCompany::class,

@@ -144,6 +144,9 @@ class SettingsController extends Controller
             'password_min_length' => ['nullable', 'integer', 'min:8', 'max:64'],
             'password_require_complexity' => ['nullable', 'boolean'],
             'password_expiry_days' => ['nullable', 'integer', 'min:30', 'max:730'],
+            'require_two_factor' => ['nullable', 'in:,owner,all'],
+            'two_factor_grace_days' => ['nullable', 'integer', 'min:0', 'max:60'],
+            'idle_timeout_minutes' => ['nullable', 'integer', 'min:5', 'max:720'],
             'payment_receipt_email' => ['nullable', 'boolean'],
             'due_reminder_days' => ['nullable', 'integer', 'min:1', 'max:30'],
             'auto_statements_enabled' => ['nullable', 'boolean'],
@@ -208,6 +211,21 @@ class SettingsController extends Controller
         } elseif (array_key_exists('ip_allowlist', $data)) {
             $data['ip_allowlist'] = implode("\n", \App\Support\IpAllowlist::entries($data['ip_allowlist'])) ?: null;
         }
+
+        // Two-factor requirement: only the owner may change it (anyone else with
+        // the Settings permission could otherwise lock the owner out). Switching
+        // it on starts a grace period; switching it off clears it.
+        if (! Auth::user()->isOwner()) {
+            unset($data['require_two_factor'], $data['two_factor_grace_days'], $data['idle_timeout_minutes']);
+        } elseif (array_key_exists('require_two_factor', $data)) {
+            $data['require_two_factor'] = $data['require_two_factor'] ?: null;
+            if ($data['require_two_factor'] === null) {
+                $data['two_factor_enforce_from'] = null;
+            } elseif ($company->require_two_factor !== $data['require_two_factor'] || $company->two_factor_enforce_from === null) {
+                $data['two_factor_enforce_from'] = now()->addDays((int) ($data['two_factor_grace_days'] ?? 7));
+            }
+        }
+        unset($data['two_factor_grace_days']);
 
         $company->update($data);
 
