@@ -41,6 +41,7 @@
                         <th class="px-6 py-3 font-medium">{{ __('VAT number') }}</th>
                         <th class="px-6 py-3 font-medium">{{ __('Email') }}</th>
                         <th class="px-6 py-3 font-medium">{{ __('Phone') }}</th>
+                        <th class="px-6 py-3 font-medium text-end">{{ __('Outstanding') }}</th>
                         <th class="px-6 py-3 font-medium">{{ __('Next follow-up') }}</th>
                         <th class="px-6 py-3"></th>
                     </tr>
@@ -51,12 +52,13 @@
                             <td class="px-6 py-3"><input type="checkbox" :checked="selected.includes('{{ $client->id }}')" @change="toggleOne('{{ $client->id }}', $event.target.checked)"></td>
                             <td class="px-6 py-3 text-slate-400 font-mono text-xs">{{ $client->client_code }}</td>
                             <td class="px-6 py-3 font-medium text-slate-800">
-                                {{ $client->display_name }}
+                                <a href="{{ route('app.clients.show', $client) }}" class="hover:text-brand-700 hover:underline">{{ $client->display_name }}</a>
                                 <span class="ms-1 text-xs text-slate-400">({{ $client->type === 'individual' ? __('Individual') : __('Company') }})</span>
                             </td>
                             <td class="px-6 py-3 text-slate-500">{{ $client->vat_number ?: '—' }}</td>
                             <td class="px-6 py-3 text-slate-500">{{ $client->email ?: '—' }}</td>
                             <td class="px-6 py-3 text-slate-500">{{ $client->phone ?: '—' }}</td>
+                            <td class="px-6 py-3 text-end {{ ($outstanding[$client->id] ?? 0) > 0.004 ? 'font-medium text-slate-800' : 'text-slate-300' }}">{{ ($outstanding[$client->id] ?? 0) > 0.004 ? \App\Support\Money::format($outstanding[$client->id]) : '—' }}</td>
                             <td class="px-6 py-3">
                                 @if ($client->next_follow_up_date)
                                     <span class="{{ $client->next_follow_up_date->isPast() ? 'text-red-600 font-medium' : 'text-slate-500' }}">{{ $client->next_follow_up_date->format('Y-m-d') }}</span>
@@ -69,6 +71,7 @@
                                     @if ($canSeeStatements)
                                         <x-icon-button menu href="{{ route('app.client-statements.show', $client) }}" icon="eye" title="{{ __('Statement') }}" />
                                     @endif
+                                    <x-icon-button menu href="{{ route('app.clients.show', $client) }}" icon="eye" title="{{ __('Overview') }}" />
                                     <x-icon-button menu href="{{ route('app.clients.edit', $client) }}" icon="pencil" title="{{ __('Edit') }}" />
                                     <form method="POST" action="{{ route('app.clients.destroy', $client) }}" data-confirm="{{ __('Delete this client?') }}">
                                         @csrf @method('DELETE')

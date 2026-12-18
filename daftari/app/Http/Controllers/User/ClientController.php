@@ -35,7 +35,9 @@ class ClientController extends Controller
 
         $clients = $query->paginate($this->resolvePerPage($request))->withQueryString();
 
-        return view('user.clients.index', compact('clients'));
+        $outstanding = \App\Support\PartyOverview::clientOutstanding($clients->getCollection());
+
+        return view('user.clients.index', compact('clients', 'outstanding'));
     }
 
     /**
@@ -276,6 +278,18 @@ class ClientController extends Controller
             'name' => $client->name,
             'terms_days' => $client->payment_terms_days,
             'vat_registered' => (bool) $client->is_vat_registered,
+        ]);
+    }
+
+    /** One page answering "what does this customer owe us and how do they pay?". */
+    public function show(Client $client)
+    {
+        $client->load('contacts');
+
+        return view('user.clients.show', [
+            'client' => $client,
+            'overview' => \App\Support\PartyOverview::forClient($client),
+            'canSeeStatements' => Auth::user()->hasPermission('reports'),
         ]);
     }
 

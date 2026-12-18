@@ -43,7 +43,9 @@ class SupplierController extends Controller
 
         $suppliers = $query->with('ratings')->paginate($this->resolvePerPage($request))->withQueryString();
 
-        return view('user.suppliers.index', compact('suppliers'));
+        $outstanding = \App\Support\PartyOverview::supplierOutstanding($suppliers->getCollection());
+
+        return view('user.suppliers.index', compact('suppliers', 'outstanding'));
     }
 
     public function create()
@@ -132,6 +134,15 @@ class SupplierController extends Controller
         AuditLog::record('supplier.create', $supplier, __('Created supplier :name', ['name' => $supplier->name]));
 
         return redirect()->route('app.suppliers.index')->with('status', __('Supplier saved.'));
+    }
+
+    /** One page answering "how much do we owe this supplier and what is overdue?". */
+    public function show(Supplier $supplier)
+    {
+        return view('user.suppliers.show', [
+            'supplier' => $supplier->load('ratings'),
+            'overview' => \App\Support\PartyOverview::forSupplier($supplier),
+        ]);
     }
 
     public function edit(Supplier $supplier)

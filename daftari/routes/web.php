@@ -379,6 +379,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::post('clients/quick', [ClientController::class, 'quickStore'])->name('clients.quick');
         Route::resource('clients', ClientController::class)->except(['show']);
         Route::get('clients/pipeline', [ClientController::class, 'pipeline'])->name('clients.pipeline');
+        Route::get('clients/{client}', [ClientController::class, 'show'])->whereNumber('client')->name('clients.show');
         Route::post('clients/{client}/advance-stage', [ClientController::class, 'advanceStage'])->name('clients.advance-stage');
         Route::post('clients/bulk-export', [ClientController::class, 'bulkExport'])->name('clients.bulk-export');
         Route::post('clients/bulk-destroy', [ClientController::class, 'bulkDestroy'])->name('clients.bulk-destroy');
@@ -831,6 +832,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::get('suppliers/reconcile/template', [\App\Http\Controllers\User\SupplierReconciliationController::class, 'template'])->name('suppliers.reconcile.template');
         Route::post('suppliers/reconcile', [\App\Http\Controllers\User\SupplierReconciliationController::class, 'run'])->name('suppliers.reconcile.run');
         Route::resource('suppliers', SupplierController::class)->except(['show']);
+        Route::get('suppliers/{supplier}', [SupplierController::class, 'show'])->whereNumber('supplier')->name('suppliers.show');
         Route::get('suppliers/{supplier}/outstanding-bills', [SupplierController::class, 'outstandingBills'])->name('suppliers.outstanding-bills');
         Route::post('suppliers/{supplier}/ratings', [\App\Http\Controllers\User\SupplierRatingController::class, 'store'])->name('suppliers.ratings.store');
         Route::delete('suppliers/{supplier}/ratings/{rating}', [\App\Http\Controllers\User\SupplierRatingController::class, 'destroy'])->name('suppliers.ratings.destroy');
