@@ -1962,12 +1962,15 @@ class LedgerPostingService
 
         $this->requireAccounts(['from account' => $fromAccount, 'to account' => $toAccount], 'bank transfer');
 
-        // Same-type transfers (bank to bank, cash to cash) have never posted
-        // the transfer itself — existing books and the home-expense
-        // reclassification seeder rely on that — so only a bank-and-cash
-        // transfer moves money between ledger accounts. A fee is a real
-        // expense either way and always posts.
-        $moves = $from->type !== $to->type && $fromAccount->id !== $toAccount->id;
+        // Money moves between the two ledger accounts whenever they differ
+        // (every bank and cash account has its own) — including advances to
+        // and returns from a site custody account. The one exception is a
+        // same-type movement touching an owner's personal account (cash to
+        // the owner's own cash): that is a drawing, which the home-expense
+        // reclassification handles, so it posts nothing here. A fee is a
+        // real expense either way.
+        $personalSameType = ($from->is_personal || $to->is_personal) && $from->type === $to->type;
+        $moves = ! $personalSameType && $fromAccount->id !== $toAccount->id;
 
         if (! $moves && $fee <= 0) {
             return null;

@@ -59,19 +59,57 @@ class BankTransferFeeTest extends TestCase
         $this->assertCount(2, JournalEntry::where('source_type', 'bank_transfer')->firstOrFail()->lines);
     }
 
-    public function test_a_same_type_transfer_still_posts_nothing_except_the_fee(): void
+    public function test_a_bank_to_bank_transfer_moves_both_balances_and_the_fee_comes_on_top(): void
     {
         [, $from, $to] = $this->setUpAll('bank');
         $this->transfer($from, $to)->assertSessionDoesntHaveErrors();
-        $this->assertSame(0, JournalEntry::where('source_type', 'bank_transfer')->count());
+
+        $this->assertEqualsWithDelta(800, $from->fresh()->currentBalance(), 0.005);
+        $this->assertEqualsWithDelta(200, $to->fresh()->currentBalance(), 0.005);
 
         $this->transfer($from, $to, ['fee_amount' => 3])->assertSessionDoesntHaveErrors();
 
-        $entry = JournalEntry::where('source_type', 'bank_transfer')->with('lines')->firstOrFail();
-        $this->assertCount(2, $entry->lines);
-        $this->assertEqualsWithDelta(3, (float) $entry->lines->sum('debit'), 0.005);
-        $this->assertEqualsWithDelta(1000 - 3, $from->fresh()->currentBalance(), 0.005);
+        $this->assertEqualsWithDelta(800 - 203, $from->fresh()->currentBalance(), 0.005);
+        $this->assertEqualsWithDelta(400, $to->fresh()->currentBalance(), 0.005);
+    }
+
+    public function test_voiding_a_bank_to_bank_transfer_puts_the_balances_back(): void
+    {
+        [, $from, $to] = $this->setUpAll('bank');
+        $this->transfer($from, $to)->assertSessionDoesntHaveErrors();
+        $t = BankTransfer::firstOrFail();
+
+        $this->post(route('app.bank-transfers.void', $t))->assertSessionDoesntHaveErrors();
+
+        $this->assertEqualsWithDelta(1000, $from->fresh()->currentBalance(), 0.005);
         $this->assertEqualsWithDelta(0, $to->fresh()->currentBalance(), 0.005);
+    }
+
+    public function test_a_same_type_transfer_to_a_personal_account_still_posts_nothing(): void
+    {
+        [$company, $from] = $this->setUpAll('bank');
+        $personal = BankAccount::create(['company_id' => $company->id, 'name' => 'Owner bank', 'type' => 'bank', 'opening_balance' => 0, 'is_active' => true, 'is_personal' => true]);
+
+        $this->transfer($from, $personal)->assertSessionDoesntHaveErrors();
+
+        $this->assertSame(0, JournalEntry::where('source_type', 'bank_transfer')->count());
+    }
+
+    public function test_the_backfill_command_posts_old_transfers_once_and_only_when_applied(): void
+    {
+        [$company, $from, $to] = $this->setUpAll('bank');
+        $old = BankTransfer::create(['company_id' => $company->id, 'from_bank_account_id' => $from->id, 'to_bank_account_id' => $to->id, 'amount' => 300, 'date' => '2026-01-05', 'status' => 'issued']);
+
+        $this->artisan('bank:post-missing-transfers')->assertSuccessful();
+        $this->assertSame(0, JournalEntry::where('source_type', 'bank_transfer')->count());
+
+        $this->artisan('bank:post-missing-transfers', ['--apply' => true])->assertSuccessful();
+        $this->assertSame(1, JournalEntry::where('source_type', 'bank_transfer')->where('source_id', $old->id)->count());
+        $this->assertEqualsWithDelta(700, $from->fresh()->currentBalance(), 0.005);
+        $this->assertEqualsWithDelta(300, $to->fresh()->currentBalance(), 0.005);
+
+        $this->artisan('bank:post-missing-transfers', ['--apply' => true])->assertSuccessful();
+        $this->assertSame(1, JournalEntry::where('source_type', 'bank_transfer')->where('source_id', $old->id)->count());
     }
 
     public function test_editing_the_fee_rebuilds_the_entry_and_voiding_reverses_it(): void
