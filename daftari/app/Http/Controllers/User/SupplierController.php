@@ -289,6 +289,7 @@ class SupplierController extends Controller
             'cr_number' => ['nullable', 'string', new SaudiCrNumber],
             'initial_balance' => ['nullable', 'numeric'],
             'credit_limit' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
+            'payment_terms_days' => ['nullable', 'integer', 'min:0', 'max:365'],
             'initial_balance_date' => ['nullable', 'date'],
             'email' => ['nullable', 'email', 'max:255'],
             'phone' => ['nullable', 'string', new SaudiPhoneNumber],

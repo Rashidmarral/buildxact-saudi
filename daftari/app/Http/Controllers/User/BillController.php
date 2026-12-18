@@ -213,7 +213,7 @@ class BillController extends Controller
                 'supplier_reference' => $data['supplier_reference'] ?? null,
                 'status' => 'draft',
                 'bill_date' => $data['bill_date'],
-                'due_date' => $data['due_date'] ?? null,
+                'due_date' => $data['due_date'] ?? ($supplier->payment_terms_days !== null ? \Carbon\Carbon::parse($data['bill_date'])->addDays((int) $supplier->payment_terms_days)->toDateString() : null),
                 'discount_type' => $data['discount_type'] ?? 'fixed',
                 'discount_value' => $data['discount_value'] ?? 0,
                 'currency' => $data['currency'] ?? $company->currency,

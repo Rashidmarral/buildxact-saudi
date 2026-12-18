@@ -82,6 +82,12 @@
             </div>
 
             <div>
+                <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Payment terms (days)') }}</label>
+                <input type="number" min="0" max="365" name="payment_terms_days" value="{{ old('payment_terms_days', $supplier->payment_terms_days) }}" placeholder="{{ __('Not set') }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+                <p class="text-xs text-slate-500 mt-1">{{ __('How many days this supplier gives you to pay. It fills the due date when you pick them on a new bill.') }}</p>
+            </div>
+
+            <div>
                 <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Credit limit') }}</label>
                 <input type="number" step="0.01" min="0" name="credit_limit" value="{{ old('credit_limit', $supplier->credit_limit) }}" placeholder="{{ __('No limit') }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
                 <p class="text-xs text-slate-500 mt-1">{{ __('The most this supplier lets you owe them. You are warned when a posted bill takes you over it.') }}</p>

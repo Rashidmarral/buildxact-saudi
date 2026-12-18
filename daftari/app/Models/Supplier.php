@@ -18,7 +18,7 @@ class Supplier extends Model
 
     protected $fillable = [
         'company_id', 'supplier_code', 'type', 'name', 'name_ar', 'contact_name', 'vat_number',
-        'cr_number', 'initial_balance', 'initial_balance_date', 'credit_limit', 'email', 'phone', 'mobile', 'address_line_1',
+        'cr_number', 'initial_balance', 'initial_balance_date', 'credit_limit', 'payment_terms_days', 'email', 'phone', 'mobile', 'address_line_1',
         'address_line_2', 'district', 'city', 'postal_code', 'additional_number', 'short_address', 'state', 'country', 'notes',
         'is_resident', 'lead_source', 'next_follow_up_date', 'last_contacted_at', 'lock_date',
         // Not set from form input — only ever written by glAccount()
@@ -32,6 +32,7 @@ class Supplier extends Model
             'initial_balance' => 'decimal:2',
             'initial_balance_date' => 'date',
             'credit_limit' => 'decimal:2',
+            'payment_terms_days' => 'integer',
             'is_resident' => 'boolean',
             'next_follow_up_date' => 'date',
             'last_contacted_at' => 'datetime',

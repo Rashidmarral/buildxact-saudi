@@ -58,7 +58,7 @@ $company = auth()->user()->company;
             <select name="supplier_id" id="pv-supplier" required class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
                 <option value="">{{ __('Select a supplier') }}</option>
                 @foreach ($suppliers as $supplier)
-                    <option value="{{ $supplier->id }}" data-resident="{{ $supplier->is_resident ? '1' : '0' }}" @selected(old('supplier_id') == $supplier->id)>{{ $supplier->display_name }}</option>
+                    <option value="{{ $supplier->id }}" data-resident="{{ $supplier->is_resident ? '1' : '0' }}" data-terms-days="{{ $supplier->payment_terms_days }}" @selected(old('supplier_id') == $supplier->id)>{{ $supplier->display_name }}</option>
                 @endforeach
             </select>
         </div>
@@ -75,7 +75,7 @@ $company = auth()->user()->company;
         </div>
         <div>
             <label class="block text-sm font-medium text-slate-700">{{ __('Due date') }}</label>
-            <input type="date" name="due_date" value="{{ old('due_date', optional($bill->due_date)->format('Y-m-d')) }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+            <input type="date" name="due_date" id="pv-due-date" value="{{ old('due_date', optional($bill->due_date)->format('Y-m-d')) }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
         </div>
         @if ($projects->isNotEmpty())
             <div>
@@ -475,6 +475,26 @@ document.getElementById('currency').addEventListener('change', (e) => {
         document.getElementById('exchange_rate').value = 1;
     }
 });
+
+// A supplier's own payment terms fill the due date from the bill date, until
+// the user types a due date themselves.
+(() => {
+    const supplier = document.getElementById('pv-supplier');
+    const billDate = document.getElementById('pv-bill-date');
+    const dueDate = document.getElementById('pv-due-date');
+    if (!supplier || !billDate || !dueDate) return;
+    let typedByUser = false;
+    dueDate.addEventListener('input', () => { typedByUser = true; });
+    const apply = () => {
+        const days = supplier.selectedOptions[0] ? supplier.selectedOptions[0].dataset.termsDays : '';
+        if (typedByUser || days === '' || days === undefined || !billDate.value) return;
+        const d = new Date(billDate.value + 'T00:00:00');
+        d.setDate(d.getDate() + parseInt(days, 10));
+        dueDate.value = d.toISOString().slice(0, 10);
+    };
+    supplier.addEventListener('change', () => { typedByUser = false; apply(); });
+    billDate.addEventListener('change', apply);
+})();
 
 const whtRateWrap = document.getElementById('wht-rate-wrap');
 if (whtRateWrap) {
