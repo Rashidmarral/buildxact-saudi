@@ -107,19 +107,27 @@
         actually in), red for genuine danger (overdue), slate for
         routine/neutral outflows that aren't inherently bad news.
     --}}
+    <form method="GET" class="col-span-full flex items-center justify-end gap-2 text-xs text-slate-500">
+        <label for="dashboard-period" class="font-medium">{{ __('Show figures for') }}</label>
+        <select id="dashboard-period" name="period" onchange="this.form.submit()" class="rounded-lg border border-slate-200 bg-white py-1.5 text-xs focus:border-brand-500 focus:ring-brand-500">
+            @foreach ($periodNames as $key => $name)
+                <option value="{{ $key }}" @selected($preset === $key)>{{ $name }}</option>
+            @endforeach
+        </select>
+    </form>
     @foreach ([
         ['label' => __('Total invoiced'), 'value' => \App\Support\Money::format($stats['total_invoiced']), 'icon' => 'sales', 'accent' => 'from-brand-700 to-brand-500'],
         ['label' => __('Outstanding'), 'value' => \App\Support\Money::format($stats['total_outstanding']), 'icon' => 'clock', 'accent' => 'from-accent-600 to-accent-400'],
-        ['label' => __('Paid this month'), 'value' => \App\Support\Money::format($stats['total_paid_this_month']), 'icon' => 'check-circle', 'accent' => 'from-emerald-600 to-emerald-400'],
-        ['label' => __('Expenses this month'), 'value' => \App\Support\Money::format($stats['total_expenses_this_month']), 'icon' => 'purchases', 'accent' => 'from-slate-600 to-slate-400'],
-        ['label' => __('Purchases this month'), 'value' => \App\Support\Money::format($stats['total_purchases_this_month']), 'icon' => 'bank', 'accent' => 'from-slate-700 to-slate-500'],
+        ['label' => $periodLabels['paid'], 'value' => \App\Support\Money::format($stats['total_paid_this_month']), 'icon' => 'check-circle', 'accent' => 'from-emerald-600 to-emerald-400'],
+        ['label' => $periodLabels['expenses'], 'value' => \App\Support\Money::format($stats['total_expenses_this_month']), 'icon' => 'purchases', 'accent' => 'from-slate-600 to-slate-400'],
+        ['label' => $periodLabels['purchases'], 'value' => \App\Support\Money::format($stats['total_purchases_this_month']), 'icon' => 'bank', 'accent' => 'from-slate-700 to-slate-500'],
         ['label' => __('Open quotations'), 'value' => $stats['open_quotations'], 'icon' => 'clipboard', 'accent' => 'from-brand-400 to-brand-300'],
         ['label' => __('Overdue invoices'), 'value' => $stats['overdue_count'], 'icon' => 'alert', 'accent' => 'from-red-600 to-rose-500'],
         [
-            'label' => __('Profit this month'), 'value' => \App\Support\Money::format($stats['profit_this_month']), 'icon' => 'trend-up',
+            'label' => $periodLabels['profit'], 'value' => \App\Support\Money::format($stats['profit_this_month']), 'icon' => 'trend-up',
             'accent' => $stats['profit_this_month'] >= 0 ? 'from-emerald-600 to-emerald-400' : 'from-slate-600 to-slate-400',
             ...($stats['profit_this_month_has_adjustments'] && Auth::user()->company->hasFeature('financial_statements') ? [
-                'route' => 'app.reports.income-statement', 'routeParams' => ['period' => 'this_month'],
+                'route' => 'app.reports.income-statement', 'routeParams' => ['period' => $preset],
                 'note' => __('Includes a prior-period adjustment — tap for details'),
             ] : []),
         ],

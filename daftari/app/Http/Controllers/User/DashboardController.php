@@ -31,6 +31,11 @@ use Illuminate\Support\Facades\Auth;
 
 class DashboardController extends Controller
 {
+    use \App\Http\Controllers\User\Concerns\ResolvesReportPeriod;
+
+    /** The periods the headline figures can be switched between. */
+    public const PERIODS = ['this_month', 'last_month', 'this_quarter', 'last_quarter', 'this_year', 'last_year'];
+
     /** Sections a user can switch off on their own dashboard (key => label). */
     public const SECTIONS = [
         'stats' => 'Key figures',
@@ -60,13 +65,24 @@ class DashboardController extends Controller
         return redirect()->route('app.dashboard')->with('status', __('Dashboard preferences saved.'));
     }
 
-    public function index()
+    public function index(\Illuminate\Http\Request $request)
     {
         $company = Auth::user()->company;
 
+        $periodNames = [
+            'this_month' => __('This month'), 'last_month' => __('Last month'), 'this_quarter' => __('This quarter'),
+            'last_quarter' => __('Last quarter'), 'this_year' => __('This year'), 'last_year' => __('Last year'),
+        ];
+        $preset = in_array($request->query('period'), self::PERIODS, true) ? $request->query('period') : 'this_month';
+        $period = $this->resolvePeriod(new \Illuminate\Http\Request(['period' => $preset]));
+        $suffix = ' · '.$periodNames[$preset];
+        $periodLabels = $preset === 'this_month'
+            ? ['paid' => __('Paid this month'), 'expenses' => __('Expenses this month'), 'purchases' => __('Purchases this month'), 'profit' => __('Profit this month')]
+            : ['paid' => __('Paid').$suffix, 'expenses' => __('Expenses').$suffix, 'purchases' => __('Purchases').$suffix, 'profit' => __('Profit').$suffix];
+
         $invoices = Invoice::query();
-        $monthStart = now()->startOfMonth();
-        $monthEnd = now()->endOfMonth();
+        $monthStart = $period['from'];
+        $monthEnd = $period['to'];
 
         // Reuses the same GL-backed indirect-method figures the Income
         // Statement report shows, rather than a rough sales-minus-expenses
@@ -86,9 +102,9 @@ class DashboardController extends Controller
         $stats = [
             'total_invoiced' => (clone $baseCurrencyInvoices)->sum('total'),
             'total_outstanding' => (clone $baseCurrencyInvoices)->whereIn('status', ['sent', 'partially_paid', 'overdue'])->get()->sum(fn ($i) => $i->balanceDue()),
-            'total_paid_this_month' => (clone $baseCurrencyInvoices)->whereMonth('issue_date', now()->month)->whereYear('issue_date', now()->year)->sum('amount_paid'),
-            'total_expenses_this_month' => Expense::whereMonth('expense_date', now()->month)->whereYear('expense_date', now()->year)->sum('amount'),
-            'total_purchases_this_month' => Bill::whereMonth('bill_date', now()->month)->whereYear('bill_date', now()->year)->where('currency', $company->currency)->sum('total'),
+            'total_paid_this_month' => (clone $baseCurrencyInvoices)->whereBetween('issue_date', [$monthStart->toDateString(), $monthEnd->toDateString()])->sum('amount_paid'),
+            'total_expenses_this_month' => Expense::whereBetween('expense_date', [$monthStart->toDateString(), $monthEnd->toDateString()])->sum('amount'),
+            'total_purchases_this_month' => Bill::whereBetween('bill_date', [$monthStart->toDateString(), $monthEnd->toDateString()])->where('currency', $company->currency)->sum('total'),
             'invoice_count' => (clone $invoices)->count(),
             'overdue_count' => (clone $invoices)->where('status', 'overdue')->count(),
             'open_quotations' => Quotation::whereIn('status', ['draft', 'issued'])->count(),
@@ -198,7 +214,7 @@ class DashboardController extends Controller
 
         $hiddenSections = array_values(array_intersect((array) Auth::user()->dashboard_hidden, array_keys(self::SECTIONS)));
 
-        return view('user.dashboard', compact('company', 'cashPosition', 'stats', 'recentInvoices', 'aging', 'checklist', 'charts', 'vatDue', 'zatcaSlaWarning', 'hiddenSections'));
+        return view('user.dashboard', compact('preset', 'periodNames', 'periodLabels', 'company', 'cashPosition', 'stats', 'recentInvoices', 'aging', 'checklist', 'charts', 'vatDue', 'zatcaSlaWarning', 'hiddenSections'));
     }
 
     /**
