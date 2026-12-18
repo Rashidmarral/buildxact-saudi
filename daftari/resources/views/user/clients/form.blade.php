@@ -200,6 +200,12 @@
             </div>
 
             <div>
+                <label class="block text-sm font-medium text-slate-700">{{ __('Alert note') }}</label>
+                <input type="text" name="alert_note" maxlength="255" value="{{ old('alert_note', $client->alert_note) }}" placeholder="{{ __('e.g. Cash only — check with accounts before shipping') }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+                <p class="mt-1 text-xs text-slate-400">{{ __('Shown as a warning when this client is picked on a new invoice, quotation or sales order.') }}</p>
+            </div>
+
+            <div>
                 <label class="block text-sm font-medium text-slate-700">{{ __('Notes') }}</label>
                 <textarea name="notes" rows="3" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">{{ old('notes', $client->notes) }}</textarea>
             </div>

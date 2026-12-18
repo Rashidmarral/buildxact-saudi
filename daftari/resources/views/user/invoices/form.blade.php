@@ -77,9 +77,10 @@ $initialTermsPreset = in_array($initialTermsDays, $presetTermsDays, true) ? (str
             <select name="client_id" id="pv-client" required class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
                 <option value="">{{ __('Select a client') }}</option>
                 @foreach ($clients as $client)
-                    <option value="{{ $client->id }}" data-terms-days="{{ $client->payment_terms_days }}" data-vat-registered="{{ $client->is_vat_registered ? '1' : '0' }}" data-default-vat="{{ $client->default_vat_rate }}"@if (auth()->user()->company->client_default_discount_enabled) data-default-discount="{{ $client->default_discount_percent }}"@endif @selected(old('client_id', $invoice->client_id) == $client->id)>{{ $client->display_name }}</option>
+                    <option value="{{ $client->id }}" data-terms-days="{{ $client->payment_terms_days }}" data-vat-registered="{{ $client->is_vat_registered ? '1' : '0' }}" data-default-vat="{{ $client->default_vat_rate }}"@if ($client->alert_note) data-alert="{{ $client->alert_note }}"@endif @if (auth()->user()->company->client_default_discount_enabled) data-default-discount="{{ $client->default_discount_percent }}"@endif @selected(old('client_id', $invoice->client_id) == $client->id)>{{ $client->display_name }}</option>
                 @endforeach
             </select>
+            @include('user.partials.client-alert')
             @include('user.partials.quick-add-client')
         </div>
         <div>
