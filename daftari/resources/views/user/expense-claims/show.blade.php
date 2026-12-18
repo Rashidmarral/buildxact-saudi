@@ -16,7 +16,7 @@
     <div>
         <h1 class="text-2xl font-bold text-slate-900">{{ $claim->claim_number }} &middot; {{ $claim->title }}
             <span class="ms-2 rounded-full px-2.5 py-0.5 align-middle text-xs font-semibold {{ $badge[0] }}">{{ $badge[1] }}</span></h1>
-        <p class="text-sm text-slate-500 mt-1">{{ __('Claimed by :name', ['name' => $claim->submitter?->name]) }} &middot; {{ \App\Support\Money::format($claim->total) }}</p>
+        <p class="text-sm text-slate-500 mt-1">{{ __('Claimed by :name', ['name' => $claim->submitter?->name]) }} &middot; {{ \App\Support\Money::format($claim->total) }}@if ((float) $claim->advance_amount > 0) &middot; {{ __('Advance deducted: :amount', ['amount' => \App\Support\Money::format($claim->advance_amount)]) }} &middot; <strong>{{ __('To pay back: :amount', ['amount' => \App\Support\Money::format((float) $claim->total - (float) $claim->advance_amount)]) }}</strong>@endif</p>
     </div>
     <div class="flex flex-wrap gap-2">
         <a href="{{ route('app.expense-claims.index') }}" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('All claims') }}</a>
@@ -26,7 +26,8 @@
             <form method="POST" action="{{ route('app.expense-claims.destroy', $claim) }}" data-confirm="{{ __('Delete this claim?') }}">@csrf @method('DELETE')<button class="rounded-lg border border-red-200 text-red-600 px-4 py-2 text-sm font-semibold hover:bg-red-50">{{ __('Delete') }}</button></form>
         @endif
         @if ($canApprove)
-            <form method="POST" action="{{ route('app.expense-claims.approve', $claim) }}" data-confirm="{{ __('Approve this claim? The expenses will be booked and owed back to the claimant.') }}">@csrf<button class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">{{ __('Approve') }}</button></form>
+            <form method="POST" action="{{ route('app.expense-claims.approve', $claim) }}" data-confirm="{{ __('Approve this claim? The expenses will be booked and owed back to the claimant.') }}" class="flex items-center gap-2">@csrf
+                <input type="number" step="0.01" min="0" max="{{ $claim->total }}" name="advance_amount" placeholder="{{ __('Advance already paid') }}" title="{{ __('Cash the claimant was already given up front — it is deducted from what is paid back.') }}" class="w-40 rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500"><button class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">{{ __('Approve') }}</button></form>
         @endif
     </div>
 </div>

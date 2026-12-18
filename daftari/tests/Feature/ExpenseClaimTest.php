@@ -182,4 +182,39 @@ class ExpenseClaimTest extends TestCase
         $this->delete(route('app.expense-claims.destroy', $claim))->assertForbidden();
         $this->assertSame('approved', $claim->fresh()->status);
     }
+
+    public function test_approver_can_deduct_an_advance_already_paid(): void
+    {
+        $this->actingAs($this->staff)->post(route('app.expense-claims.store'), $this->payload(['action' => 'submit']))->assertSessionHasNoErrors();
+        $claim = ExpenseClaim::firstOrFail();
+        $this->assertSame('submitted', $claim->status);
+
+        $this->actingAs($this->owner)->post(route('app.expense-claims.approve', $claim), ['advance_amount' => 500])
+            ->assertSessionHasErrors('claim');
+        $this->assertSame('submitted', $claim->fresh()->status);
+
+        $this->actingAs($this->owner)->post(route('app.expense-claims.approve', $claim), ['advance_amount' => 100])
+            ->assertSessionHasNoErrors();
+
+        $claim = $claim->fresh();
+        $this->assertSame('approved', $claim->status);
+        $this->assertEqualsWithDelta(100.0, (float) $claim->advance_amount, 0.001);
+
+        $entry = JournalEntry::where('source_type', 'expense_claim_advance')->where('source_id', $claim->id)->firstOrFail();
+        $advances = AccountMapping::resolve($this->company->id, 'EMPLOYEE_ADVANCES');
+        $this->assertEqualsWithDelta(100.0, (float) $entry->lines->where('account_id', $advances->id)->sum('credit'), 0.001);
+        $this->assertEqualsWithDelta(100.0, (float) $entry->lines->sum('debit'), 0.001);
+
+        $this->actingAs($this->owner)->get(route('app.expense-claims.show', $claim))->assertSee('To pay back');
+    }
+
+    public function test_approving_without_an_advance_posts_no_advance_entry(): void
+    {
+        $this->actingAs($this->staff)->post(route('app.expense-claims.store'), $this->payload(['action' => 'submit']));
+        $claim = ExpenseClaim::firstOrFail();
+
+        $this->actingAs($this->owner)->post(route('app.expense-claims.approve', $claim))->assertSessionHasNoErrors();
+
+        $this->assertSame(0, JournalEntry::where('source_type', 'expense_claim_advance')->count());
+    }
 }

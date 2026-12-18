@@ -853,6 +853,25 @@ class LedgerPostingService
         return $this->post($company, 'invoice_payment', $payment->id, __('Payment received for :number', ['number' => $invoice->invoice_number]), $payment->paid_at, $lines);
     }
 
+    /**
+     * Cash the claimant was already given up front, netted off against what the
+     * company owes back on an approved expense claim: the claim's expenses were
+     * booked as payable, the advance sits in Employee Advances, so one entry
+     * moves the advance across and the payback shrinks by that amount.
+     */
+    public function postExpenseClaimAdvance(\App\Models\ExpenseClaim $claim): ?JournalEntry
+    {
+        $company = $claim->company;
+        $payable = $this->account($company, 'ACCOUNTS_PAYABLE');
+        $advances = $this->account($company, 'EMPLOYEE_ADVANCES');
+        $this->requireAccounts(['ACCOUNTS_PAYABLE' => $payable, 'EMPLOYEE_ADVANCES' => $advances], 'expense claim advance');
+
+        return $this->post($company, 'expense_claim_advance', $claim->id, __('Advance settled against expense claim :n', ['n' => $claim->claim_number]), now(), [
+            ['account_id' => $payable->id, 'debit' => $claim->advance_amount],
+            ['account_id' => $advances->id, 'credit' => $claim->advance_amount],
+        ]);
+    }
+
     public function postReceiptVoucher(ReceiptVoucher $voucher): ?JournalEntry
     {
         $company = $voucher->company;

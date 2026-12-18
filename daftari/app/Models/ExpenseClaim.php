@@ -19,7 +19,7 @@ class ExpenseClaim extends Model
     use BelongsToCompany;
 
     protected $fillable = [
-        'company_id', 'submitted_by', 'approved_by', 'claim_number', 'title', 'notes', 'status', 'total',
+        'company_id', 'submitted_by', 'approved_by', 'claim_number', 'title', 'notes', 'status', 'total', 'advance_amount',
         'submitted_at', 'approved_at', 'rejection_reason',
     ];
 

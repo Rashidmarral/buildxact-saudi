@@ -117,15 +117,21 @@ class ExpenseClaimController extends Controller
         return $this->submitClaim($expenseClaim);
     }
 
-    public function approve(ExpenseClaim $expenseClaim, LedgerPostingService $ledger)
+    public function approve(Request $request, ExpenseClaim $expenseClaim, LedgerPostingService $ledger)
     {
         if (! $this->canDecide($expenseClaim)) {
             return back()->withErrors(['claim' => __('You cannot approve this claim. It must be submitted, and you cannot approve your own claim.')]);
         }
 
+        $request->validate(['advance_amount' => ['nullable', 'numeric', 'min:0']]);
+        $advance = round((float) $request->input('advance_amount', 0), 2);
+        if ($advance > (float) $expenseClaim->total + 0.004) {
+            return back()->withErrors(['claim' => __('The advance can\'t be more than the claim total.')]);
+        }
+
         $expenseClaim->load('items');
 
-        DB::transaction(function () use ($expenseClaim, $ledger) {
+        DB::transaction(function () use ($expenseClaim, $ledger, $advance) {
             foreach ($expenseClaim->items as $item) {
                 $rate = Expense::taxRateFor($item->tax_category);
                 $gross = (float) $item->gross_amount;
@@ -152,7 +158,11 @@ class ExpenseClaimController extends Controller
                 $item->update(['expense_id' => $expense->id]);
             }
 
-            $expenseClaim->update(['status' => 'approved', 'approved_by' => Auth::id(), 'approved_at' => now(), 'rejection_reason' => null]);
+            $expenseClaim->update(['status' => 'approved', 'approved_by' => Auth::id(), 'approved_at' => now(), 'rejection_reason' => null, 'advance_amount' => $advance]);
+
+            if ($advance > 0) {
+                $ledger->postExpenseClaimAdvance($expenseClaim);
+            }
         });
 
         AuditLog::record('expense_claim.approve', $expenseClaim, __('Approved expense claim :n', ['n' => $expenseClaim->claim_number]));
