@@ -1525,6 +1525,7 @@ class InvoiceController extends Controller
         ]);
 
         $data['items'] = \App\Support\LineDiscount::normalizeRows($data['items'] ?? [], Auth::user()->company->allowsLineDiscounts($existing));
+        \App\Support\DiscountLimit::enforce(Auth::user(), $data['items'], $data['discount_type'] ?? null, $data['discount_value'] ?? null);
 
         return $data;
     }

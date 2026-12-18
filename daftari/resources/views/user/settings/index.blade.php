@@ -400,6 +400,13 @@
                     <input type="hidden" name="client_default_discount_enabled" value="0">
                     <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="client_default_discount_enabled" value="1" class="rounded border-slate-300" @checked(old('client_default_discount_enabled', $company->client_default_discount_enabled))> {{ __('Use a default discount per customer') }}</label>
                     <p class="text-xs text-slate-400">{{ __('Off by default. When on, each customer can carry a standing discount %, which fills the overall discount when you pick them on an invoice or quotation. You can still change it on the document.') }}</p>
+                    <input type="hidden" name="max_discount_enabled" value="0">
+                    <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="max_discount_enabled" value="1" class="rounded border-slate-300" @checked(old('max_discount_enabled', $company->max_discount_enabled))> {{ __('Limit the discount on invoices and quotations') }}</label>
+                    <div class="flex items-center gap-2 ps-6">
+                        <input type="number" step="0.01" min="0" max="100" name="max_discount_percent" value="{{ old('max_discount_percent', $company->max_discount_percent) }}" placeholder="10" class="w-24 rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
+                        <span class="text-sm text-slate-500">%</span>
+                    </div>
+                    <p class="text-xs text-slate-400">{{ __('Off by default. When on, a document whose total discount (line discounts plus the overall discount) is above this percentage can only be saved by the owner or a user with the Approvals permission.') }}</p>
                     <input type="hidden" name="delivery_from_orders_enabled" value="0">
                     <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="delivery_from_orders_enabled" value="1" class="rounded border-slate-300" @checked(old('delivery_from_orders_enabled', $company->delivery_from_orders_enabled))> {{ __('Allow delivery notes straight from a sales order') }}</label>
                     <p class="text-xs text-slate-400">{{ __('Off by default. When on, a confirmed sales order gets a "Create delivery note" button so goods can ship before the invoice is raised. Delivered quantities are tracked against the order. Stock still moves when the invoice is issued.') }}</p>
