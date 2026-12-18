@@ -663,4 +663,5 @@
     @include('partials.tags', ['model' => $invoice])
 </div>
 @include('partials.document-comments', ['model' => $invoice])
+@include('partials.document-history', ['model' => $invoice])
 @endsection

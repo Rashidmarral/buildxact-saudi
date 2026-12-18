@@ -257,4 +257,5 @@
     @include('partials.tags', ['model' => $bill])
 </div>
 @include('partials.document-comments', ['model' => $bill])
+@include('partials.document-history', ['model' => $bill])
 @endsection

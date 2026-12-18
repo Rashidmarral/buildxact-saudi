@@ -74,4 +74,5 @@
     @include('documents.print.body', ['doc' => $doc, 'company' => $creditNote->company, 'template' => $template])
 </div>
 @include('partials.document-comments', ['model' => $creditNote])
+@include('partials.document-history', ['model' => $creditNote])
 @endsection

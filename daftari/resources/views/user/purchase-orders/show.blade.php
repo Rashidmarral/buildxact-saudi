@@ -196,4 +196,5 @@
     @endif
 </div>
 @include('partials.document-comments', ['model' => $order])
+@include('partials.document-history', ['model' => $order])
 @endsection

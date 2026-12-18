@@ -65,4 +65,5 @@
         <ul class="text-sm space-y-1">@foreach ($order->invoices as $inv)<li><a class="text-brand-700 hover:underline" href="{{ route('app.invoices.show', $inv) }}">{{ $inv->invoice_number }}</a> · {{ __(ucfirst($inv->status)) }} · {{ \App\Support\Money::format($inv->total) }}</li>@endforeach</ul></div>
 @endif
 @include('partials.document-comments', ['model' => $order])
+@include('partials.document-history', ['model' => $order])
 @endsection

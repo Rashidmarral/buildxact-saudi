@@ -309,4 +309,5 @@
     @endif
 </div>
 @include('partials.document-comments', ['model' => $quotation])
+@include('partials.document-history', ['model' => $quotation])
 @endsection
