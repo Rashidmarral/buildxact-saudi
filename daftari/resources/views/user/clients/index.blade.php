@@ -28,6 +28,7 @@
             'destroyRoute' => route('app.clients.bulk-destroy'),
             'destroyLabel' => __('Delete selected'),
             'destroyConfirm' => __('Delete the selected clients? Clients with invoices or quotations on file will be skipped.'),
+            'extraActions' => [['route' => route('app.clients.bulk-edit'), 'label' => __('Bulk edit')]],
         ])
 
         <x-list-toolbar :server-search="true" tag-type="client">

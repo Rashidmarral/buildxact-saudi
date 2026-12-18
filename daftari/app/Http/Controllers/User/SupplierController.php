@@ -19,6 +19,24 @@ use Illuminate\Support\Facades\Validator;
 class SupplierController extends Controller
 {
     use ExportsCsv, ImportsCsv, ResolvesPerPage;
+    use \App\Http\Controllers\User\Concerns\BulkEditsParties;
+
+    public function bulkEdit(Request $request)
+    {
+        return $this->bulkEditParties($request, Supplier::class, 'app.suppliers.bulk-edit', 'app.suppliers.index', 'suppliers.bulk_edit', __('Edit selected suppliers'), 'name');
+    }
+
+    public function bulkExport(Request $request)
+    {
+        $ids = $request->validate(['ids' => ['required', 'array', 'min:1'], 'ids.*' => ['integer']])['ids'];
+        $suppliers = Supplier::whereIn('id', $ids)->orderBy('name')->get();
+
+        return $this->csvResponse(
+            'suppliers-selected.csv',
+            [__('Code'), __('Name'), __('VAT number'), __('Email'), __('Phone')],
+            $suppliers->map(fn ($supplier) => [$supplier->supplier_code, $supplier->name, $supplier->vat_number, $supplier->email, $supplier->phone])
+        );
+    }
 
     public function index(Request $request)
     {

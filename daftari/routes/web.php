@@ -383,6 +383,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::post('clients/{client}/advance-stage', [ClientController::class, 'advanceStage'])->name('clients.advance-stage');
         Route::post('clients/bulk-export', [ClientController::class, 'bulkExport'])->name('clients.bulk-export');
         Route::post('clients/bulk-destroy', [ClientController::class, 'bulkDestroy'])->name('clients.bulk-destroy');
+        Route::post('clients/bulk-edit', [ClientController::class, 'bulkEdit'])->name('clients.bulk-edit');
         Route::get('clients/{client}/outstanding-invoices', [ClientController::class, 'outstandingInvoices'])->name('clients.outstanding-invoices');
         Route::post('clients/{client}/log-contact', [ClientController::class, 'logContact'])->name('clients.log-contact');
         Route::post('clients/{client}/overdue-summary', [ClientController::class, 'emailOverdueSummary'])->middleware('throttle:6,1')->name('clients.overdue-summary');
@@ -831,6 +832,8 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::get('suppliers/reconcile', [\App\Http\Controllers\User\SupplierReconciliationController::class, 'form'])->name('suppliers.reconcile');
         Route::get('suppliers/reconcile/template', [\App\Http\Controllers\User\SupplierReconciliationController::class, 'template'])->name('suppliers.reconcile.template');
         Route::post('suppliers/reconcile', [\App\Http\Controllers\User\SupplierReconciliationController::class, 'run'])->name('suppliers.reconcile.run');
+        Route::post('suppliers/bulk-export', [SupplierController::class, 'bulkExport'])->name('suppliers.bulk-export');
+        Route::post('suppliers/bulk-edit', [SupplierController::class, 'bulkEdit'])->name('suppliers.bulk-edit');
         Route::resource('suppliers', SupplierController::class)->except(['show']);
         Route::get('suppliers/{supplier}', [SupplierController::class, 'show'])->whereNumber('supplier')->name('suppliers.show');
         Route::get('suppliers/{supplier}/outstanding-bills', [SupplierController::class, 'outstandingBills'])->name('suppliers.outstanding-bills');

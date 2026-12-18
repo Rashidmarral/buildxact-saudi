@@ -21,6 +21,7 @@ use Illuminate\Validation\Rule;
 class ClientController extends Controller
 {
     use ExportsCsv, ImportsCsv, ResolvesPerPage;
+    use \App\Http\Controllers\User\Concerns\BulkEditsParties;
 
     public function index(Request $request)
     {
@@ -121,6 +122,11 @@ class ClientController extends Controller
         return back()->with('status', $skipped > 0
             ? __(':deleted deleted, :skipped skipped — clients with invoices or quotations on file cannot be bulk deleted.', ['deleted' => $deleted, 'skipped' => $skipped])
             : __(':deleted client(s) deleted.', ['deleted' => $deleted]));
+    }
+
+    public function bulkEdit(Request $request)
+    {
+        return $this->bulkEditParties($request, Client::class, 'app.clients.bulk-edit', 'app.clients.index', 'clients.bulk_edit', __('Edit selected clients'), 'name');
     }
 
     private function validatedBulkIds(Request $request): array

@@ -16,6 +16,14 @@
 </div>
 
 <x-list-toolbar :server-search="true" tag-type="supplier">
+<div x-data="bulkSelect()">
+@if ($suppliers->isNotEmpty())
+    @include('user.partials.bulk-actions-toolbar', [
+        'formId' => 'bulk-suppliers',
+        'exportRoute' => route('app.suppliers.bulk-export'),
+        'extraActions' => [['route' => route('app.suppliers.bulk-edit'), 'label' => __('Bulk edit')]],
+    ])
+@endif
 <div class="bg-white rounded-xl border border-slate-100">
     @if ($suppliers->isEmpty())
         <p class="px-6 py-8 text-sm text-slate-500">{{ __('No suppliers yet.') }}</p>
@@ -23,6 +31,7 @@
         <table class="w-full text-sm">
             <thead>
                 <tr class="text-left text-slate-500 border-b border-slate-100">
+                    <th class="w-10 px-6 py-3"><input type="checkbox" :checked="allChecked" @change="toggleAll($event.target.checked)"></th>
                     <th class="px-6 py-3 font-medium">{{ __('Code') }}</th>
                     <th class="px-6 py-3 font-medium">{{ __('Name') }}</th>
                     <th class="px-6 py-3 font-medium">{{ __('VAT number') }}</th>
@@ -34,9 +43,10 @@
                     <th class="px-6 py-3"></th>
                 </tr>
             </thead>
-            <tbody>
+            <tbody x-ref="rows">
                 @foreach ($suppliers as $supplier)
-                    <tr class="border-b border-slate-50 last:border-0 hover:bg-slate-50">
+                    <tr class="border-b border-slate-50 last:border-0 hover:bg-slate-50" data-row-id="{{ $supplier->id }}">
+                        <td class="px-6 py-3"><input type="checkbox" :checked="selected.includes('{{ $supplier->id }}')" @change="toggleOne('{{ $supplier->id }}', $event.target.checked)"></td>
                         <td class="px-6 py-3 text-slate-400 font-mono text-xs">{{ $supplier->supplier_code }}</td>
                         <td class="px-6 py-3 font-medium text-slate-800"><a href="{{ route('app.suppliers.show', $supplier) }}" class="hover:text-brand-700 hover:underline">{{ $supplier->display_name }}</a></td>
                         <td class="px-6 py-3 text-slate-500">{{ $supplier->vat_number ?: '—' }}</td>
@@ -66,6 +76,7 @@
             </tbody>
         </table>
     @endif
+</div>
 </div>
 </x-list-toolbar>
 @include('partials.pagination', ['paginator' => $suppliers])
