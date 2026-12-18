@@ -260,7 +260,7 @@ class CreditNoteController extends Controller
     public function show(CreditNote $creditNote)
     {
         $creditNote->load('items', 'client', 'invoice');
-        $template = $creditNote->company->defaultTemplateFor('invoice');
+        $template = $creditNote->company->templateFor('invoice', $creditNote->client);
 
         return view('user.credit-notes.show', compact('creditNote', 'template'));
     }
@@ -295,7 +295,7 @@ class CreditNoteController extends Controller
         $pdf = $renderer->render('documents.print.pdf', [
             'doc' => $doc,
             'company' => $creditNote->company,
-            'template' => $creditNote->company->defaultTemplateFor('invoice'),
+            'template' => $creditNote->company->templateFor('invoice', $creditNote->client),
         ]);
 
         return $pdf;

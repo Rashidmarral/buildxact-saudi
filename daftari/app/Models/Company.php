@@ -1142,6 +1142,29 @@ class Company extends Model
      * null if the company hasn't set one up — callers fall back to the
      * hardcoded look.
      */
+    /**
+     * Like defaultTemplateFor(), but a client can have its own template for
+     * sales documents (some customers, such as government bodies, ask for a
+     * specific layout). Falls back to the company default when the client
+     * has none, or when the chosen template no longer fits the document type.
+     */
+    public function templateFor(string $documentType, ?Client $client): ?InvoiceTemplate
+    {
+        $isQuotation = in_array($documentType, ['quotation', 'proforma'], true);
+        $id = $client ? ($isQuotation ? $client->quotation_template_id : $client->invoice_template_id) : null;
+
+        if ($id) {
+            $types = $isQuotation ? ['quotation', 'proforma', 'all'] : [$documentType, 'all'];
+            $template = $this->invoiceTemplates()->whereKey($id)->whereIn('document_type', $types)->first();
+
+            if ($template) {
+                return $template;
+            }
+        }
+
+        return $this->defaultTemplateFor($documentType);
+    }
+
     public function defaultTemplateFor(string $documentType): ?InvoiceTemplate
     {
         $candidates = $this->invoiceTemplates()

@@ -92,6 +92,35 @@
                 <p class="mt-1 text-xs text-slate-500">{{ __('Filled into the overall discount when this client is picked on an invoice or quotation. You can still change it there.') }}</p>
             </div>
             @endif
+            @php
+                $tplCompany = auth()->user()->company;
+                $invoiceTemplates = $tplCompany->invoiceTemplates()->whereIn('document_type', ['invoice', 'all'])->orderBy('name')->get();
+                $quotationTemplates = $tplCompany->invoiceTemplates()->whereIn('document_type', ['quotation', 'proforma', 'all'])->orderBy('name')->get();
+            @endphp
+            @if ($invoiceTemplates->isNotEmpty())
+            <div>
+                <label class="block text-sm font-medium text-slate-700">{{ __('Invoice print template') }}</label>
+                <select name="invoice_template_id" class="mt-1 w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
+                    <option value="">{{ __('Company default') }}</option>
+                    @foreach ($invoiceTemplates as $tpl)
+                        <option value="{{ $tpl->id }}" @selected((int) old('invoice_template_id', $client->invoice_template_id) === $tpl->id)>{{ $tpl->name }}</option>
+                    @endforeach
+                </select>
+                <p class="mt-1 text-xs text-slate-500">{{ __('Used for this client\'s invoices, credit and debit notes, delivery notes and sales orders.') }}</p>
+            </div>
+            @endif
+            @if ($quotationTemplates->isNotEmpty())
+            <div>
+                <label class="block text-sm font-medium text-slate-700">{{ __('Quotation print template') }}</label>
+                <select name="quotation_template_id" class="mt-1 w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
+                    <option value="">{{ __('Company default') }}</option>
+                    @foreach ($quotationTemplates as $tpl)
+                        <option value="{{ $tpl->id }}" @selected((int) old('quotation_template_id', $client->quotation_template_id) === $tpl->id)>{{ $tpl->name }}</option>
+                    @endforeach
+                </select>
+                <p class="mt-1 text-xs text-slate-500">{{ __('Used for this client\'s quotations and proforma invoices.') }}</p>
+            </div>
+            @endif
             <div>
                 <label class="block text-sm font-medium text-slate-700">{{ __('Document language') }}</label>
                 <select name="document_language" class="mt-1 w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">

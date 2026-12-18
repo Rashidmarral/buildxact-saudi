@@ -164,7 +164,7 @@ class DebitNoteController extends Controller
     public function show(DebitNote $debitNote)
     {
         $debitNote->load('items', 'client', 'invoice');
-        $template = $debitNote->company->defaultTemplateFor('invoice');
+        $template = $debitNote->company->templateFor('invoice', $debitNote->client);
 
         return view('user.debit-notes.show', compact('debitNote', 'template'));
     }
@@ -199,7 +199,7 @@ class DebitNoteController extends Controller
         $pdf = $renderer->render('documents.print.pdf', [
             'doc' => $doc,
             'company' => $debitNote->company,
-            'template' => $debitNote->company->defaultTemplateFor('invoice'),
+            'template' => $debitNote->company->templateFor('invoice', $debitNote->client),
         ]);
 
         return $pdf;

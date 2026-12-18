@@ -31,7 +31,7 @@ class PublicQuotationController extends Controller
             'quotation' => $quotation,
             'company' => $quotation->company,
             'doc' => $this->buildDoc($quotation),
-            'template' => $quotation->company->defaultTemplateFor($quotation->type),
+            'template' => $quotation->company->templateFor($quotation->type, $quotation->client),
         ]);
     }
 
@@ -45,7 +45,7 @@ class PublicQuotationController extends Controller
         $pdf = $renderer->render('documents.print.pdf', [
             'doc' => $this->buildDoc($quotation),
             'company' => $quotation->company,
-            'template' => $quotation->company->defaultTemplateFor($quotation->type),
+            'template' => $quotation->company->templateFor($quotation->type, $quotation->client),
         ]);
 
         return response($pdf, 200, [

@@ -146,7 +146,7 @@ class QuotationController extends Controller
     public function show(Quotation $quotation)
     {
         $quotation->load('items', 'client', 'project', 'convertedInvoice', 'bankAccount', 'attachments');
-        $template = $quotation->company->defaultTemplateFor($quotation->type);
+        $template = $quotation->company->templateFor($quotation->type, $quotation->client);
 
         return view('user.quotations.show', compact('quotation', 'template'));
     }

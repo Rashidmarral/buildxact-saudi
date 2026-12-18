@@ -196,7 +196,7 @@ class DeliveryNoteController extends Controller
     public function show(DeliveryNote $deliveryNote)
     {
         $deliveryNote->load('items.item', 'items.unit', 'client', 'invoice', 'creator');
-        $template = $deliveryNote->company->defaultTemplateFor('invoice');
+        $template = $deliveryNote->company->templateFor('invoice', $deliveryNote->client);
 
         return view('user.delivery-notes.show', compact('deliveryNote', 'template'));
     }
@@ -208,7 +208,7 @@ class DeliveryNoteController extends Controller
         $pdf = $renderer->render('documents.print.delivery-note-pdf', [
             'company' => $deliveryNote->company,
             'deliveryNote' => $deliveryNote,
-            'template' => $deliveryNote->company->defaultTemplateFor('invoice'),
+            'template' => $deliveryNote->company->templateFor('invoice', $deliveryNote->client),
         ]);
 
         return $pdf;

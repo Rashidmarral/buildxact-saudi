@@ -744,7 +744,7 @@ class Invoice extends Model
         return [
             'doc' => $doc,
             'company' => $this->sellerForDocument(),
-            'template' => $this->company->defaultTemplateFor('invoice'),
+            'template' => $this->company->templateFor('invoice', $this->client),
         ];
     }
 }

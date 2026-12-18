@@ -52,7 +52,7 @@ class SalesOrder extends Model
             'notes' => $this->notes,
         ];
 
-        return ['doc' => $doc, 'company' => $this->company, 'template' => $this->company->defaultTemplateFor('invoice')];
+        return ['doc' => $doc, 'company' => $this->company, 'template' => $this->company->templateFor('invoice', $this->client)];
     }
 
     public function getRouteKeyName(): string

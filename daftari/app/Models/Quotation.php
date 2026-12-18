@@ -309,7 +309,7 @@ class Quotation extends Model
         return [
             'doc' => $doc,
             'company' => $this->company,
-            'template' => $this->company->defaultTemplateFor($this->type),
+            'template' => $this->company->templateFor($this->type, $this->client),
         ];
     }
 }

@@ -495,6 +495,8 @@ class ClientController extends Controller
             'contact_name' => ['nullable', 'string', 'max:255'],
             'is_vat_registered' => ['nullable', 'boolean'],
             'document_language' => ['nullable', 'in:'.implode(',', Client::DOCUMENT_LANGUAGES)],
+            'invoice_template_id' => ['nullable', Rule::exists('invoice_templates', 'id')->where('company_id', Auth::user()->company_id)->whereIn('document_type', ['invoice', 'all'])],
+            'quotation_template_id' => ['nullable', Rule::exists('invoice_templates', 'id')->where('company_id', Auth::user()->company_id)->whereIn('document_type', ['quotation', 'proforma', 'all'])],
             'default_vat_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'alert_note' => ['nullable', 'string', 'max:255'],
             'default_discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],

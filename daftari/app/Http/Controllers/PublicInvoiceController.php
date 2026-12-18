@@ -31,7 +31,7 @@ class PublicInvoiceController extends Controller
         $invoice->recordCustomerView(request());
 
         $doc = $this->buildDoc($invoice);
-        $template = $invoice->company->defaultTemplateFor('invoice');
+        $template = $invoice->company->templateFor('invoice', $invoice->client);
 
         $enabledProviders = PaymentGateway::where('company_id', $invoice->company_id)
             ->where('is_enabled', true)
@@ -104,7 +104,7 @@ class PublicInvoiceController extends Controller
         $pdf = $renderer->render('documents.print.pdf', [
             'doc' => $this->buildDoc($invoice),
             'company' => $invoice->sellerForDocument(),
-            'template' => $invoice->company->defaultTemplateFor('invoice'),
+            'template' => $invoice->company->templateFor('invoice', $invoice->client),
         ]);
 
         return response($pdf, 200, [
