@@ -74,17 +74,7 @@ class FeatureRegistry
             // ledger; it only blocks the dedicated tracking/report pages.
             'subcontractor_payments' => ['label' => __('Subcontractor Payments'), 'type' => 'gated', 'column' => 'has_subcontractor_payments'],
             'project_manager_budgets' => ['label' => __('Project Manager Budgets'), 'type' => 'gated', 'column' => 'has_project_manager_budgets'],
-            // Deliberately 'planned', not 'gated' — this is a private,
-            // per-company payment log (a company owner's own Kafeel/
-            // sponsor payments), not a sellable module: no plan grants
-            // it and it never appears in the self-service Modules
-            // marketplace (ModuleRequestController only lists 'gated'
-            // entries). The only way it ever turns on is a Super Admin
-            // setting a CompanyOverride for one specific company, at
-            // that company's own request to keep this hidden from
-            // every other company by default.
-            'kafeel_payments' => ['label' => __('Kafeel Payments'), 'type' => 'planned'],
-            // Same reasoning as kafeel_payments: a platform-wide
+            // A platform-wide
             // ANTHROPIC_API_KEY (one bill, set once by the hosting
             // operator), never a per-company credential — and not
             // something every plan should get by default while the

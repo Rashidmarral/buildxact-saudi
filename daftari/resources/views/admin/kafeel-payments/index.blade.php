@@ -1,4 +1,4 @@
-@extends('layouts.app')
+@extends('layouts.admin')
 
 @section('title', __('Kafeel Payments'))
 
@@ -9,8 +9,8 @@
         <p class="text-sm text-slate-500 mt-1">{{ __('A private log of payments made to or on behalf of your Kafeel (sponsor) — license fees, insurance, fines, cash handed to staff, subscriptions, and anything else. Not posted to your company accounts.') }}</p>
     </div>
     <div class="flex items-center gap-2 shrink-0">
-        <a href="{{ route('app.kafeel-payments.import.form') }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Import CSV') }}</a>
-        <a href="{{ route('app.kafeel-payments.create') }}" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('+ Record a payment') }}</a>
+        <a href="{{ route('admin.kafeel-payments.import.form') }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Import CSV') }}</a>
+        <a href="{{ route('admin.kafeel-payments.create') }}" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('+ Record a payment') }}</a>
     </div>
 </div>
 
@@ -48,13 +48,13 @@
 @if ($byCategory->isNotEmpty())
     <div class="flex flex-wrap gap-2 mb-6">
         @foreach ($byCategory as $category => $amount)
-            <a href="{{ route('app.kafeel-payments.index', array_merge(request()->query(), ['category' => $category])) }}" class="inline-flex items-center gap-2 rounded-full {{ request()->query('category') === $category ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600' }} px-3 py-1 text-xs">
+            <a href="{{ route('admin.kafeel-payments.index', array_merge(request()->query(), ['category' => $category])) }}" class="inline-flex items-center gap-2 rounded-full {{ request()->query('category') === $category ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600' }} px-3 py-1 text-xs">
                 {{ __(\App\Models\KafeelPayment::CATEGORIES[$category] ?? $category) }}
                 <span class="font-semibold">{{ \App\Support\Money::format($amount) }}</span>
             </a>
         @endforeach
         @if (request()->filled('category'))
-            <a href="{{ route('app.kafeel-payments.index', array_merge(request()->except('category'))) }}" class="inline-flex items-center rounded-full border border-slate-200 px-3 py-1 text-xs text-slate-500 hover:border-slate-300">{{ __('Clear filter') }}</a>
+            <a href="{{ route('admin.kafeel-payments.index', array_merge(request()->except('category'))) }}" class="inline-flex items-center rounded-full border border-slate-200 px-3 py-1 text-xs text-slate-500 hover:border-slate-300">{{ __('Clear filter') }}</a>
         @endif
     </div>
 @endif
@@ -66,8 +66,8 @@
     <input type="search" name="search" value="{{ request()->query('search') }}" placeholder="{{ __('Search description or recipient…') }}" class="w-72 rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
     <button type="submit" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-slate-300">{{ __('Search') }}</button>
     <div class="ms-auto flex items-center gap-2">
-        <a href="{{ route('app.kafeel-payments.index', array_merge(request()->query(), ['export' => 'csv'])) }}" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-slate-300">{{ __('Download CSV') }}</a>
-        <a href="{{ route('app.kafeel-payments.index', array_merge(request()->query(), ['export' => 'pdf'])) }}" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-slate-300">{{ __('Download PDF') }}</a>
+        <a href="{{ route('admin.kafeel-payments.index', array_merge(request()->query(), ['export' => 'csv'])) }}" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-slate-300">{{ __('Download CSV') }}</a>
+        <a href="{{ route('admin.kafeel-payments.index', array_merge(request()->query(), ['export' => 'pdf'])) }}" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-slate-300">{{ __('Download PDF') }}</a>
     </div>
 </form>
 
@@ -89,7 +89,7 @@
             </thead>
             <tbody>
                 @foreach ($payments as $payment)
-                    <tr class="border-b border-slate-50 last:border-0 hover:bg-slate-50 cursor-pointer" onclick="window.location='{{ route('app.kafeel-payments.edit', $payment) }}'">
+                    <tr class="border-b border-slate-50 last:border-0 hover:bg-slate-50 cursor-pointer" onclick="window.location='{{ route('admin.kafeel-payments.edit', $payment) }}'">
                         <td class="px-5 py-3">{{ $payment->payment_date->format('Y-m-d') }}</td>
                         <td class="px-5 py-3">{{ $payment->paid_to ?: '—' }}</td>
                         <td class="px-5 py-3"><span class="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs text-slate-600">{{ $payment->categoryLabel() }}</span></td>

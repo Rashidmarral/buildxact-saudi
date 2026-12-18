@@ -1,10 +1,10 @@
-@extends('layouts.app')
+@extends('layouts.admin')
 
 @section('title', __('Import Kafeel Payments'))
 
 @section('content')
 <div class="max-w-2xl">
-    <a href="{{ route('app.kafeel-payments.index') }}" class="text-sm text-slate-400 hover:text-slate-600">{{ __('← Kafeel Payments') }}</a>
+    <a href="{{ route('admin.kafeel-payments.index') }}" class="text-sm text-slate-400 hover:text-slate-600">{{ __('← Kafeel Payments') }}</a>
     <h1 class="text-xl font-bold text-slate-900 mt-1 mb-6">{{ __('Import Kafeel Payments') }}</h1>
 
     <div class="bg-white rounded-xl border border-slate-100 p-6">
@@ -14,7 +14,7 @@
             <p class="text-sm text-red-600 mb-4">{{ $message }}</p>
         @enderror
 
-        <form method="POST" action="{{ route('app.kafeel-payments.import') }}" enctype="multipart/form-data" class="space-y-4">
+        <form method="POST" action="{{ route('admin.kafeel-payments.import') }}" enctype="multipart/form-data" class="space-y-4">
             @csrf
             <div>
                 <label class="block text-xs font-medium text-slate-500 mb-1">{{ __('CSV file') }}</label>

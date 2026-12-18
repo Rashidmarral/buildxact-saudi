@@ -1,9 +1,8 @@
 <?php
 
-namespace App\Http\Controllers\User;
+namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Http\Controllers\User\Concerns\EnforcesStorageQuota;
 use App\Http\Controllers\User\Concerns\ExportsCsv;
 use App\Http\Controllers\User\Concerns\ResolvesPerPage;
 use App\Http\Controllers\User\Concerns\ResolvesReportPeriod;
@@ -17,16 +16,12 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 /**
- * A private per-company log of payments made to/on behalf of a
- * company's Kafeel (sponsor) — see KafeelPayment's own docblock for
- * why this never touches the GL. The whole module is hidden unless a
- * Super Admin has switched it on for this exact company (see
- * FeatureRegistry's 'kafeel_payments' entry and the 'module:'
- * middleware on this controller's routes).
+ * The platform owner's own private Kafeel payment log (Super Admin only).
+ * Rows belong to no company — see KafeelPayment's docblock.
  */
 class KafeelPaymentController extends Controller
 {
-    use EnforcesStorageQuota, ExportsCsv, ResolvesPerPage, ResolvesReportPeriod;
+    use ExportsCsv, ResolvesPerPage, ResolvesReportPeriod;
 
     public function index(Request $request)
     {
@@ -54,16 +49,15 @@ class KafeelPaymentController extends Controller
         }
 
         if ($request->query('export') === 'pdf') {
-            $pdf = app(MpdfRenderer::class)->render('user.kafeel-payments.pdf', [
-                'company' => Auth::user()->company, 'period' => $period, 'payments' => $payments->get(),
+            $pdf = app(MpdfRenderer::class)->render('admin.kafeel-payments.pdf', [
+                'company' => new \App\Models\Company(['name' => config('app.name')]), 'period' => $period, 'payments' => $payments->get(),
                 'total' => $total, 'byCategory' => $byCategory,
-                'template' => Auth::user()->company->defaultTemplateFor('kafeel_payments_statement'),
             ]);
 
             return response($pdf, 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'attachment; filename="kafeel-payments.pdf"']);
         }
 
-        return view('user.kafeel-payments.index', [
+        return view('admin.kafeel-payments.index', [
             'payments' => $payments->paginate($this->resolvePerPage($request))->withQueryString(),
             'period' => $period,
             'total' => $total,
@@ -76,7 +70,7 @@ class KafeelPaymentController extends Controller
 
     public function create()
     {
-        return view('user.kafeel-payments.form', [
+        return view('admin.kafeel-payments.form', [
             'payment' => new KafeelPayment(['payment_date' => now()->toDateString()]),
             'categories' => KafeelPayment::CATEGORIES,
         ]);
@@ -91,14 +85,14 @@ class KafeelPaymentController extends Controller
 
         AuditLog::record('kafeel_payment.create', $payment, __('Recorded Kafeel payment of :amount to :to', ['amount' => \App\Support\Money::format($payment->amount), 'to' => $payment->paid_to ?: $payment->description]));
 
-        return redirect()->route('app.kafeel-payments.edit', $payment)->with('status', __('Payment recorded.'));
+        return redirect()->route('admin.kafeel-payments.edit', $payment)->with('status', __('Payment recorded.'));
     }
 
     public function edit(KafeelPayment $kafeelPayment)
     {
         $kafeelPayment->load('attachments');
 
-        return view('user.kafeel-payments.form', [
+        return view('admin.kafeel-payments.form', [
             'payment' => $kafeelPayment,
             'categories' => KafeelPayment::CATEGORIES,
         ]);
@@ -108,28 +102,24 @@ class KafeelPaymentController extends Controller
     {
         $kafeelPayment->update($this->validated($request));
 
-        return redirect()->route('app.kafeel-payments.edit', $kafeelPayment)->with('status', __('Payment updated.'));
+        return redirect()->route('admin.kafeel-payments.edit', $kafeelPayment)->with('status', __('Payment updated.'));
     }
 
     public function destroy(KafeelPayment $kafeelPayment)
     {
         $kafeelPayment->delete();
 
-        return redirect()->route('app.kafeel-payments.index')->with('status', __('Payment deleted.'));
+        return redirect()->route('admin.kafeel-payments.index')->with('status', __('Payment deleted.'));
     }
 
     public function storeAttachment(Request $request, KafeelPayment $kafeelPayment)
     {
-        if ($rejected = $this->rejectIfStorageQuotaReached($kafeelPayment->company)) {
-            return $rejected;
-        }
-
         $request->validate(['file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png,gif,webp', 'max:10240']]);
 
         $file = $request->file('file');
 
         $kafeelPayment->attachments()->create([
-            'company_id' => $kafeelPayment->company_id,
+            'company_id' => null,
             'uploaded_by' => Auth::id(),
             'original_name' => $file->getClientOriginalName(),
             'path' => $file->store('kafeel-payment-attachments', 'public'),
@@ -156,7 +146,7 @@ class KafeelPaymentController extends Controller
 
     public function importForm()
     {
-        return view('user.kafeel-payments.import', ['categories' => KafeelPayment::CATEGORIES]);
+        return view('admin.kafeel-payments.import', ['categories' => KafeelPayment::CATEGORIES]);
     }
 
     /**
@@ -246,7 +236,7 @@ class KafeelPaymentController extends Controller
             $status .= ' '.__(':count row(s) skipped.', ['count' => count($skipped)]);
         }
 
-        return redirect()->route('app.kafeel-payments.index')->with('status', $status)->with('importSkipped', $skipped);
+        return redirect()->route('admin.kafeel-payments.index')->with('status', $status)->with('importSkipped', $skipped);
     }
 
     private function validated(Request $request): array

@@ -25,7 +25,7 @@ class InvoiceTemplateController extends Controller
         'vat_return', 'vat_return_filing', 'trial_balance', 'balance_sheet', 'income_statement',
         'sales_report', 'expense_report', 'wht_return', 'cash_flow_statement',
         'customer_report', 'supplier_report', 'aging_report',
-        'cash_custody_report', 'cash_tracker_report', 'kafeel_payments_statement', 'owner_reimbursements_report',
+        'cash_custody_report', 'cash_tracker_report', 'owner_reimbursements_report',
         'subcontractor_receiving_report',
     ];
 

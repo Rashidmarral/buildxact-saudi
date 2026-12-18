@@ -23,7 +23,6 @@ use App\Models\InvoiceInstallment;
 use App\Models\InvoicePayment;
 use App\Models\JournalEntry;
 use App\Models\JournalEntryLine;
-use App\Models\KafeelPayment;
 use App\Models\MachineryHireInContract;
 use App\Models\MachineryMaintenanceLog;
 use App\Models\MachineryProjectDeployment;
@@ -237,18 +236,6 @@ class CompanyDataResetService
             'advance_credits' => [
                 'label' => __('Advance Credits'), 'group' => __('Payroll'),
                 'models' => [AdvanceCredit::class], 'journal_source_types' => [],
-                'number_columns' => [],
-            ],
-            'kafeel_payments' => [
-                'label' => __('Kafeel Payments'), 'group' => __('Payroll'),
-                'models' => [KafeelPayment::class], 'journal_source_types' => [],
-                'number_columns' => [],
-            ],
-
-            // Subcontracts.
-            'subcontracts' => [
-                'label' => __('Subcontracts & Subcontract Payments'), 'group' => __('Subcontracts'),
-                'models' => [Subcontract::class], 'journal_source_types' => [],
                 'number_columns' => [],
             ],
             'subcontractor_deductions' => [

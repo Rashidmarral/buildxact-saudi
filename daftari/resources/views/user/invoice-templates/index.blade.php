@@ -32,7 +32,6 @@
         'aging_report' => __('Aged Receivables/Payables'),
         'cash_custody_report' => __('Cash Custody Report'),
         'cash_tracker_report' => __('Cash Tracker Report'),
-        'kafeel_payments_statement' => __('Kafeel Payments Statement'),
         'owner_reimbursements_report' => __('Owner Reimbursements'),
         'subcontractor_receiving_report' => __('Subcontractor Receiving Payments Report'),
     ];

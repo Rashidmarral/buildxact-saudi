@@ -1,13 +1,13 @@
-@extends('layouts.app')
+@extends('layouts.admin')
 
 @section('title', $payment->exists ? __('Edit Kafeel Payment') : __('Record a Kafeel Payment'))
 
 @section('content')
 <div class="max-w-2xl">
-    <a href="{{ route('app.kafeel-payments.index') }}" class="text-sm text-slate-400 hover:text-slate-600">{{ __('← Kafeel Payments') }}</a>
+    <a href="{{ route('admin.kafeel-payments.index') }}" class="text-sm text-slate-400 hover:text-slate-600">{{ __('← Kafeel Payments') }}</a>
     <h1 class="text-xl font-bold text-slate-900 mt-1 mb-6">{{ $payment->exists ? __('Edit Kafeel Payment') : __('Record a Kafeel Payment') }}</h1>
 
-    <form method="POST" action="{{ $payment->exists ? route('app.kafeel-payments.update', $payment) : route('app.kafeel-payments.store') }}" class="bg-white rounded-xl border border-slate-100 p-6 space-y-4">
+    <form method="POST" action="{{ $payment->exists ? route('admin.kafeel-payments.update', $payment) : route('admin.kafeel-payments.store') }}" class="bg-white rounded-xl border border-slate-100 p-6 space-y-4">
         @csrf
         @if ($payment->exists) @method('PUT') @endif
 
@@ -53,7 +53,7 @@
         <div class="flex items-center justify-between pt-2">
             <button type="submit" class="rounded-lg bg-brand-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-brand-700">{{ $payment->exists ? __('Save changes') : __('Record payment') }}</button>
             @if ($payment->exists)
-                <form method="POST" action="{{ route('app.kafeel-payments.destroy', $payment) }}" data-confirm="{{ __('Delete this payment record?') }}">
+                <form method="POST" action="{{ route('admin.kafeel-payments.destroy', $payment) }}" data-confirm="{{ __('Delete this payment record?') }}">
                     @csrf @method('DELETE')
                     <button type="submit" class="text-sm text-red-600 hover:underline">{{ __('Delete') }}</button>
                 </form>
@@ -66,7 +66,7 @@
             <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
                 <h3 class="font-semibold text-slate-900">{{ __('Attachments') }}</h3>
                 <button type="button" onclick="document.getElementById('attach-file-input').click()" class="text-sm font-semibold text-brand-700 hover:underline">{{ __('+ Attach file') }}</button>
-                <form method="POST" action="{{ route('app.kafeel-payments.attachments.store', $payment) }}" enctype="multipart/form-data" id="attach-file-form" class="hidden">
+                <form method="POST" action="{{ route('admin.kafeel-payments.attachments.store', $payment) }}" enctype="multipart/form-data" id="attach-file-form" class="hidden">
                     @csrf
                     <input type="file" name="file" id="attach-file-input" onchange="document.getElementById('attach-file-form').submit()">
                 </form>
@@ -82,7 +82,7 @@
                             <a href="{{ \Illuminate\Support\Facades\Storage::url($attachment->path) }}" target="_blank" class="text-brand-700 hover:underline">{{ $attachment->original_name }}</a>
                             <div class="flex items-center gap-3 text-slate-400">
                                 <span>{{ $attachment->humanSize() }}</span>
-                                <form method="POST" action="{{ route('app.kafeel-payments.attachments.destroy', [$payment, $attachment]) }}" data-confirm="{{ __('Remove this attachment?') }}">
+                                <form method="POST" action="{{ route('admin.kafeel-payments.attachments.destroy', [$payment, $attachment]) }}" data-confirm="{{ __('Remove this attachment?') }}">
                                     @csrf @method('DELETE')
                                     <button type="submit" class="text-red-600 hover:underline">{{ __('Remove') }}</button>
                                 </form>

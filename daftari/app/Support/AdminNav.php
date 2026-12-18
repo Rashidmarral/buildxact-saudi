@@ -108,6 +108,12 @@ class AdminNav
                 'visible' => fn (User $user) => $user->isSuperAdmin(),
             ],
             [
+                'route' => 'admin.kafeel-payments.index',
+                'label' => __('Kafeel Payments'),
+                'icon' => 'team',
+                'visible' => fn (User $user) => $user->isSuperAdmin(),
+            ],
+            [
                 'route' => 'admin.admin-roles.index',
                 'label' => __('Admin Roles'),
                 'icon' => 'shield',

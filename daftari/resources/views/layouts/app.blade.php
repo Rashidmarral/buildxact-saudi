@@ -172,9 +172,6 @@
                 @if ($navCompany && $moduleAccess->enabled($navCompany, 'client_statements'))
                     @include('partials.nav-item', ['route' => 'app.client-statements.index', 'label' => __('Client Statements'), 'icon' => 'statement'])
                 @endif
-                @if ($navCompany && $moduleAccess->enabled($navCompany, 'kafeel_payments'))
-                    @include('partials.nav-item', ['route' => 'app.kafeel-payments.index', 'label' => __('Kafeel Payments'), 'icon' => 'team'])
-                @endif
                 @include('partials.nav-item', ['route' => 'app.projects.index', 'label' => __('Projects'), 'icon' => 'projects'])
                 @include('partials.nav-item', ['route' => 'app.dispatch-board.index', 'label' => __('Dispatch Board'), 'icon' => 'projects'])
                 @if ($navCompany && $moduleAccess->enabled($navCompany, 'subcontractor_payments'))

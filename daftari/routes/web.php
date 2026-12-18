@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\ActivityLogController;
 use App\Http\Controllers\Admin\AdminDashboardController;
 use App\Http\Controllers\Admin\AdminRoleController;
 use App\Http\Controllers\Admin\AdminUserController;
+use App\Http\Controllers\Admin\KafeelPaymentController;
 use App\Http\Controllers\Admin\BackupController;
 use App\Http\Controllers\Admin\CmsController;
 use App\Http\Controllers\Admin\CompanyController;
@@ -113,7 +114,6 @@ use App\Http\Controllers\User\ItemController;
 use App\Http\Controllers\User\ItemLotController;
 use App\Http\Controllers\User\ItemSettingsController;
 use App\Http\Controllers\User\JournalController;
-use App\Http\Controllers\User\KafeelPaymentController;
 use App\Http\Controllers\User\LeaveRequestController;
 use App\Http\Controllers\User\MachineryAssetController;
 use App\Http\Controllers\User\MachineryHireInContractController;
@@ -1024,18 +1024,6 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::post('{client}/email', [ClientStatementController::class, 'email'])->middleware('throttle:pdf')->name('email');
     });
 
-    Route::middleware(['permission:kafeel_payments', 'module:kafeel_payments'])->prefix('kafeel-payments')->name('kafeel-payments.')->group(function () {
-        Route::get('/', [KafeelPaymentController::class, 'index'])->name('index');
-        Route::get('create', [KafeelPaymentController::class, 'create'])->name('create');
-        Route::post('/', [KafeelPaymentController::class, 'store'])->name('store');
-        Route::get('import', [KafeelPaymentController::class, 'importForm'])->name('import.form');
-        Route::post('import', [KafeelPaymentController::class, 'import'])->name('import');
-        Route::get('{kafeelPayment}/edit', [KafeelPaymentController::class, 'edit'])->name('edit');
-        Route::put('{kafeelPayment}', [KafeelPaymentController::class, 'update'])->name('update');
-        Route::delete('{kafeelPayment}', [KafeelPaymentController::class, 'destroy'])->name('destroy');
-        Route::post('{kafeelPayment}/attachments', [KafeelPaymentController::class, 'storeAttachment'])->name('attachments.store');
-        Route::delete('{kafeelPayment}/attachments/{attachment}', [KafeelPaymentController::class, 'destroyAttachment'])->name('attachments.destroy');
-    });
 
     Route::middleware(['permission:ai_document_drafting', 'module:ai_document_drafting'])->prefix('ai-documents')->name('ai-documents.')->group(function () {
         Route::get('/', [AiDocumentDraftController::class, 'index'])->name('index');
@@ -1549,6 +1537,19 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:super_admin,ad
     // settings stays super_admin only — never delegable, so a granular
     // admin role can never be used to escalate itself or another account.
     Route::middleware('role:super_admin')->group(function () {
+            // Personal to the platform owner (never a company feature).
+        Route::prefix('kafeel-payments')->name('kafeel-payments.')->group(function () {
+        Route::get('/', [KafeelPaymentController::class, 'index'])->name('index');
+        Route::get('create', [KafeelPaymentController::class, 'create'])->name('create');
+        Route::post('/', [KafeelPaymentController::class, 'store'])->name('store');
+        Route::get('import', [KafeelPaymentController::class, 'importForm'])->name('import.form');
+        Route::post('import', [KafeelPaymentController::class, 'import'])->name('import');
+        Route::get('{kafeelPayment}/edit', [KafeelPaymentController::class, 'edit'])->name('edit');
+        Route::put('{kafeelPayment}', [KafeelPaymentController::class, 'update'])->name('update');
+        Route::delete('{kafeelPayment}', [KafeelPaymentController::class, 'destroy'])->name('destroy');
+        Route::post('{kafeelPayment}/attachments', [KafeelPaymentController::class, 'storeAttachment'])->name('attachments.store');
+        Route::delete('{kafeelPayment}/attachments/{attachment}', [KafeelPaymentController::class, 'destroyAttachment'])->name('attachments.destroy');
+        });
         Route::get('admins', [AdminUserController::class, 'index'])->name('admins.index');
 
         Route::middleware('password.confirm.admin')->group(function () {

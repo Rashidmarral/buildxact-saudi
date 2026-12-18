@@ -14,7 +14,6 @@ use App\Models\Expense;
 use App\Models\FixedAsset;
 use App\Models\Invoice;
 use App\Models\JournalEntry;
-use App\Models\KafeelPayment;
 use App\Models\MachineryAsset;
 use App\Models\MachineryHireInContract;
 use App\Models\MachineryRentalContract;
@@ -56,7 +55,6 @@ class DocumentArchiveController extends Controller
         'machinery_rental_contract' => MachineryRentalContract::class,
         'machinery_hire_in_contract' => MachineryHireInContract::class,
         'company_letter' => CompanyLetter::class,
-        'kafeel_payment' => KafeelPayment::class,
         'company' => Company::class,
         // "a single place to actually FIND everything at year-end" —
         // journal entry, fixed asset, and project attachments (all
@@ -81,7 +79,6 @@ class DocumentArchiveController extends Controller
         'machinery_rental_contract' => 'Rental Contract',
         'machinery_hire_in_contract' => 'Hired-in Equipment',
         'company_letter' => 'Letter / Agreement',
-        'kafeel_payment' => 'Kafeel Payment',
         'company' => 'Company Compliance Document',
         'journal_entry' => 'Journal Entry',
         'fixed_asset' => 'Fixed Asset',
@@ -160,7 +157,6 @@ class DocumentArchiveController extends Controller
             MachineryAsset::class => $model->asset_code,
             MachineryRentalContract::class, MachineryHireInContract::class => $model->contract_number,
             CompanyLetter::class => $model->reference_number ?: $model->title,
-            KafeelPayment::class => $model->description ?: $model->paid_to,
             Company::class => __(\App\Http\Controllers\User\SettingsController::DOCUMENT_TYPES[$attachment->document_type] ?? $attachment->document_type ?? __('Company document')),
             JournalEntry::class => $model->entry_number,
             FixedAsset::class => $model->asset_code,
@@ -190,7 +186,6 @@ class DocumentArchiveController extends Controller
             MachineryRentalContract::class => route('app.machinery.rental-contracts.show', $model),
             MachineryHireInContract::class => route('app.machinery.hire-in-contracts.show', $model),
             CompanyLetter::class => route('app.machinery.letters.edit', $model),
-            KafeelPayment::class => route('app.kafeel-payments.edit', $model),
             Company::class => route('app.settings.index'),
             JournalEntry::class => route('app.journals.show', $model),
             FixedAsset::class => route('app.fixed-assets.show', $model),

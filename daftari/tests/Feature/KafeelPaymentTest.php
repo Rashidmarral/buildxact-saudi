@@ -7,291 +7,209 @@ use App\Models\AccountMapping;
 use App\Models\Company;
 use App\Models\CompanyOverride;
 use App\Models\KafeelPayment;
-use App\Models\Plan;
-use App\Models\Subscription;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
 
 /**
- * "i don't want to show this other user have same login details like i
- * have super admin access if i need this i will check this option and
- * it will be visible in the sidebar otherwise it will be hide" — a
- * private per-company payment log (not a sellable module: no plan grants
- * it, see FeatureRegistry's 'kafeel_payments' entry) that only turns on
- * for a company once a Super Admin sets a CompanyOverride for it, the
- * same generic front door ClientStatementTest already proves for a
- * 'gated' key, now exercised against the first 'planned' one.
+ * Kafeel payments are the platform owner's own private log: a Super Admin
+ * page, stored against no company. No company user can see or reach it and no
+ * override can turn it on for a company.
  */
 class KafeelPaymentTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function makeCompany(): Company
+    private function admin(): User
     {
-        $plan = Plan::create([
-            'name' => 'Pro', 'slug' => 'pro-'.uniqid(), 'price_monthly' => 100, 'price_yearly' => 1000, 'is_active' => true,
-        ]);
+        return User::factory()->create(['role' => 'super_admin', 'company_id' => null, 'status' => 'active']);
+    }
+
+    private function companyOwner(): User
+    {
         $company = Company::create(['name' => 'Zubaidi', 'slug' => 'zubaidi-'.uniqid(), 'status' => 'active', 'currency' => 'SAR']);
         Account::seedSystemAccounts($company->id);
         AccountMapping::seedDefaults($company->id);
-        Subscription::create([
-            'company_id' => $company->id, 'plan_id' => $plan->id, 'status' => 'active',
-            'billing_cycle' => 'monthly', 'current_period_start' => now(), 'current_period_end' => now()->addMonth(),
-        ]);
 
-        return $company;
-    }
-
-    private function makeOwner(Company $company): User
-    {
         return User::factory()->create(['role' => 'owner', 'company_id' => $company->id, 'status' => 'active']);
     }
 
-    private function installModule(Company $company): void
+    private function payment(array $overrides = []): KafeelPayment
     {
-        CompanyOverride::create(['company_id' => $company->id, 'type' => 'feature', 'key' => 'kafeel_payments', 'value' => '1', 'reason' => 'test']);
+        return KafeelPayment::create($overrides + [
+            'payment_date' => now()->toDateString(), 'category' => 'other', 'description' => 'Payment', 'amount' => 100,
+        ]);
     }
 
-    // ------------------------------------------------------------------
-    // Module gating — hidden by default, admin-only CompanyOverride
-    // ------------------------------------------------------------------
-
-    public function test_a_company_without_an_override_is_blocked_from_every_route(): void
+    public function test_the_feature_is_gone_from_every_company_surface(): void
     {
-        $company = $this->makeCompany();
-        $owner = $this->makeOwner($company);
+        $owner = $this->companyOwner();
 
-        $this->actingAs($owner)->get(route('app.kafeel-payments.index'))->assertRedirect(route('app.dashboard'));
-        $this->actingAs($owner)->get(route('app.kafeel-payments.create'))->assertRedirect(route('app.dashboard'));
+        $this->assertFalse(\Illuminate\Support\Facades\Route::has('app.kafeel-payments.index'));
+        $this->assertArrayNotHasKey('kafeel_payments', \App\Support\FeatureRegistry::catalog());
+        $this->assertArrayNotHasKey('kafeel_payments', \App\Support\Permissions::catalog());
+        $this->actingAs($owner)->get(route('app.dashboard'))->assertDontSee('kafeel-payments', false);
     }
 
-    public function test_no_plan_grants_the_module_on_its_own(): void
+    public function test_a_company_override_cannot_switch_it_on(): void
     {
-        $company = $this->makeCompany();
+        $owner = $this->companyOwner();
+        CompanyOverride::create(['company_id' => $owner->company_id, 'type' => 'feature', 'key' => 'kafeel_payments', 'value' => '1', 'reason' => 'test']);
 
-        $this->assertFalse(app(\App\Services\Features\FeatureAccessService::class)->enabled($company, 'kafeel_payments'));
+        $this->actingAs($owner)->get('/app/kafeel-payments')->assertNotFound();
+        $this->actingAs($owner)->get(route('app.dashboard'))->assertDontSee('kafeel-payments', false);
     }
 
-    public function test_a_super_admin_override_installs_it_for_one_company_without_a_plan_change(): void
+    public function test_a_company_owner_cannot_open_the_admin_page(): void
     {
-        $company = $this->makeCompany();
-        $owner = $this->makeOwner($company);
-        $this->installModule($company);
+        $owner = $this->companyOwner();
 
-        $this->actingAs($owner)->get(route('app.kafeel-payments.index'))->assertOk();
+        $this->actingAs($owner)->get(route('admin.kafeel-payments.index'))->assertForbidden();
+        $this->actingAs($owner)->post(route('admin.kafeel-payments.store'), [
+            'payment_date' => '2026-08-10', 'category' => 'fuel', 'description' => 'x', 'amount' => 5,
+        ])->assertForbidden();
+        $this->assertSame(0, KafeelPayment::withoutGlobalScopes()->count());
     }
 
-    public function test_the_nav_link_is_hidden_without_the_override_and_appears_once_installed(): void
+    public function test_admin_staff_who_are_not_the_super_admin_are_refused(): void
     {
-        $company = $this->makeCompany();
-        $owner = $this->makeOwner($company);
+        $staff = User::factory()->create(['role' => 'admin_staff', 'company_id' => null, 'status' => 'active']);
 
-        $this->actingAs($owner)->get(route('app.dashboard'))
-            ->assertDontSee(route('app.kafeel-payments.index'), false);
-
-        $this->installModule($company);
-
-        $this->actingAs($owner)->get(route('app.dashboard'))
-            ->assertSee(route('app.kafeel-payments.index'), false);
+        $this->actingAs($staff)->get(route('admin.kafeel-payments.index'))->assertForbidden();
     }
 
-    public function test_the_module_is_not_in_the_self_service_marketplace(): void
+    public function test_the_super_admin_sees_it_in_the_admin_menu_only(): void
     {
-        $this->assertSame(
-            'planned',
-            \App\Support\FeatureRegistry::catalog()['kafeel_payments']['type'] ?? null,
-        );
+        $admin = $this->admin();
+
+        $this->assertContains('admin.kafeel-payments.index', array_column(\App\Support\AdminNav::visibleItems($admin), 'route'));
+        $staff = User::factory()->create(['role' => 'admin_staff', 'company_id' => null, 'status' => 'active']);
+        $this->assertNotContains('admin.kafeel-payments.index', array_column(\App\Support\AdminNav::visibleItems($staff), 'route'));
     }
 
-    // ------------------------------------------------------------------
-    // CRUD + cross-company isolation
-    // ------------------------------------------------------------------
-
-    public function test_a_payment_can_be_recorded_edited_and_deleted(): void
+    public function test_a_payment_can_be_recorded_edited_and_deleted_without_any_company(): void
     {
-        $company = $this->makeCompany();
-        $owner = $this->makeOwner($company);
-        $this->installModule($company);
+        $admin = $this->admin();
 
-        $this->actingAs($owner)->post(route('app.kafeel-payments.store'), [
+        $this->actingAs($admin)->post(route('admin.kafeel-payments.store'), [
             'payment_date' => '2026-08-10', 'paid_to' => 'Abdul Majeed', 'category' => 'cash_transfer',
             'description' => 'Transfer to Abdul Majeed Account', 'amount' => 500,
         ])->assertRedirect();
 
         $payment = KafeelPayment::first();
-        $this->assertSame('Abdul Majeed', $payment->paid_to);
+        $this->assertNull($payment->company_id);
         $this->assertSame('500.00', (string) $payment->amount);
-        $this->assertSame($owner->id, $payment->created_by);
+        $this->assertSame($admin->id, $payment->created_by);
 
-        $this->actingAs($owner)->put(route('app.kafeel-payments.update', $payment), [
+        $this->actingAs($admin)->put(route('admin.kafeel-payments.update', $payment), [
             'payment_date' => '2026-08-10', 'paid_to' => 'Abdul Majeed', 'category' => 'cash_transfer',
             'description' => 'Transfer to Abdul Majeed Account', 'amount' => 600,
         ])->assertRedirect();
         $this->assertSame('600.00', (string) $payment->fresh()->amount);
 
-        $this->actingAs($owner)->delete(route('app.kafeel-payments.destroy', $payment))->assertRedirect();
+        $this->actingAs($admin)->delete(route('admin.kafeel-payments.destroy', $payment))->assertRedirect();
         $this->assertSoftDeleted('kafeel_payments', ['id' => $payment->id]);
     }
 
-    public function test_a_payment_cannot_be_viewed_or_edited_by_another_company(): void
+    public function test_rows_saved_earlier_under_a_company_are_not_shown_to_anyone(): void
     {
-        $companyA = $this->makeCompany();
-        $this->installModule($companyA);
-        $ownerA = $this->makeOwner($companyA);
-        $payment = KafeelPayment::create([
-            'company_id' => $companyA->id, 'payment_date' => now()->toDateString(), 'category' => 'other',
-            'description' => 'Company A payment', 'amount' => 100, 'created_by' => $ownerA->id,
+        $owner = $this->companyOwner();
+        $legacy = KafeelPayment::withoutGlobalScopes()->forceCreate([
+            'company_id' => $owner->company_id, 'payment_date' => now()->toDateString(), 'category' => 'other',
+            'description' => 'Old company row', 'amount' => 77, 'created_by' => $owner->id,
         ]);
 
-        $companyB = $this->makeCompany();
-        $this->installModule($companyB);
-        $ownerB = $this->makeOwner($companyB);
-
-        $this->actingAs($ownerB)->get(route('app.kafeel-payments.edit', $payment))->assertNotFound();
+        $admin = $this->admin();
+        $this->actingAs($admin)->get(route('admin.kafeel-payments.index'))->assertOk()->assertDontSee('Old company row');
+        $this->actingAs($admin)->get(route('admin.kafeel-payments.edit', $legacy))->assertNotFound();
+        $this->assertDatabaseHas('kafeel_payments', ['id' => $legacy->id]);
     }
-
-    // ------------------------------------------------------------------
-    // Attachments
-    // ------------------------------------------------------------------
 
     public function test_a_file_can_be_attached_to_and_removed_from_a_payment(): void
     {
-        $company = $this->makeCompany();
-        $owner = $this->makeOwner($company);
-        $this->installModule($company);
-        $payment = KafeelPayment::create([
-            'company_id' => $company->id, 'payment_date' => now()->subYears(7)->toDateString(), 'category' => 'other',
-            'description' => 'Fine', 'amount' => 150, 'created_by' => $owner->id,
-        ]);
+        $admin = $this->admin();
+        $payment = $this->payment(['payment_date' => now()->subYears(7)->toDateString(), 'description' => 'Fine', 'amount' => 150]);
 
-        $this->actingAs($owner)->post(route('app.kafeel-payments.attachments.store', $payment), [
+        $this->actingAs($admin)->post(route('admin.kafeel-payments.attachments.store', $payment), [
             'file' => UploadedFile::fake()->image('receipt.jpg'),
         ])->assertSessionDoesntHaveErrors();
 
         $this->assertDatabaseHas('attachments', [
-            'attachable_type' => KafeelPayment::class, 'attachable_id' => $payment->id, 'original_name' => 'receipt.jpg',
+            'attachable_type' => KafeelPayment::class, 'attachable_id' => $payment->id, 'original_name' => 'receipt.jpg', 'company_id' => null,
         ]);
 
         $attachment = $payment->attachments()->first();
-        $this->actingAs($owner)->delete(route('app.kafeel-payments.attachments.destroy', [$payment, $attachment]))
-            ->assertSessionDoesntHaveErrors();
-
+        $this->actingAs($admin)->delete(route('admin.kafeel-payments.attachments.destroy', [$payment, $attachment]))->assertSessionDoesntHaveErrors();
         $this->assertDatabaseMissing('attachments', ['id' => $attachment->id]);
     }
 
-    public function test_an_attachment_cannot_be_removed_from_a_payment_within_the_retention_window(): void
+    public function test_an_attachment_cannot_be_removed_within_the_retention_window(): void
     {
-        $company = $this->makeCompany();
-        $owner = $this->makeOwner($company);
-        $this->installModule($company);
-        $payment = KafeelPayment::create([
-            'company_id' => $company->id, 'payment_date' => now()->subYear()->toDateString(), 'category' => 'other',
-            'description' => 'Fine', 'amount' => 150, 'created_by' => $owner->id,
-        ]);
-        $this->actingAs($owner)->post(route('app.kafeel-payments.attachments.store', $payment), [
-            'file' => UploadedFile::fake()->image('receipt.jpg'),
-        ]);
+        $admin = $this->admin();
+        $payment = $this->payment(['payment_date' => now()->subYear()->toDateString()]);
+        $this->actingAs($admin)->post(route('admin.kafeel-payments.attachments.store', $payment), ['file' => UploadedFile::fake()->image('r.jpg')]);
         $attachment = $payment->attachments()->first();
 
-        $response = $this->actingAs($owner)->delete(route('app.kafeel-payments.attachments.destroy', [$payment, $attachment]));
-
-        $response->assertSessionHasErrors('attachment');
+        $this->actingAs($admin)->delete(route('admin.kafeel-payments.attachments.destroy', [$payment, $attachment]))->assertSessionHasErrors('attachment');
         $this->assertDatabaseHas('attachments', ['id' => $attachment->id]);
     }
 
-    // ------------------------------------------------------------------
-    // CSV import
-    // ------------------------------------------------------------------
-
     public function test_csv_import_creates_rows_and_reports_skipped_ones(): void
     {
-        $company = $this->makeCompany();
-        $owner = $this->makeOwner($company);
-        $this->installModule($company);
-
+        $admin = $this->admin();
         $csv = "Date,Description,Amount,Paid To,Category\n"
             .'2025-08-10,License Fee,100,,license_fee'."\n"
             .'2025-08-16,Abdul Majeed,500,Abdul Majeed,cash_transfer'."\n"
             .'not-a-date,Bad row,abc,,other'."\n";
-        $file = UploadedFile::fake()->createWithContent('kafeel.csv', $csv);
 
-        $response = $this->actingAs($owner)->post(route('app.kafeel-payments.import'), ['file' => $file]);
+        $response = $this->actingAs($admin)->post(route('admin.kafeel-payments.import'), ['file' => UploadedFile::fake()->createWithContent('kafeel.csv', $csv)]);
 
-        $response->assertRedirect(route('app.kafeel-payments.index'));
-        $this->assertSame(2, KafeelPayment::where('company_id', $company->id)->count());
+        $response->assertRedirect(route('admin.kafeel-payments.index'));
+        $this->assertSame(2, KafeelPayment::whereNull('company_id')->count());
         $this->assertCount(1, session('importSkipped'));
     }
 
     public function test_csv_import_falls_back_to_other_for_an_unrecognized_category(): void
     {
-        $company = $this->makeCompany();
-        $owner = $this->makeOwner($company);
-        $this->installModule($company);
-
+        $admin = $this->admin();
         $csv = "Date,Description,Amount,Category\n".'2025-08-10,Something,50,not_a_real_category'."\n";
-        $file = UploadedFile::fake()->createWithContent('kafeel.csv', $csv);
 
-        $this->actingAs($owner)->post(route('app.kafeel-payments.import'), ['file' => $file]);
+        $this->actingAs($admin)->post(route('admin.kafeel-payments.import'), ['file' => UploadedFile::fake()->createWithContent('kafeel.csv', $csv)]);
 
         $this->assertSame('other', KafeelPayment::first()->category);
     }
 
-    // ------------------------------------------------------------------
-    // Exports + reporting
-    // ------------------------------------------------------------------
-
     public function test_csv_and_pdf_exports_respond_with_the_right_content_type(): void
     {
-        $company = $this->makeCompany();
-        $owner = $this->makeOwner($company);
-        $this->installModule($company);
-        KafeelPayment::create([
-            'company_id' => $company->id, 'payment_date' => now()->toDateString(), 'category' => 'fuel',
-            'description' => 'Fuel', 'amount' => 50, 'created_by' => $owner->id,
-        ]);
+        $admin = $this->admin();
+        $this->payment(['category' => 'fuel', 'description' => 'Fuel', 'amount' => 50]);
 
-        $csvResponse = $this->actingAs($owner)->get(route('app.kafeel-payments.index', ['export' => 'csv']));
-        $csvResponse->assertOk();
-        $this->assertStringContainsString('text/csv', $csvResponse->headers->get('Content-Type'));
+        $csv = $this->actingAs($admin)->get(route('admin.kafeel-payments.index', ['export' => 'csv']));
+        $csv->assertOk();
+        $this->assertStringContainsString('text/csv', $csv->headers->get('Content-Type'));
 
-        $pdfResponse = $this->actingAs($owner)->get(route('app.kafeel-payments.index', ['export' => 'pdf']));
-        $pdfResponse->assertOk();
-        $this->assertStringStartsWith('application/pdf', $pdfResponse->headers->get('Content-Type'));
+        $pdf = $this->actingAs($admin)->get(route('admin.kafeel-payments.index', ['export' => 'pdf']));
+        $pdf->assertOk();
+        $this->assertStringStartsWith('application/pdf', $pdf->headers->get('Content-Type'));
     }
 
-    public function test_the_index_shows_the_period_total_and_category_breakdown(): void
+    public function test_the_index_shows_the_period_total(): void
     {
-        $company = $this->makeCompany();
-        $owner = $this->makeOwner($company);
-        $this->installModule($company);
-        KafeelPayment::create([
-            'company_id' => $company->id, 'payment_date' => now()->toDateString(), 'category' => 'fuel',
-            'description' => 'Fuel', 'amount' => 50, 'created_by' => $owner->id,
-        ]);
-        KafeelPayment::create([
-            'company_id' => $company->id, 'payment_date' => now()->toDateString(), 'category' => 'subscription',
-            'description' => 'STC Card', 'amount' => 120, 'created_by' => $owner->id,
-        ]);
+        $admin = $this->admin();
+        $this->payment(['category' => 'fuel', 'description' => 'Fuel', 'amount' => 50]);
+        $this->payment(['category' => 'subscription', 'description' => 'STC Card', 'amount' => 120]);
 
-        $response = $this->actingAs($owner)->get(route('app.kafeel-payments.index'));
-
-        $response->assertOk();
-        $response->assertSee(\App\Support\Money::format(170));
+        $this->actingAs($admin)->get(route('admin.kafeel-payments.index'))->assertOk()->assertSee(\App\Support\Money::format(170));
     }
 
     public function test_kafeel_payments_are_never_posted_to_the_general_ledger(): void
     {
-        $company = $this->makeCompany();
-        $owner = $this->makeOwner($company);
-        $this->installModule($company);
-
-        $this->actingAs($owner)->post(route('app.kafeel-payments.store'), [
-            'payment_date' => now()->toDateString(), 'category' => 'cash_transfer',
-            'description' => 'Transfer to Kafeel Account', 'amount' => 300,
+        $admin = $this->admin();
+        $this->actingAs($admin)->post(route('admin.kafeel-payments.store'), [
+            'payment_date' => now()->toDateString(), 'category' => 'cash_transfer', 'description' => 'Transfer', 'amount' => 300,
         ]);
 
-        $this->assertSame(0, \App\Models\JournalEntry::where('company_id', $company->id)->count());
+        $this->assertSame(0, \App\Models\JournalEntry::withoutGlobalScopes()->count());
     }
 }

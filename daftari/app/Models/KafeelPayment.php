@@ -2,28 +2,31 @@
 
 namespace App\Models;
 
-use App\Models\Concerns\BelongsToCompany;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
- * A private, per-company payment log — money paid to or on behalf of a
- * company's Kafeel (sponsor), a Saudi sponsorship-system relationship
- * (license/Iqama fees, insurance, fines, cash handed to the sponsor's
- * own staff, subscriptions, ...). Deliberately NOT posted to the GL —
- * this is a personal tracking sheet a company owner keeps, not a
- * company expense, so LedgerPostingService is never involved. The
- * whole module is hidden by default (FeatureRegistry 'kafeel_payments'
- * is 'planned' type — no plan grants it, no self-service request flow
- * exists) and only becomes visible for a specific company once a
- * Super Admin sets a CompanyOverride, per that company owner's own
- * request to keep this private.
+ * A private payment log kept by the platform owner (Super Admin) for their own
+ * Kafeel (sponsor) — license/Iqama fees, insurance, fines, cash handed to the
+ * sponsor's staff, subscriptions and so on. It belongs to no company, is never
+ * posted to the GL, and is not reachable from any company account.
  */
 class KafeelPayment extends Model
 {
-    use BelongsToCompany, SoftDeletes;
+    use SoftDeletes;
+
+    /**
+     * Personal to the platform owner: only rows that belong to no company are
+     * ever visible. A company user can never reach one, and no company is
+     * able to switch the feature on.
+     */
+    protected static function booted(): void
+    {
+        static::addGlobalScope('platform_owned', fn (Builder $q) => $q->whereNull($q->getModel()->getTable().'.company_id'));
+    }
 
     public const CATEGORIES = [
         'license_fee' => 'License / Iqama fee',
@@ -40,7 +43,7 @@ class KafeelPayment extends Model
     ];
 
     protected $fillable = [
-        'company_id', 'payment_date', 'paid_to', 'category', 'description', 'amount', 'notes', 'created_by',
+        'payment_date', 'paid_to', 'category', 'description', 'amount', 'notes', 'created_by',
     ];
 
     protected function casts(): array
