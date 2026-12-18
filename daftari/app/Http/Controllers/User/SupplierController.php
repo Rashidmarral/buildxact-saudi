@@ -111,6 +111,11 @@ class SupplierController extends Controller
         }
 
         $data = $this->validated($request);
+
+        if ($dupes = \App\Support\DuplicateParty::blockingMatches($request, Supplier::class, $data)) {
+            return back()->withInput()->with('duplicate_matches', $dupes);
+        }
+
         $customFields = $data['custom_fields'] ?? [];
         $contacts = $data['contacts'] ?? [];
         unset($data['custom_fields'], $data['contacts']);
@@ -143,6 +148,11 @@ class SupplierController extends Controller
     public function update(Request $request, Supplier $supplier)
     {
         $data = $this->validated($request, $supplier);
+
+        if ($dupes = \App\Support\DuplicateParty::blockingMatches($request, Supplier::class, $data, $supplier)) {
+            return back()->withInput()->with('duplicate_matches', $dupes);
+        }
+
         $customFields = $data['custom_fields'] ?? [];
         $contacts = $data['contacts'] ?? [];
         unset($data['custom_fields'], $data['contacts']);

@@ -6,6 +6,7 @@
 <form method="POST" action="{{ $client->exists ? route('app.clients.update', $client) : route('app.clients.store') }}" class="space-y-6">
     @csrf
     @if ($client->exists) @method('PUT') @endif
+    @include('user.partials.duplicate-party-warning', ['routeName' => 'app.clients.edit'])
 
     <div class="grid lg:grid-cols-2 gap-6">
         <div class="bg-white rounded-xl border border-slate-100 p-6 space-y-5">

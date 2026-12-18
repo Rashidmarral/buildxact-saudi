@@ -202,6 +202,11 @@ class ClientController extends Controller
         }
 
         $data = $this->validated($request);
+
+        if ($dupes = \App\Support\DuplicateParty::blockingMatches($request, Client::class, $data)) {
+            return back()->withInput()->with('duplicate_matches', $dupes);
+        }
+
         $contacts = $data['contacts'] ?? [];
         $customFields = $data['custom_fields'] ?? [];
         unset($data['contacts'], $data['custom_fields']);
@@ -241,6 +246,11 @@ class ClientController extends Controller
     public function update(Request $request, Client $client)
     {
         $data = $this->validated($request, $client);
+
+        if ($dupes = \App\Support\DuplicateParty::blockingMatches($request, Client::class, $data, $client)) {
+            return back()->withInput()->with('duplicate_matches', $dupes);
+        }
+
         $contacts = $data['contacts'] ?? [];
         $customFields = $data['custom_fields'] ?? [];
         unset($data['contacts'], $data['custom_fields']);
