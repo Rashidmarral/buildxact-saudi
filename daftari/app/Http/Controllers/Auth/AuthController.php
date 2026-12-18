@@ -362,7 +362,7 @@ class AuthController extends Controller
         $data = $request->validate([
             'token' => ['required'],
             'email' => ['required', 'email'],
-            'password' => ['required', 'confirmed', Password::min(8)],
+            'password' => ['required', 'confirmed', \App\Support\PasswordPolicy::rule(\App\Models\User::where('email', (string) $request->input('email'))->first()?->company)],
         ]);
 
         $status = PasswordBroker::reset(

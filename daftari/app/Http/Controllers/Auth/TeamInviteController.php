@@ -39,7 +39,7 @@ class TeamInviteController extends Controller
         }
 
         $data = $request->validate([
-            'password' => ['required', 'confirmed', Password::min(8)],
+            'password' => ['required', 'confirmed', \App\Support\PasswordPolicy::rule($member->company)],
         ]);
 
         $member->update([

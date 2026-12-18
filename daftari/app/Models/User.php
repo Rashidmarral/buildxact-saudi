@@ -20,6 +20,17 @@ class User extends Authenticatable implements MustVerifyEmailContract
     // model — applying the scope here causes infinite recursion. Team
     // routes scope User queries manually instead (see TeamController).
 
+    protected static function booted(): void
+    {
+        // Every way a password changes (settings, reset, invite, admin)
+        // restarts the clock the company's password expiry counts from.
+        static::saving(function (self $user) {
+            if ($user->isDirty('password')) {
+                $user->password_changed_at = now();
+            }
+        });
+    }
+
     protected $fillable = [
         'company_id',
         'name',
