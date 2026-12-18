@@ -97,6 +97,7 @@ class BelowCostPasswordPolicyTest extends TestCase
     {
         [, $owner] = $this->setUpAll(['password_expiry_days' => 90]);
         $owner->forceFill(['password_changed_at' => now()->subDays(120)])->saveQuietly();
+        $this->actingAs($owner->fresh()); // a user loaded from the database, as on a real request
 
         $this->get(route('app.dashboard'))->assertRedirect(route('app.settings.index').'#security');
         $this->get(route('app.settings.index'))->assertOk();
