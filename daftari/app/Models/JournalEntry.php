@@ -92,6 +92,7 @@ class JournalEntry extends Model
             'receipt_voucher' => ['model' => ReceiptVoucher::class, 'route' => 'app.receipt-vouchers.show', 'label' => __('Receipt voucher')],
             'payment_voucher' => ['model' => PaymentVoucher::class, 'route' => 'app.payment-vouchers.show', 'label' => __('Payment voucher')],
             'bank_transfer' => ['model' => BankTransfer::class, 'route' => 'app.bank-transfers.show', 'label' => __('Bank transfer')],
+            'contra_settlement' => ['model' => ContraSettlement::class, 'route' => 'app.contra-settlements.show', 'label' => __('Contra settlement')],
         ];
 
         $mapped = $map[$this->source_type] ?? null;

@@ -2009,6 +2009,27 @@ class LedgerPostingService
 
     // ---- Cash & banks ----------------------------------------------------
 
+    /**
+     * Offsetting a customer's balance against the same party as a supplier:
+     * no cash, just the supplier's payable down and the client's receivable
+     * down by the same amount.
+     */
+    public function postContraSettlement(\App\Models\ContraSettlement $settlement): ?JournalEntry
+    {
+        $company = $settlement->company;
+        $receivable = $this->receivableAccount($company, $settlement->client);
+        $payable = $this->payableAccount($company, $settlement->supplier);
+
+        $this->requireAccounts(['ACCOUNTS_RECEIVABLE' => $receivable, 'ACCOUNTS_PAYABLE' => $payable], 'contra settlement');
+
+        return $this->post($company, 'contra_settlement', $settlement->id, __('Contra settlement :ref — :client / :supplier', [
+            'ref' => $settlement->reference(), 'client' => $settlement->client->name, 'supplier' => $settlement->supplier->name,
+        ]), $settlement->date, [
+            ['account_id' => $payable->id, 'debit' => $settlement->amount, 'memo' => $settlement->supplier->name],
+            ['account_id' => $receivable->id, 'credit' => $settlement->amount, 'memo' => $settlement->client->name],
+        ]);
+    }
+
     public function postBankTransfer(BankTransfer $transfer): ?JournalEntry
     {
         $company = $transfer->company;

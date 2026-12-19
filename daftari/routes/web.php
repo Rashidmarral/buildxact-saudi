@@ -681,6 +681,11 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
 
         Route::resource('recurring-journal-entries', RecurringJournalEntryController::class)->except(['show']);
         Route::resource('contracts', \App\Http\Controllers\User\ContractController::class)->except(['show']);
+        Route::get('contra-settlements', [\App\Http\Controllers\User\ContraSettlementController::class, 'index'])->name('contra-settlements.index');
+        Route::get('contra-settlements/create', [\App\Http\Controllers\User\ContraSettlementController::class, 'create'])->name('contra-settlements.create');
+        Route::post('contra-settlements', [\App\Http\Controllers\User\ContraSettlementController::class, 'store'])->name('contra-settlements.store');
+        Route::get('contra-settlements/{contraSettlement}', [\App\Http\Controllers\User\ContraSettlementController::class, 'show'])->name('contra-settlements.show');
+        Route::post('contra-settlements/{contraSettlement}/void', [\App\Http\Controllers\User\ContraSettlementController::class, 'void'])->name('contra-settlements.void');
         Route::post('recurring-journal-entries/{recurringJournalEntry}/pause', [RecurringJournalEntryController::class, 'pause'])->name('recurring-journal-entries.pause');
         Route::post('recurring-journal-entries/{recurringJournalEntry}/resume', [RecurringJournalEntryController::class, 'resume'])->name('recurring-journal-entries.resume');
         Route::get('ledger', [JournalController::class, 'ledger'])->name('ledger.index');

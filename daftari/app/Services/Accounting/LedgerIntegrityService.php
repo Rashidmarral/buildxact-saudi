@@ -95,6 +95,7 @@ class LedgerIntegrityService
         'project_material_issue' => ProjectMaterialIssue::class,
         'project_cost' => ProjectCost::class,
         'bank_transfer' => BankTransfer::class,
+        'contra_settlement' => \App\Models\ContraSettlement::class,
         'fixed_asset' => FixedAsset::class,
     ];
 
