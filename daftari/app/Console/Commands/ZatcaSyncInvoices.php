@@ -18,7 +18,7 @@ use Illuminate\Console\Command;
  */
 class ZatcaSyncInvoices extends Command
 {
-    protected $signature = 'zatca:sync-invoices {--frequency=hourly : hourly, daily, or weekly}';
+    protected $signature = 'zatca:sync-invoices {--frequency=hourly : instant (safety-net sweep), hourly, daily, or weekly}';
 
     protected $description = 'Sync pending invoices, credit notes, and debit notes to ZATCA for companies on a matching scheduled sync frequency';
 
@@ -49,10 +49,21 @@ class ZatcaSyncInvoices extends Command
         }
 
         foreach ($companies as $company) {
-            $invoices = $sync->pendingInvoices($company);
-            $prepaymentInvoices = $sync->pendingPrepaymentInvoices($company);
-            $creditNotes = $sync->pendingCreditNotes($company);
-            $debitNotes = $sync->pendingDebitNotes($company);
+            // "instant" companies are normally submitted by a queued job the
+            // moment a document is issued. That job does not retry a ZATCA
+            // rejection or outage (submit() returns a failed log instead of
+            // throwing) and does nothing at all while no queue worker is
+            // running, so this sweep is the safety net that keeps a
+            // simplified invoice inside ZATCA's 24-hour reporting window. It
+            // leaves anything newer than 15 minutes to the queue.
+            $aged = fn ($documents) => $frequency === 'instant'
+                ? $documents->filter(fn ($document) => $document->created_at <= now()->subMinutes(15))->values()
+                : $documents;
+
+            $invoices = $aged($sync->pendingInvoices($company));
+            $prepaymentInvoices = $aged($sync->pendingPrepaymentInvoices($company));
+            $creditNotes = $aged($sync->pendingCreditNotes($company));
+            $debitNotes = $aged($sync->pendingDebitNotes($company));
 
             if ($invoices->isEmpty() && $prepaymentInvoices->isEmpty() && $creditNotes->isEmpty() && $debitNotes->isEmpty()) {
                 continue;

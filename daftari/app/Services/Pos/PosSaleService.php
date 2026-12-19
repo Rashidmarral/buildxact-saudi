@@ -237,6 +237,15 @@ class PosSaleService
             throw new RuntimeException(__('This sale was already cleared/reported to ZATCA and cannot simply be voided — issue a credit note against invoice :number instead.', ['number' => $sale->invoice->invoice_number]));
         }
 
+        // The same applies one step earlier: a POS receipt is a simplified tax
+        // invoice already in the customer's hands, and in Phase 2 it is
+        // reported to ZATCA shortly after. Voiding it locally before that
+        // report would reverse the books while ZATCA still receives the sale.
+        $company = $sale->company;
+        if ($sale->invoice && $company->isZatcaOnboarded() && $company->zatca_sync_b2c && $sale->invoice->type === 'simplified') {
+            throw new RuntimeException(__('This sale is a simplified tax invoice that is reported to ZATCA and cannot be voided. Use "Return items" to refund it with a credit note instead.'));
+        }
+
         DB::transaction(function () use ($sale, $reason, $ledger) {
             $sale->loadMissing('items');
 

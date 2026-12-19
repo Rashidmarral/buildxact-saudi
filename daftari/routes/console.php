@@ -23,6 +23,7 @@ Schedule::call(fn () => Setting::set('system_scheduler_heartbeat_at', now()->toD
 Schedule::command('zatca:sync-invoices --frequency=hourly')->hourly()->withoutOverlapping();
 Schedule::command('zatca:sync-invoices --frequency=daily')->daily()->withoutOverlapping();
 Schedule::command('zatca:sync-invoices --frequency=weekly')->weekly()->withoutOverlapping();
+Schedule::command('zatca:sync-invoices --frequency=instant')->hourlyAt(25)->withoutOverlapping();
 Schedule::command('zatca:send-certificate-expiry-reminders')->dailyAt('07:50')->withoutOverlapping();
 
 Schedule::command('invoices:send-overdue-reminders')->dailyAt('08:00')->withoutOverlapping();

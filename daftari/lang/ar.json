@@ -8041,5 +8041,7 @@
     "Pair": "زوج",
     "Set": "طقم",
     "Dozen": "دزينة",
-    "Each": "لكل وحدة"
+    "Each": "لكل وحدة",
+    "A simplified tax invoice has already been handed to the customer and must be reported to ZATCA — it cannot be cancelled directly. Issue a credit note instead.": "سُلّمت الفاتورة الضريبية المبسطة إلى العميل ويجب الإبلاغ عنها إلى الهيئة — لا يمكن إلغاؤها مباشرة. أصدر إشعاراً دائناً بدلاً من ذلك.",
+    "This sale is a simplified tax invoice that is reported to ZATCA and cannot be voided. Use \"Return items\" to refund it with a credit note instead.": "هذا البيع فاتورة ضريبية مبسطة تُبلَّغ إلى الهيئة ولا يمكن إلغاؤه. استخدم \"إرجاع الأصناف\" لاسترداده بإشعار دائن بدلاً من ذلك."
 }

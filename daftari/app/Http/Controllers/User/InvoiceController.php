@@ -1003,6 +1003,19 @@ class InvoiceController extends Controller
             return back()->withErrors(['invoice' => __('This invoice has been cleared/reported to ZATCA and cannot be cancelled directly — issue a credit note instead, which correctly notifies ZATCA of the adjustment.')]);
         }
 
+        // A simplified (B2C) invoice is handed to the buyer the moment it is
+        // issued and only reported to ZATCA afterwards (within 24 hours), so
+        // cancelling one that has not been reported yet would leave a
+        // delivered tax invoice that ZATCA never hears about. Once it is
+        // reported the lock above applies instead; either way the correction
+        // is a credit note.
+        if ($invoice->company->isZatcaOnboarded()
+            && $invoice->company->zatca_sync_b2c
+            && $invoice->type === 'simplified'
+            && $invoice->status !== 'pending_approval') {
+            return back()->withErrors(['invoice' => __('A simplified tax invoice has already been handed to the customer and must be reported to ZATCA — it cannot be cancelled directly. Issue a credit note instead.')]);
+        }
+
         // Phase 1 issuance (QR on a tax invoice) has no ZATCA log to lock
         // on, but an issued tax invoice still can't just vanish — the
         // lawful correction is a credit note.
