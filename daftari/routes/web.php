@@ -804,6 +804,8 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::get('bank-deposits/create', [\App\Http\Controllers\User\BankDepositController::class, 'create'])->name('bank-deposits.create');
         Route::post('bank-deposits', [\App\Http\Controllers\User\BankDepositController::class, 'store'])->name('bank-deposits.store');
         Route::post('bank-transfers/{bankTransfer}/void', [BankTransferController::class, 'void'])->name('bank-transfers.void');
+        Route::post('bank-transfers/{bankTransfer}/approve', [BankTransferController::class, 'approve'])->name('bank-transfers.approve');
+        Route::post('bank-transfers/{bankTransfer}/reject', [BankTransferController::class, 'reject'])->name('bank-transfers.reject');
         Route::post('bank-transfers/{bankTransfer}/attachments', [BankTransferController::class, 'storeAttachment'])->name('bank-transfers.attachments.store');
         Route::delete('bank-transfers/{bankTransfer}/attachments/{attachment}', [BankTransferController::class, 'destroyAttachment'])->name('bank-transfers.attachments.destroy');
         Route::resource('card-settlements', CardSettlementController::class)->only(['index', 'create', 'store', 'show', 'destroy']);

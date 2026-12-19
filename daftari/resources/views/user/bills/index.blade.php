@@ -81,7 +81,7 @@
                                             @csrf
                                             <x-icon-button menu type="submit" icon="check-circle" color="brand" title="{{ __('Post to ledger') }}" />
                                         </form>
-                                    @elseif ($bill->status === 'pending_approval' && auth()->user()->hasPermission('approvals'))
+                                    @elseif ($bill->canBeDecidedBy(auth()->user()))
                                         <form method="POST" action="{{ route('app.bills.approve', $bill) }}">
                                             @csrf
                                             <x-icon-button menu type="submit" icon="check-circle" color="brand" title="{{ __('Approve') }}" />

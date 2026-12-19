@@ -165,6 +165,7 @@ class BankAccountController extends Controller
             ]);
 
         $transfers = BankTransfer::with('fromAccount', 'toAccount')
+            ->whereNotIn('status', ['pending_approval', 'rejected'])
             ->when($accountId, fn ($q) => $q->where(fn ($q2) => $q2->where('from_bank_account_id', $accountId)->orWhere('to_bank_account_id', $accountId)))
             ->get()
             ->map(fn ($t) => [

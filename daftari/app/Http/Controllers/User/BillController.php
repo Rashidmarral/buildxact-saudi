@@ -398,7 +398,27 @@ class BillController extends Controller
     {
         $company = Auth::user()->company;
 
-        if ($company->billRequiresApproval((float) $bill->total)) {
+        // A configured approval chain for bills takes over from the flat threshold.
+        $chain = app(\App\Services\ApprovalChainService::class);
+
+        if ($chain->isConfigured('bill')) {
+            $steps = $chain->applicableSteps('bill', (float) $bill->total);
+
+            if ($steps->isNotEmpty()) {
+                $bill->update(['status' => 'pending_approval']);
+                $chain->start($bill, $steps);
+                $chain->notifyStepApprovers($chain->currentStep($bill), fn (\App\Models\User $user) => $user->notify(new \App\Notifications\GenericNotification(
+                    category: 'approvals',
+                    title: __('Bill awaiting your approval'),
+                    body: __(':number — :amount :currency', ['number' => $bill->bill_number, 'amount' => number_format((float) $bill->total, 2), 'currency' => $company->currency]),
+                    url: route('app.bills.show', $bill),
+                    icon: 'purchases',
+                )));
+                AuditLog::record('bill.create_pending', $bill, __('Submitted bill :number for approval (total :total)', ['number' => $bill->bill_number, 'total' => $bill->total]));
+
+                return __('This bill is :total — it has been submitted for approval instead of posted.', ['total' => $bill->total]);
+            }
+        } elseif ($company->billRequiresApproval((float) $bill->total)) {
             $bill->update(['status' => 'pending_approval']);
             AuditLog::record('bill.create_pending', $bill, __('Submitted bill :number for approval (total :total)', ['number' => $bill->bill_number, 'total' => $bill->total]));
 
@@ -416,7 +436,15 @@ class BillController extends Controller
         // Same threshold-approval permission gate as
         // PaymentVoucherController::approvePending() — see that method's
         // comment for why.
-        abort_unless(Auth::user()->hasPermission('approvals'), 403);
+        $chain = app(\App\Services\ApprovalChainService::class);
+        $currentStep = $bill->status === 'pending_approval' ? $chain->currentStep($bill) : null;
+
+        if ($currentStep) {
+            // Chain steps are decided by the step's role (or the owner).
+            abort_unless($chain->canActOn($currentStep, Auth::user()), 403);
+        } else {
+            abort_unless(Auth::user()->hasPermission('approvals'), 403);
+        }
 
         abort_unless($bill->status === 'pending_approval', 404);
 
@@ -424,6 +452,19 @@ class BillController extends Controller
         // its approver — see EnforcesApprovalSeparation.
         if ($this->approvalBlockedBySelfApproval($bill->created_by, $bill->company_id)) {
             return back()->withErrors(['approve' => __('You submitted this bill — it must be approved by a different user.')]);
+        }
+
+        if ($currentStep && ! $chain->approveStep($currentStep, Auth::user())) {
+            $chain->notifyStepApprovers($chain->currentStep($bill), fn (\App\Models\User $user) => $user->notify(new \App\Notifications\GenericNotification(
+                category: 'approvals',
+                title: __('Bill awaiting your approval'),
+                body: __(':number — :amount :currency', ['number' => $bill->bill_number, 'amount' => number_format((float) $bill->total, 2), 'currency' => $bill->company->currency]),
+                url: route('app.bills.show', $bill),
+                icon: 'purchases',
+            )));
+            AuditLog::record('bill.approve_step', $bill, __('Approved step :n of bill :number', ['n' => $currentStep->step_number, 'number' => $bill->bill_number]));
+
+            return back()->with('status', __('Approved — waiting on the next approver.'));
         }
 
         $this->postAndReceiveStock($bill, $ledger);
@@ -436,11 +477,22 @@ class BillController extends Controller
 
     public function rejectPending(Request $request, Bill $bill)
     {
-        abort_unless(Auth::user()->hasPermission('approvals'), 403);
+        $chain = app(\App\Services\ApprovalChainService::class);
+        $currentStep = $bill->status === 'pending_approval' ? $chain->currentStep($bill) : null;
+
+        if ($currentStep) {
+            abort_unless($chain->canActOn($currentStep, Auth::user()), 403);
+        } else {
+            abort_unless(Auth::user()->hasPermission('approvals'), 403);
+        }
 
         abort_unless($bill->status === 'pending_approval', 404);
 
         $data = $request->validate(['rejection_reason' => ['nullable', 'string', 'max:1000']]);
+
+        if ($currentStep) {
+            $chain->rejectCurrent($bill, Auth::user(), $data['rejection_reason'] ?? null);
+        }
 
         $bill->update([
             'status' => 'draft', 'approved_by' => Auth::id(), 'approved_at' => now(),

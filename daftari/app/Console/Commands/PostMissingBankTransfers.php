@@ -25,7 +25,10 @@ class PostMissingBankTransfers extends Command
             $transfers = BankTransfer::withoutGlobalScopes()
                 ->with(['fromAccount', 'toAccount'])
                 ->where('company_id', $company->id)
-                ->where('status', '!=', 'voided')
+                // Only transfers that really took effect: voided, rejected and still-pending
+                // ones must not be posted, and withoutGlobalScopes() also drops the soft-delete filter.
+                ->where('status', 'issued')
+                ->whereNull('deleted_at')
                 ->orderBy('date')->orderBy('id')
                 ->get();
 

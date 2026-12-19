@@ -131,6 +131,23 @@ class Bill extends Model
         return $this->morphMany(Attachment::class, 'attachable');
     }
 
+    /**
+     * Whether this user may approve or reject the bill right now: the current
+     * approval-chain step's role (or the owner) when a chain applies, the
+     * ordinary 'approvals' permission otherwise.
+     */
+    public function canBeDecidedBy(User $user): bool
+    {
+        if ($this->status !== 'pending_approval') {
+            return false;
+        }
+
+        $chain = app(\App\Services\ApprovalChainService::class);
+        $step = $chain->currentStep($this);
+
+        return $step ? $chain->canActOn($step, $user) : $user->hasPermission('approvals');
+    }
+
     public function purchaseReturns(): HasMany
     {
         return $this->hasMany(PurchaseReturn::class);

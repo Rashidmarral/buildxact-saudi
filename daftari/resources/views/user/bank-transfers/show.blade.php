@@ -18,6 +18,10 @@
         <span class="inline-block rounded-full bg-slate-100 text-slate-600 text-xs font-medium px-2.5 py-1">{{ \App\Support\PlatformFormat::date($transfer->date) }}</span>
         @if ($transfer->status === 'void')
             <span class="inline-block rounded-full bg-red-50 text-red-600 text-xs font-medium px-2.5 py-1">{{ __('Void') }}</span>
+        @elseif ($transfer->status === 'pending_approval')
+            <span class="inline-block rounded-full bg-amber-50 text-amber-700 text-xs font-medium px-2.5 py-1">{{ __('Awaiting approval') }}</span>
+        @elseif ($transfer->status === 'rejected')
+            <span class="inline-block rounded-full bg-red-50 text-red-600 text-xs font-medium px-2.5 py-1">{{ __('Rejected') }}</span>
         @else
             <span class="inline-block rounded-full bg-brand-50 text-brand-700 text-xs font-medium px-2.5 py-1">{{ __('Issued') }}</span>
         @endif
@@ -29,6 +33,18 @@
                 @csrf
                 <button type="submit" class="rounded-lg border border-red-200 text-red-600 px-4 py-2 text-sm font-semibold hover:bg-red-50">{{ __('Void') }}</button>
             </form>
+        @elseif ($transfer->status === 'pending_approval')
+            @php($approvalStep = app(\App\Services\ApprovalChainService::class)->currentStep($transfer))
+            @if ($approvalStep && app(\App\Services\ApprovalChainService::class)->canActOn($approvalStep, auth()->user()))
+                <form method="POST" action="{{ route('app.bank-transfers.approve', $transfer) }}" data-confirm="{{ __('Approve this transfer? Once the last approver signs off, the money moves.') }}">
+                    @csrf
+                    <button type="submit" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Approve') }}</button>
+                </form>
+                <form method="POST" action="{{ route('app.bank-transfers.reject', $transfer) }}" data-confirm="{{ __('Reject this transfer?') }}">
+                    @csrf
+                    <button type="submit" class="rounded-lg border border-red-200 text-red-600 px-4 py-2 text-sm font-semibold hover:bg-red-50">{{ __('Reject') }}</button>
+                </form>
+            @endif
         @else
             <form method="POST" action="{{ route('app.bank-transfers.destroy', $transfer) }}" data-confirm="{{ __('Permanently delete this transfer? This cannot be undone.') }}">
                 @csrf @method('DELETE')

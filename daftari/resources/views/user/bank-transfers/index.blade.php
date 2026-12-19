@@ -38,6 +38,10 @@
                         <td class="px-6 py-3">
                             @if ($transfer->status === 'void')
                                 <span class="inline-block rounded-full bg-red-50 text-red-600 text-xs font-medium px-2.5 py-1">{{ __('Void') }}</span>
+                            @elseif ($transfer->status === 'pending_approval')
+                                <span class="inline-block rounded-full bg-amber-50 text-amber-700 text-xs font-medium px-2.5 py-1">{{ __('Awaiting approval') }}</span>
+                            @elseif ($transfer->status === 'rejected')
+                                <span class="inline-block rounded-full bg-red-50 text-red-600 text-xs font-medium px-2.5 py-1">{{ __('Rejected') }}</span>
                             @else
                                 <span class="inline-block rounded-full bg-brand-50 text-brand-700 text-xs font-medium px-2.5 py-1">{{ __('Issued') }}</span>
                             @endif

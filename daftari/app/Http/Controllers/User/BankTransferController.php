@@ -10,7 +10,10 @@ use App\Models\AuditLog;
 use App\Models\BankAccount;
 use App\Models\BankTransfer;
 use App\Models\Project;
+use App\Models\User;
+use App\Notifications\GenericNotification;
 use App\Services\Accounting\LedgerPostingService;
+use App\Services\ApprovalChainService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -53,12 +56,30 @@ class BankTransferController extends Controller
     {
         $data = $this->validated($request);
 
-        $transfer = DB::transaction(function () use ($data, $ledger) {
-            $transfer = BankTransfer::create($data + ['created_by' => Auth::id(), 'status' => 'issued']);
-            $ledger->postBankTransfer($transfer);
+        // A configured approval chain for bank transfers parks the transfer
+        // unposted until every applicable step has signed off.
+        $chain = app(ApprovalChainService::class);
+        $steps = $chain->isConfigured('bank_transfer') ? $chain->applicableSteps('bank_transfer', (float) $data['amount']) : collect();
+        $needsApproval = $steps->isNotEmpty();
+
+        $transfer = DB::transaction(function () use ($data, $ledger, $needsApproval, $chain, $steps) {
+            $transfer = BankTransfer::create($data + ['created_by' => Auth::id(), 'status' => $needsApproval ? 'pending_approval' : 'issued']);
+
+            if ($needsApproval) {
+                $chain->start($transfer, $steps);
+            } else {
+                $ledger->postBankTransfer($transfer);
+            }
 
             return $transfer;
         });
+
+        if ($needsApproval) {
+            $this->notifyCurrentApprovers($transfer, $chain);
+            AuditLog::record('bank_transfer.create_pending', $transfer, __('Submitted transfer of :amount for approval', ['amount' => $transfer->amount]));
+
+            return redirect()->route('app.bank-transfers.show', $transfer)->with('status', __('This transfer needs approval — it has been submitted and will move the money only once approved.'));
+        }
 
         AuditLog::record('bank_transfer.create', $transfer, __('Recorded transfer of :amount from :from to :to', [
             'amount' => $transfer->amount, 'from' => $transfer->fromAccount->name, 'to' => $transfer->toAccount->name,
@@ -74,6 +95,10 @@ class BankTransferController extends Controller
      */
     public function edit(BankTransfer $bankTransfer)
     {
+        if (in_array($bankTransfer->status, ['pending_approval', 'rejected'], true)) {
+            return redirect()->route('app.bank-transfers.show', $bankTransfer)->with('status', __('A transfer awaiting approval (or rejected) cannot be edited.'));
+        }
+
         if ($bankTransfer->status === 'void') {
             return redirect()->route('app.bank-transfers.show', $bankTransfer)->with('status', __('A voided transfer cannot be edited — record a new one instead.'));
         }
@@ -91,6 +116,10 @@ class BankTransferController extends Controller
 
     public function update(Request $request, BankTransfer $bankTransfer, LedgerPostingService $ledger)
     {
+        if (in_array($bankTransfer->status, ['pending_approval', 'rejected'], true)) {
+            return back()->with('status', __('A transfer awaiting approval (or rejected) cannot be edited.'));
+        }
+
         if ($bankTransfer->status === 'void') {
             return back()->with('status', __('A voided transfer cannot be edited — record a new one instead.'));
         }
@@ -132,6 +161,10 @@ class BankTransferController extends Controller
             return back();
         }
 
+        if ($bankTransfer->status !== 'issued') {
+            return back()->with('status', __('Only an issued transfer can be voided — reject a transfer that is awaiting approval instead.'));
+        }
+
         DB::transaction(function () use ($bankTransfer, $ledger) {
             $bankTransfer->update(['status' => 'void']);
             // Frees the receipts so they can be banked again on a corrected deposit.
@@ -148,9 +181,89 @@ class BankTransferController extends Controller
         return back()->with('status', __('Transfer voided.'));
     }
 
+    public function approve(BankTransfer $bankTransfer, LedgerPostingService $ledger)
+    {
+        abort_unless($bankTransfer->status === 'pending_approval', 404);
+
+        $chain = app(ApprovalChainService::class);
+        $step = $chain->currentStep($bankTransfer);
+        abort_unless($step && $chain->canActOn($step, Auth::user()), 403);
+
+        // The person who entered a transfer cannot also release the money.
+        if ($bankTransfer->created_by === Auth::id() && ! Auth::user()->isOwner()) {
+            return back()->withErrors(['approve' => __('You entered this transfer — it must be approved by a different user.')]);
+        }
+
+        if (! $chain->approveStep($step, Auth::user())) {
+            $this->notifyCurrentApprovers($bankTransfer, $chain);
+            AuditLog::record('bank_transfer.approve_step', $bankTransfer, __('Approved step :n of transfer of :amount', ['n' => $step->step_number, 'amount' => $bankTransfer->amount]));
+
+            return back()->with('status', __('Approved — waiting on the next approver.'));
+        }
+
+        DB::transaction(function () use ($bankTransfer, $ledger) {
+            $bankTransfer->update(['status' => 'issued']);
+            $ledger->postBankTransfer($bankTransfer->fresh(['fromAccount', 'toAccount']));
+        });
+
+        AuditLog::record('bank_transfer.approve', $bankTransfer, __('Approved transfer of :amount from :from to :to', [
+            'amount' => $bankTransfer->amount, 'from' => $bankTransfer->fromAccount->name, 'to' => $bankTransfer->toAccount->name,
+        ]));
+
+        return back()->with('status', __('Transfer approved and recorded.'));
+    }
+
+    public function reject(Request $request, BankTransfer $bankTransfer)
+    {
+        abort_unless($bankTransfer->status === 'pending_approval', 404);
+
+        $chain = app(ApprovalChainService::class);
+        $step = $chain->currentStep($bankTransfer);
+        abort_unless($step && $chain->canActOn($step, Auth::user()), 403);
+
+        $data = $request->validate(['rejection_reason' => ['nullable', 'string', 'max:1000']]);
+
+        $chain->rejectCurrent($bankTransfer, Auth::user(), $data['rejection_reason'] ?? null);
+        $bankTransfer->update(['status' => 'rejected']);
+
+        AuditLog::record('bank_transfer.reject', $bankTransfer, __('Rejected transfer of :amount', ['amount' => $bankTransfer->amount]).($data['rejection_reason'] ?? null ? ' — '.$data['rejection_reason'] : ''));
+
+        if ($bankTransfer->created_by) {
+            User::find($bankTransfer->created_by)?->notify(new GenericNotification(
+                category: 'approvals',
+                title: __('Bank transfer rejected'),
+                body: __('Your transfer of :amount was rejected.', ['amount' => number_format((float) $bankTransfer->amount, 2)]),
+                url: route('app.bank-transfers.show', $bankTransfer),
+                icon: 'banks',
+            ));
+        }
+
+        return back()->with('status', __('Transfer rejected.'));
+    }
+
+    private function notifyCurrentApprovers(BankTransfer $transfer, ApprovalChainService $chain): void
+    {
+        $step = $chain->currentStep($transfer);
+
+        if (! $step) {
+            return;
+        }
+
+        $chain->notifyStepApprovers($step, fn (User $user) => $user->notify(new GenericNotification(
+            category: 'approvals',
+            title: __('Bank transfer awaiting your approval'),
+            body: __(':amount :currency — :from to :to', [
+                'amount' => number_format((float) $transfer->amount, 2), 'currency' => $transfer->company->currency,
+                'from' => $transfer->fromAccount->name, 'to' => $transfer->toAccount->name,
+            ]),
+            url: route('app.bank-transfers.show', $transfer),
+            icon: 'banks',
+        )));
+    }
+
     public function destroy(BankTransfer $bankTransfer)
     {
-        if ($bankTransfer->status !== 'void') {
+        if (! in_array($bankTransfer->status, ['void', 'rejected'], true)) {
             return back()->with('status', __('Void this transfer first so its ledger entry is safely reversed, then delete it.'));
         }
 
