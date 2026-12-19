@@ -441,7 +441,9 @@ class ZatcaXmlGenerator
         // previously did) is itself an XSD schema violation, on top of the
         // reason not actually being recognised where ZATCA expects it.
         $paymentMeans = $doc->createElement('cac:PaymentMeans');
-        $this->append($doc, $paymentMeans, 'cbc:PaymentMeansCode', '1');
+        $this->append($doc, $paymentMeans, 'cbc:PaymentMeansCode', \App\Support\Zatca\PaymentMeansCode::forMethod(
+            $creditNote->invoice?->invoicePayments()->latest('id')->value('method')
+        ));
         $this->append($doc, $paymentMeans, 'cbc:InstructionNote', $creditNote->reason ?: 'Sales return / correction');
         $root->appendChild($paymentMeans);
 
@@ -575,7 +577,9 @@ class ZatcaXmlGenerator
 
         // KSA-10 "Reason for issuing a Credit/Debit Note" (BR-KSA-17).
         $paymentMeans = $doc->createElement('cac:PaymentMeans');
-        $this->append($doc, $paymentMeans, 'cbc:PaymentMeansCode', '1');
+        $this->append($doc, $paymentMeans, 'cbc:PaymentMeansCode', \App\Support\Zatca\PaymentMeansCode::forMethod(
+            $debitNote->invoice?->invoicePayments()->latest('id')->value('method')
+        ));
         $this->append($doc, $paymentMeans, 'cbc:InstructionNote', $debitNote->reason ?: 'Additional charge / correction');
         $root->appendChild($paymentMeans);
 
