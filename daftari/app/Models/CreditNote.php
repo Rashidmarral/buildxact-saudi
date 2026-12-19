@@ -87,7 +87,7 @@ class CreditNote extends Model
     {
         $items = $this->items;
 
-        $this->subtotal = $items->sum(fn ($item) => $item->quantity * $item->unit_price);
+        $this->subtotal = $items->sum(fn ($item) => round($item->quantity * $item->unit_price, 2));
         $this->vat_total = $items->sum('vat_amount');
         $this->total = $this->subtotal + $this->vat_total;
 

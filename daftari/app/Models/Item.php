@@ -116,6 +116,10 @@ class Item extends Model
         'BG' => 'Bag',
         'TNE' => 'Tonne',
         'CA' => 'Can',
+        'DZN' => 'Dozen',
+        'E48' => 'Service unit',
+        'SET' => 'Set',
+        'PR' => 'Pair',
     ];
 
     protected $fillable = [

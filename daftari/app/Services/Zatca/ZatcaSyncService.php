@@ -1255,8 +1255,14 @@ class ZatcaSyncService
         $publicKey = $this->certificates->publicKeyBytes($certificateBase64);
         $certificateSignature = $this->certificates->certificateSignature($certificateBase64);
 
+        // QR tag 1 must be the same seller name the XML carries in
+        // AccountingSupplierParty (ZatcaXmlGenerator uses name_ar ?: name),
+        // otherwise a reported (B2C) invoice, whose own QR is never replaced
+        // by ZATCA's, ships a QR that disagrees with its signed XML.
+        $sellerName = $company->name_ar ?: $company->name;
+
         $qrTlv = ZatcaQrGenerator::buildTlvPayloadPhase2(
-            $company->name,
+            $sellerName,
             (string) $company->vat_number,
             $issueDate,
             $total,
@@ -1274,7 +1280,7 @@ class ZatcaSyncService
         $signedXml = $this->signer->sign($company, $unsignedXml, $invoiceHash, $certificateBase64, $qrTlv, $signature);
 
         $qrPng = ZatcaQrGenerator::generatePhase2(
-            $company->name,
+            $sellerName,
             (string) $company->vat_number,
             $issueDate,
             $total,

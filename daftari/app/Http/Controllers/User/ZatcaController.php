@@ -113,6 +113,7 @@ class ZatcaController extends Controller
             'pendingDebitNoteCount' => $pendingDebitNotesList->count(),
             'environments' => ZatcaApiClient::BASE_URLS,
             'readiness' => $company->zatcaReadinessChecklist(),
+            'goLive' => app(\App\Services\Zatca\ZatcaReadinessService::class)->check($company),
             'certificateExpiry' => $this->certificateExpiry($company),
         ]);
     }

@@ -596,7 +596,7 @@ class Invoice extends Model
     {
         $items = $this->items;
 
-        $this->subtotal = $items->sum(fn ($item) => $item->quantity * $item->unit_price);
+        $this->subtotal = $items->sum(fn ($item) => round($item->quantity * $item->unit_price, 2));
         $this->discount_total = $this->computeDiscountTotal($this->subtotal);
         $this->vat_total = $this->discountedVatTotal($this->subtotal, $items->sum('vat_amount'), $this->discount_total);
         $this->total = $this->subtotal - $this->discount_total + $this->vat_total;

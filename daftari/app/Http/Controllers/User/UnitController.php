@@ -62,7 +62,7 @@ class UnitController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'name_ar' => ['nullable', 'string', 'max:255'],
             'symbol' => ['nullable', 'string', 'max:10'],
-            'code' => ['nullable', 'string', 'max:10'],
+            'code' => ['nullable', 'string', 'max:10', \Illuminate\Validation\Rule::in(\App\Support\Zatca\UnitCode::allowed())],
         ]);
     }
 }

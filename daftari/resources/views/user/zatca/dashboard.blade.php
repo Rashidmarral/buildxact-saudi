@@ -184,6 +184,34 @@
             </div>
         @endif
 
+        @if (! empty($goLive))
+            @php
+                $goLiveIssues = collect($goLive)->where('status', '!=', 'ok');
+            @endphp
+            <details class="bg-white rounded-xl border {{ $goLiveIssues->isEmpty() ? 'border-emerald-100' : 'border-amber-200' }} p-6" @if ($goLiveIssues->isNotEmpty()) open @endif>
+                <summary class="flex flex-wrap items-center justify-between gap-3 cursor-pointer">
+                    <span class="font-semibold text-slate-900">{{ __('Go-live data check') }}</span>
+                    <span class="text-xs font-semibold {{ $goLiveIssues->isEmpty() ? 'text-emerald-600' : 'text-amber-600' }}">
+                        {{ $goLiveIssues->isEmpty() ? __('All checks passed') : trans_choice(':n item needs attention|:n items need attention', $goLiveIssues->count(), ['n' => $goLiveIssues->count()]) }}
+                    </span>
+                </summary>
+                <p class="text-xs text-slate-500 mt-2 mb-4">{{ __('Checks your settings and master data for anything ZATCA would reject, before the first real invoice.') }}</p>
+                <ul class="space-y-2">
+                    @foreach ($goLive as $check)
+                        <li class="flex items-start gap-2 text-sm">
+                            <span class="mt-0.5 shrink-0 {{ $check['status'] === 'ok' ? 'text-emerald-600' : ($check['status'] === 'fail' ? 'text-red-600' : 'text-amber-600') }}">
+                                @include('partials.icon', ['name' => $check['status'] === 'ok' ? 'check-circle' : 'clock', 'class' => 'h-4 w-4'])
+                            </span>
+                            <span>
+                                <span class="font-medium text-slate-800">{{ $check['title'] }}</span>
+                                <span class="block text-xs text-slate-500">{{ $check['detail'] }}</span>
+                            </span>
+                        </li>
+                    @endforeach
+                </ul>
+            </details>
+        @endif
+
         <div class="bg-white rounded-xl border border-slate-100 p-6">
             <h3 class="font-semibold text-slate-900 mb-1">{{ __('Onboarding steps') }}</h3>
             <p class="text-xs text-slate-500 mb-4">{{ __('Each ZATCA environment (Developer, Simulation, Production) has its own credentials — switch between them in Settings any time without losing progress on the one you switch away from.') }}</p>

@@ -141,11 +141,11 @@ class ZatcaXmlGenerator
         // Always present (even at 0.00 with no header discount) — confirmed
         // against a real ZATCA-cleared invoice, which carries this element
         // unconditionally rather than only when a discount applies.
-        foreach ($this->documentAllowanceCharges($doc, (float) $invoice->discount_total, $invoice->items, fn ($item) => $item->quantity * $item->unit_price, $docCurrency) as $allowanceEl) {
+        foreach ($this->documentAllowanceCharges($doc, (float) $invoice->discount_total, $invoice->items, fn ($item) => round($item->quantity * $item->unit_price, 2), $docCurrency) as $allowanceEl) {
             $root->appendChild($allowanceEl);
         }
 
-        $this->appendDualTaxTotal($doc, $root, (float) $invoice->vat_total, $invoice->items, fn ($item) => $item->quantity * $item->unit_price, (float) $invoice->discount_total);
+        $this->appendDualTaxTotal($doc, $root, (float) $invoice->vat_total, $invoice->items, fn ($item) => round($item->quantity * $item->unit_price, 2), (float) $invoice->discount_total);
 
         // ZATCA's PrepaidAmount (BT-113) is narrower than "the client has
         // already paid us something" — per the spec's own section 9.5, it
@@ -176,8 +176,8 @@ class ZatcaXmlGenerator
             $line = $doc->createElement('cac:InvoiceLine');
             $this->append($doc, $line, 'cbc:ID', (string) ($index + 1));
             $qty = $this->append($doc, $line, 'cbc:InvoicedQuantity', number_format((float) $item->quantity, 2, '.', ''));
-            $qty->setAttribute('unitCode', $item->unit?->code ?: ($item->item?->unit_code ?: 'PCE'));
-            $lineNet = $item->quantity * $item->unit_price;
+            $qty->setAttribute('unitCode', \App\Support\Zatca\UnitCode::normalize($item->unit?->code ?: ($item->item?->unit_code ?: 'PCE')));
+            $lineNet = round($item->quantity * $item->unit_price, 2);
             $this->appendAmount($doc, $line, 'cbc:LineExtensionAmount', $lineNet, $docCurrency);
 
             // KSA-11 (line VAT amount) and KSA-12 (line amount with VAT,
@@ -304,7 +304,7 @@ class ZatcaXmlGenerator
 
         $root->appendChild($this->documentAllowanceCharge($doc, 0.0, [$pseudoLine], $docCurrency));
 
-        $this->appendDualTaxTotal($doc, $root, (float) $prepayment->vat_amount, [$pseudoLine], fn ($line) => $line->quantity * $line->unit_price);
+        $this->appendDualTaxTotal($doc, $root, (float) $prepayment->vat_amount, [$pseudoLine], fn ($line) => round($line->quantity * $line->unit_price, 2));
 
         $monetaryTotal = $doc->createElement('cac:LegalMonetaryTotal');
         $this->appendAmount($doc, $monetaryTotal, 'cbc:LineExtensionAmount', (float) $prepayment->amount, $docCurrency);
@@ -440,7 +440,7 @@ class ZatcaXmlGenerator
         $this->append($doc, $paymentMeans, 'cbc:InstructionNote', $creditNote->reason ?: 'Sales return / correction');
         $root->appendChild($paymentMeans);
 
-        $this->appendDualTaxTotal($doc, $root, (float) $creditNote->vat_total, $creditNote->items, fn ($item) => $item->quantity * $item->unit_price);
+        $this->appendDualTaxTotal($doc, $root, (float) $creditNote->vat_total, $creditNote->items, fn ($item) => round($item->quantity * $item->unit_price, 2));
 
         $docCurrency = $creditNote->currency ?: 'SAR';
 
@@ -457,8 +457,8 @@ class ZatcaXmlGenerator
             $line = $doc->createElement('cac:InvoiceLine');
             $this->append($doc, $line, 'cbc:ID', (string) ($index + 1));
             $qty = $this->append($doc, $line, 'cbc:InvoicedQuantity', number_format((float) $item->quantity, 2, '.', ''));
-            $qty->setAttribute('unitCode', $item->unit?->code ?: ($item->invoiceItem?->item?->unit_code ?: 'PCE'));
-            $lineNet = $item->quantity * $item->unit_price;
+            $qty->setAttribute('unitCode', \App\Support\Zatca\UnitCode::normalize($item->unit?->code ?: ($item->invoiceItem?->item?->unit_code ?: 'PCE')));
+            $lineNet = round($item->quantity * $item->unit_price, 2);
             $this->appendAmount($doc, $line, 'cbc:LineExtensionAmount', $lineNet, $docCurrency);
 
             $lineTax = $doc->createElement('cac:TaxTotal');
@@ -574,7 +574,7 @@ class ZatcaXmlGenerator
         $this->append($doc, $paymentMeans, 'cbc:InstructionNote', $debitNote->reason ?: 'Additional charge / correction');
         $root->appendChild($paymentMeans);
 
-        $this->appendDualTaxTotal($doc, $root, (float) $debitNote->vat_total, $debitNote->items, fn ($item) => $item->quantity * $item->unit_price);
+        $this->appendDualTaxTotal($doc, $root, (float) $debitNote->vat_total, $debitNote->items, fn ($item) => round($item->quantity * $item->unit_price, 2));
 
         $docCurrency = $debitNote->currency ?: 'SAR';
 
@@ -591,8 +591,8 @@ class ZatcaXmlGenerator
             $line = $doc->createElement('cac:InvoiceLine');
             $this->append($doc, $line, 'cbc:ID', (string) ($index + 1));
             $qty = $this->append($doc, $line, 'cbc:InvoicedQuantity', number_format((float) $item->quantity, 2, '.', ''));
-            $qty->setAttribute('unitCode', $item->unit?->code ?: 'PCE');
-            $lineNet = $item->quantity * $item->unit_price;
+            $qty->setAttribute('unitCode', \App\Support\Zatca\UnitCode::normalize($item->unit?->code));
+            $lineNet = round($item->quantity * $item->unit_price, 2);
             $this->appendAmount($doc, $line, 'cbc:LineExtensionAmount', $lineNet, $docCurrency);
 
             $lineTax = $doc->createElement('cac:TaxTotal');

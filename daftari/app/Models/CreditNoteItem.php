@@ -36,7 +36,7 @@ class CreditNoteItem extends Model
 
     public function recalculate(): void
     {
-        $lineSubtotal = $this->quantity * $this->unit_price;
+        $lineSubtotal = round($this->quantity * $this->unit_price, 2);
         $companyId = $this->creditNote?->company_id;
         $this->vat_amount = Money::roundForCompany($lineSubtotal * ($this->vat_rate / 100), 2, $companyId);
         $this->line_total = Money::roundForCompany($lineSubtotal + $this->vat_amount, 2, $companyId);
