@@ -132,8 +132,13 @@ class ZatcaXmlGenerator
         $this->append($doc, $delivery, 'cbc:ActualDeliveryDate', $invoice->issue_date->format('Y-m-d'));
         $root->appendChild($delivery);
 
+        // BT-81 reflects how the invoice was paid at the moment it is signed
+        // (the signed XML can't change afterwards). No payment on record yet
+        // keeps the neutral "1".
         $paymentMeans = $doc->createElement('cac:PaymentMeans');
-        $this->append($doc, $paymentMeans, 'cbc:PaymentMeansCode', '1');
+        $this->append($doc, $paymentMeans, 'cbc:PaymentMeansCode', \App\Support\Zatca\PaymentMeansCode::forMethod(
+            $invoice->invoicePayments()->latest('id')->value('method')
+        ));
         $root->appendChild($paymentMeans);
 
         $docCurrency = $invoice->currency ?: 'SAR';
