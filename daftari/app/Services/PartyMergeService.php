@@ -33,7 +33,7 @@ class PartyMergeService
         ['repair_jobs', 'client_id'], ['loyalty_cards', 'client_id'], ['machinery_rental_contracts', 'client_id'], ['company_letters', 'client_id'],
         ['pos_sales', 'client_id'], ['collection_notes', 'client_id'], ['prepayment_invoices', 'client_id'], ['delivery_notes', 'client_id'],
         ['advance_credits', 'client_id'], ['payment_vouchers', 'client_id'], ['receipt_vouchers', 'client_id'], ['projects', 'client_id'],
-        ['quotations', 'client_id'], ['sales_orders', 'client_id'], ['invoices', 'client_id'], ['contracts', 'client_id'],
+        ['quotations', 'client_id'], ['sales_orders', 'client_id'], ['invoices', 'client_id'], ['contracts', 'client_id'], ['contra_settlements', 'client_id'],
     ];
 
     /** Rows that belong to the duplicate alone and are dropped with it. */
@@ -43,7 +43,7 @@ class PartyMergeService
         ['customs_declarations', 'supplier_id'], ['purchase_returns', 'supplier_id'], ['purchase_orders', 'supplier_id'], ['machinery_hire_in_contracts', 'supplier_id'],
         ['company_letters', 'supplier_id'], ['bills', 'supplier_id'], ['payment_vouchers', 'supplier_id'], ['receipt_vouchers', 'supplier_id'],
         ['subcontractor_deductions', 'supplier_id'], ['subcontracts', 'supplier_id'], ['recurring_bills', 'supplier_id'], ['supplier_ratings', 'supplier_id'],
-        ['goods_receipts', 'supplier_id'], ['supplier_contacts', 'supplier_id'], ['recurring_payment_vouchers', 'supplier_id'], ['contracts', 'supplier_id'],
+        ['goods_receipts', 'supplier_id'], ['supplier_contacts', 'supplier_id'], ['recurring_payment_vouchers', 'supplier_id'], ['contracts', 'supplier_id'], ['contra_settlements', 'supplier_id'],
         ['rfq_suppliers', 'supplier_id'], ['rfqs', 'awarded_supplier_id'],
     ];
 
