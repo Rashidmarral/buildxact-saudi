@@ -21,7 +21,7 @@
         <div><label class="block text-sm font-medium text-slate-700">{{ __('Price to change') }}</label>
             <select name="field" class="{{ $input }}">
                 <option value="unit_price" @selected($r('field', 'unit_price') === 'unit_price')>{{ __('Selling price') }}</option>
-                <option value="purchase_price" @selected($r('field', 'unit_price') === 'purchase_price')>{{ __('Purchase price (cost)') }}</option>
+                @if (auth()->user()->canViewCosts())<option value="purchase_price" @selected($r('field', 'unit_price') === 'purchase_price')>{{ __('Purchase price (cost)') }}</option>@endif
             </select></div>
         <div><label class="block text-sm font-medium text-slate-700">{{ __('How') }}</label>
             <select name="mode" class="{{ $input }}">

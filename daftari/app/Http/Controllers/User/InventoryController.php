@@ -10,6 +10,7 @@ use App\Models\InvoiceItem;
 use App\Models\Item;
 use App\Models\ItemStock;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class InventoryController extends Controller
 {
@@ -61,7 +62,7 @@ class InventoryController extends Controller
                 $rows->map(fn ($r) => [$r['item']->name, $r['item']->sku, $r['warehouse']?->name, $r['qty'], abs($r['qty']), $r['value']]));
         }
 
-        return view('user.inventory.negative-stock', ['rows' => $rows, 'totalValue' => $rows->sum('value')]);
+        return view('user.inventory.negative-stock', ['rows' => $rows, 'totalValue' => $rows->sum('value'), 'showCost' => Auth::user()->canViewCosts()]);
     }
 
     /**
@@ -108,7 +109,7 @@ class InventoryController extends Controller
             ->filter(fn ($r) => $r['is_slow'])
             ->sortByDesc('value')->values();
 
-        return view('user.inventory.slow-moving', ['rows' => $rows, 'days' => $days, 'totalValue' => $rows->sum('value')]);
+        return view('user.inventory.slow-moving', ['rows' => $rows, 'days' => $days, 'totalValue' => $rows->sum('value'), 'showCost' => Auth::user()->canViewCosts()]);
     }
 
     public function takeSnapshot(\App\Services\Inventory\InventorySnapshotService $snapshots)
@@ -121,6 +122,8 @@ class InventoryController extends Controller
 
     public function valuation(Request $request, \App\Services\Inventory\InventorySnapshotService $snapshots)
     {
+        abort_unless(Auth::user()->canViewCosts(), 403);
+
         if ($request->filled('as_of')) {
             return $this->valuationAsOf($request, $snapshots);
         }
@@ -179,6 +182,8 @@ class InventoryController extends Controller
      */
     public function profitability(Request $request)
     {
+        abort_unless(Auth::user()->canViewCosts(), 403);
+
         $period = $this->resolvePeriod($request);
 
         $rows = InvoiceItem::with('item')

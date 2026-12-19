@@ -31,6 +31,8 @@ class InventoryAbcController extends Controller
             'months' => ['nullable', 'in:3,6,12,24'],
         ]);
         $basis = $data['basis'] ?? 'sales';
+        // Stock value is quantity x purchase price, so it needs cost access.
+        abort_if($basis === 'stock' && ! Auth::user()->canViewCosts(), 403);
         $months = (int) ($data['months'] ?? 12);
 
         $values = $basis === 'sales' ? $this->salesValues($months) : $this->stockValues();

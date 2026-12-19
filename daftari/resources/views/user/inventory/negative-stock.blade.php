@@ -24,7 +24,7 @@
                     <th class="px-6 py-3 font-medium text-start">{{ __('Warehouse') }}</th>
                     <th class="px-6 py-3 font-medium text-end">{{ __('Quantity') }}</th>
                     <th class="px-6 py-3 font-medium text-end">{{ __('To bring back to zero') }}</th>
-                    <th class="px-6 py-3 font-medium text-end">{{ __('Value at cost') }}</th>
+                    @if ($showCost)<th class="px-6 py-3 font-medium text-end">{{ __('Value at cost') }}</th>@endif
                 </tr>
             </thead>
             <tbody>
@@ -35,7 +35,7 @@
                         <td class="px-6 py-3 text-slate-500">{{ $r['warehouse']?->name ?? '—' }}</td>
                         <td class="px-6 py-3 text-end font-semibold text-red-600">{{ rtrim(rtrim(number_format($r['qty'], 2), '0'), '.') }}</td>
                         <td class="px-6 py-3 text-end">{{ rtrim(rtrim(number_format(abs($r['qty']), 2), '0'), '.') }}</td>
-                        <td class="px-6 py-3 text-end">{{ \App\Support\Money::format($r['value']) }}</td>
+                        @if ($showCost)<td class="px-6 py-3 text-end">{{ \App\Support\Money::format($r['value']) }}</td>@endif
                     </tr>
                 @endforeach
             </tbody>

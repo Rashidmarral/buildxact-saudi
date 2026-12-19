@@ -51,6 +51,7 @@ class Permissions
             'subcontractor_payments' => __('Subcontractor Payments'),
             'ai_document_drafting' => __('AI Document Drafting'),
             'ai_chat' => __('AI Chat Assistant'),
+            'view_costs' => __('View cost prices & margins'),
         ];
     }
 
@@ -74,7 +75,7 @@ class Permissions
             // of which can knock out live e-invoicing. A bookkeeping role
             // has no routine need to touch that, same reasoning that
             // already keeps 'settings'/'members_roles' out of this preset.
-            'accountant' => ['dashboard', 'clients', 'items', 'invoices', 'quotations', 'expenses', 'income', 'purchases', 'cash_banks', 'projects', 'project_cash_flow', 'machinery_equipment', 'client_statements', 'subcontractor_payments', 'reports', 'audit', 'accounting', 'approvals', 'support', 'letters', 'ai_document_drafting', 'ai_chat'],
+            'accountant' => ['view_costs', 'dashboard', 'clients', 'items', 'invoices', 'quotations', 'expenses', 'income', 'purchases', 'cash_banks', 'projects', 'project_cash_flow', 'machinery_equipment', 'client_statements', 'subcontractor_payments', 'reports', 'audit', 'accounting', 'approvals', 'support', 'letters', 'ai_document_drafting', 'ai_chat'],
             'sales' => ['dashboard', 'clients', 'items', 'invoices', 'quotations', 'salespersons', 'projects', 'reports', 'support', 'letters'],
             'member' => ['dashboard', 'reports', 'support'],
         ];

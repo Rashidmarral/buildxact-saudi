@@ -9,7 +9,7 @@
     <label class="text-sm text-slate-600">{{ __('Rank items by') }}
         <select name="basis" onchange="this.form.submit()" class="ms-1 rounded-lg border border-slate-200 text-sm">
             <option value="sales" @selected($basis === 'sales')>{{ __('Sales value') }}</option>
-            <option value="stock" @selected($basis === 'stock')>{{ __('Stock value today') }}</option>
+            @if (auth()->user()->canViewCosts())<option value="stock" @selected($basis === 'stock')>{{ __('Stock value today') }}</option>@endif
         </select>
     </label>
     @if ($basis === 'sales')

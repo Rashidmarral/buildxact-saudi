@@ -167,6 +167,22 @@ class User extends Authenticatable implements MustVerifyEmailContract
         return $key === 'approvals' && $this->activeDelegators()->contains(fn (User $d) => $d->holdsPermission('approvals'));
     }
 
+    /**
+     * Cost prices and margins. Open to everyone unless the company switched
+     * "restrict cost visibility" on; then only the owner, the system Admin
+     * role (which predates this permission, so it can't carry the key) and
+     * roles granted 'view_costs' see them.
+     */
+    public function canViewCosts(): bool
+    {
+        if ($this->isSuperAdmin() || $this->isOwner() || ! $this->company?->restrict_cost_visibility) {
+            return true;
+        }
+
+        return $this->holdsPermission('view_costs')
+            || $this->roles->contains(fn (Role $role) => $role->is_system && $role->slug === 'admin');
+    }
+
     /** The permission through the user's own roles only — never through a delegation. */
     public function holdsPermission(string $key): bool
     {

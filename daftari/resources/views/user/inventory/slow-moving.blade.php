@@ -24,7 +24,7 @@
                     <th class="px-6 py-3 font-medium text-start">{{ __('Item') }}</th>
                     <th class="px-6 py-3 font-medium text-start">{{ __('SKU') }}</th>
                     <th class="px-6 py-3 font-medium text-end">{{ __('Qty on hand') }}</th>
-                    <th class="px-6 py-3 font-medium text-end">{{ __('Value at cost') }}</th>
+                    @if ($showCost)<th class="px-6 py-3 font-medium text-end">{{ __('Value at cost') }}</th>@endif
                     <th class="px-6 py-3 font-medium text-start">{{ __('Last sold') }}</th>
                     <th class="px-6 py-3 font-medium text-end">{{ __('Days since') }}</th>
                 </tr>
@@ -35,7 +35,7 @@
                         <td class="px-6 py-3 font-medium text-slate-800">{{ $r['item']->name }}</td>
                         <td class="px-6 py-3 text-slate-500">{{ $r['item']->sku ?: '—' }}</td>
                         <td class="px-6 py-3 text-end">{{ rtrim(rtrim(number_format($r['qty'], 2), '0'), '.') }}</td>
-                        <td class="px-6 py-3 text-end">{{ \App\Support\Money::format($r['value']) }}</td>
+                        @if ($showCost)<td class="px-6 py-3 text-end">{{ \App\Support\Money::format($r['value']) }}</td>@endif
                         <td class="px-6 py-3 text-slate-500">{{ $r['last_sold']?->format('Y-m-d') ?? __('Never sold') }}</td>
                         <td class="px-6 py-3 text-end">{{ $r['days'] ?? '—' }}</td>
                     </tr>

@@ -147,6 +147,12 @@ class ItemController extends Controller
 
     private const PRICE_FIELDS = ['unit_price', 'purchase_price'];
 
+    /** Price fields this user may change — cost is off limits when cost visibility is restricted. */
+    private function priceFields(): array
+    {
+        return Auth::user()->canViewCosts() ? self::PRICE_FIELDS : ['unit_price'];
+    }
+
     private const PRICE_MODES = ['increase_percent', 'decrease_percent', 'add_amount', 'subtract_amount', 'set_to'];
 
     /**
@@ -165,7 +171,7 @@ class ItemController extends Controller
         }
 
         $rule = $request->validate([
-            'field' => ['required', Rule::in(self::PRICE_FIELDS)],
+            'field' => ['required', Rule::in($this->priceFields())],
             'mode' => ['required', Rule::in(self::PRICE_MODES)],
             'value' => ['required', 'numeric', 'min:0', 'max:999999'],
             'rounding' => ['required', Rule::in(['none', 'half', 'whole'])],
@@ -557,9 +563,11 @@ class ItemController extends Controller
         $itemLimit = $limitService->limit($company, 'products');
         $maxRows = $itemLimit !== null ? max(0, $itemLimit - $limitService->usage($company, 'products')) : null;
 
+        $canSeeCost = Auth::user()->canViewCosts();
+
         $result = $this->runRowImport(
             $rows,
-            function (array $row) use ($companyId) {
+            function (array $row) use ($companyId, $canSeeCost) {
                 return Validator::make([
                     'name' => $row['name'] ?: null,
                     'item_type' => strtolower($row['item_type'] ?? '') === 'service' ? 'service' : 'physical',
@@ -567,7 +575,7 @@ class ItemController extends Controller
                     'barcode' => $row['barcode'] ?: null,
                     'category' => Item::canonicalCategory($row['category'] ?: null),
                     'unit_price' => $row['unit_price'] ?: null,
-                    'purchase_price' => $row['purchase_price'] ?: null,
+                    'purchase_price' => $canSeeCost ? ($row['purchase_price'] ?: null) : null,
                     'vat_rate' => $row['vat_rate'] !== '' ? $row['vat_rate'] : TaxRate::defaultRate($companyId),
                 ], [
                     'name' => ['required', 'string', 'max:255'],
@@ -683,6 +691,12 @@ class ItemController extends Controller
         ]);
 
         unset($data['image']);
+
+        // Without cost access the purchase price is neither shown nor writable;
+        // an edit keeps the stored value because the key is simply absent.
+        if (! Auth::user()->canViewCosts()) {
+            unset($data['purchase_price']);
+        }
 
         $data['category'] = Item::canonicalCategory($data['category'] ?? null);
 

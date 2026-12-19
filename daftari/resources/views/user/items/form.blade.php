@@ -68,10 +68,12 @@
             <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Sale price') }}</label>
             <input type="number" step="0.01" min="0" name="unit_price" value="{{ old('unit_price', $item->unit_price) }}" required class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
         </div>
+        @if (auth()->user()->canViewCosts())
         <div>
             <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Purchase price') }}</label>
             <input type="number" step="0.01" min="0" name="purchase_price" value="{{ old('purchase_price', $item->purchase_price) }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
         </div>
+        @endif
 
         <div class="sm:col-span-2">
             <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Base unit') }}</label>
