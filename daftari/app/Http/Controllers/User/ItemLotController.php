@@ -35,6 +35,9 @@ class ItemLotController extends Controller
         $lots = ItemLot::with('item', 'warehouse')
             ->when($request->filled('item_id'), fn ($q) => $q->where('item_id', $request->query('item_id')))
             ->where('quantity', '>', 0)
+            // "Expiring" = already expired or due within 30 days; "expired" = past only.
+            ->when($request->query('expiry') === 'expiring', fn ($q) => $q->whereNotNull('expiry_date')->where('expiry_date', '<=', now()->addDays(30)->toDateString()))
+            ->when($request->query('expiry') === 'expired', fn ($q) => $q->whereNotNull('expiry_date')->where('expiry_date', '<', now()->toDateString()))
             ->orderBy('expiry_date')
             ->orderByDesc('id')
             ->paginate($this->resolvePerPage($request))
@@ -45,6 +48,7 @@ class ItemLotController extends Controller
             'items' => Item::where('company_id', $companyId)->whereIn('tracking_type', ['lot', 'serial'])->orderBy('name')->get(),
             'warehouses' => Warehouse::where('company_id', $companyId)->orderBy('name')->get(),
             'selectedItemId' => $request->integer('item_id'),
+            'expiryFilter' => in_array($request->query('expiry'), ['expiring', 'expired'], true) ? $request->query('expiry') : '',
         ]);
     }
 

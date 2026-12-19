@@ -56,6 +56,7 @@ Schedule::command('fx:send-revaluation-reminders')->monthlyOn(1, '04:30')->witho
 Schedule::command('inventory:check-low-stock')->dailyAt('07:00')->withoutOverlapping();
 Schedule::command('bank:check-low-balances')->dailyAt('07:10')->withoutOverlapping();
 Schedule::command('machinery:send-expiry-reminders')->dailyAt('07:15')->withoutOverlapping();
+Schedule::command('lots:send-expiry-reminders')->dailyAt('07:20')->withoutOverlapping();
 Schedule::command('company-documents:send-expiry-reminders')->dailyAt('07:20')->withoutOverlapping();
 Schedule::command('audit:detect-anomalies')->dailyAt('07:30')->withoutOverlapping();
 Schedule::command('backup:run')->dailyAt('03:00')->withoutOverlapping();

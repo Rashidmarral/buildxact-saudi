@@ -20,13 +20,14 @@ class ItemLot extends Model
 
     protected $fillable = [
         'company_id', 'item_id', 'warehouse_id', 'lot_number', 'serial_number',
-        'expiry_date', 'quantity', 'received_by', 'notes',
+        'expiry_date', 'expiry_reminded_for', 'quantity', 'received_by', 'notes',
     ];
 
     protected function casts(): array
     {
         return [
             'expiry_date' => 'date',
+            'expiry_reminded_for' => 'date',
             'quantity' => 'decimal:2',
         ];
     }

@@ -31,6 +31,11 @@
             <option value="{{ $item->id }}" @selected($selectedItemId === $item->id)>{{ $item->display_name }}</option>
         @endforeach
     </select>
+    <select name="expiry" onchange="this.form.submit()" class="rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
+        <option value="">{{ __('All expiry dates') }}</option>
+        <option value="expiring" @selected($expiryFilter === 'expiring')>{{ __('Expiring within 30 days') }}</option>
+        <option value="expired" @selected($expiryFilter === 'expired')>{{ __('Already expired') }}</option>
+    </select>
 </form>
 
 <x-list-toolbar>
