@@ -16,7 +16,7 @@ class RecurringInvoice extends Model
     protected $fillable = [
         'company_id', 'client_id', 'branch_id', 'salesperson_id', 'project_id', 'bank_account_id', 'created_by',
         'title', 'type', 'frequency', 'due_days', 'start_date', 'next_run_date', 'end_date', 'status',
-        'discount_total', 'discount_type', 'discount_value', 'retention_rate', 'notes', 'customer_po', 'last_generated_at', 'generated_count', 'auto_issue', 'auto_email', 'last_auto_issue_note',
+        'discount_total', 'discount_type', 'discount_value', 'retention_rate', 'notes', 'customer_po', 'last_generated_at', 'generated_count', 'auto_issue', 'auto_email', 'last_auto_issue_note', 'uplift_percent', 'uplift_every_months', 'last_uplift_at',
     ];
 
     protected function casts(): array
@@ -25,6 +25,8 @@ class RecurringInvoice extends Model
             'start_date' => 'date',
             'next_run_date' => 'date',
             'end_date' => 'date',
+            'last_uplift_at' => 'date',
+            'uplift_percent' => 'decimal:2',
             'last_generated_at' => 'datetime',
             'auto_issue' => 'boolean',
             'auto_email' => 'boolean',
@@ -95,10 +97,54 @@ class RecurringInvoice extends Model
      * this recurrence to its next run date (or marks it completed once
      * that would fall past end_date).
      */
+    /**
+     * Applies the contract price increase when its anniversary has arrived:
+     * the template lines are repriced for good (so every later invoice starts
+     * from the new prices) and the anniversary is recorded. One step per call,
+     * even if several periods were missed. A fixed line discount is scaled with
+     * the price so list - discount still equals the charged price.
+     */
+    public function applyUpliftIfDue(): bool
+    {
+        $percent = (float) $this->uplift_percent;
+        $months = (int) $this->uplift_every_months;
+
+        if ($percent <= 0 || $months < 1) {
+            return false;
+        }
+
+        $base = $this->last_uplift_at ?? $this->start_date;
+
+        if ($base->copy()->addMonthsNoOverflow($months)->gt($this->next_run_date)) {
+            return false;
+        }
+
+        $factor = 1 + $percent / 100;
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($factor) {
+            foreach ($this->items as $line) {
+                $line->update(array_filter([
+                    'unit_price' => round((float) $line->unit_price * $factor, 2),
+                    'list_price' => $line->list_price !== null ? round((float) $line->list_price * $factor, 2) : null,
+                    'discount_value' => $line->discount_type === 'fixed' && $line->discount_value !== null
+                        ? round((float) $line->discount_value * $factor, 2) : null,
+                ], fn ($v) => $v !== null));
+            }
+
+            $this->update(['last_uplift_at' => $this->next_run_date->toDateString()]);
+        });
+
+        $this->unsetRelation('items');
+
+        return true;
+    }
+
     public function generateInvoice(): Invoice
     {
         $company = $this->company;
         $issueDate = $this->next_run_date;
+
+        $this->applyUpliftIfDue();
 
         $invoice = \Illuminate\Support\Facades\DB::transaction(function () use ($company, $issueDate) {
             $invoice = Invoice::create([

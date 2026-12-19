@@ -161,6 +161,18 @@
 
     <div class="bg-white rounded-xl border border-slate-100 p-6 space-y-2">
         <h2 class="text-sm font-semibold text-slate-900">{{ __('Automatic issuing') }}</h2>
+        <div class="rounded-lg border border-slate-100 p-3 space-y-2">
+            <p class="text-sm font-medium text-slate-700">{{ __('Yearly price increase (optional)') }}</p>
+            <div class="flex flex-wrap items-center gap-2 text-sm text-slate-600">
+                {{ __('Raise every line by') }}
+                <input type="number" name="uplift_percent" step="0.01" min="0" max="100" value="{{ old('uplift_percent', $recurringInvoice->uplift_percent ? (float) $recurringInvoice->uplift_percent : '') }}" placeholder="0" class="w-24 rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
+                % {{ __('every') }}
+                <input type="number" name="uplift_every_months" min="1" max="60" value="{{ old('uplift_every_months', $recurringInvoice->uplift_every_months ?? 12) }}" class="w-20 rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
+                {{ __('months') }}
+            </div>
+            <p class="text-xs text-slate-500">{{ __('Applied when the invoice due on or after each anniversary is generated, and kept for all later invoices. Leave empty for no increase.') }}@if ($recurringInvoice->last_uplift_at) {{ __('Last increase:') }} {{ $recurringInvoice->last_uplift_at->format('Y-m-d') }}.@endif</p>
+        </div>
+
         <input type="hidden" name="auto_issue" value="0">
         <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="auto_issue" value="1" class="rounded border-slate-300" @checked(old('auto_issue', $recurringInvoice->auto_issue))> {{ __('Issue each invoice automatically instead of leaving it as a draft') }}</label>
         <input type="hidden" name="auto_email" value="0">

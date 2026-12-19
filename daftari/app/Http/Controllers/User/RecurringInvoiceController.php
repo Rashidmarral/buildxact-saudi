@@ -109,6 +109,7 @@ class RecurringInvoiceController extends Controller
                 'customer_po' => $data['customer_po'] ?? null,
                 'auto_issue' => (bool) ($data['auto_issue'] ?? false),
                 'auto_email' => (bool) ($data['auto_issue'] ?? false) && (bool) ($data['auto_email'] ?? false),
+                ...$this->upliftAttributes($data),
             ]);
 
             $this->syncItems($recurringInvoice, $data['items']);
@@ -157,6 +158,10 @@ class RecurringInvoiceController extends Controller
                 'customer_po' => array_key_exists('customer_po', $data) ? $data['customer_po'] : $recurringInvoice->customer_po,
                 'auto_issue' => (bool) ($data['auto_issue'] ?? false),
                 'auto_email' => (bool) ($data['auto_issue'] ?? false) && (bool) ($data['auto_email'] ?? false),
+                ...$this->upliftAttributes($data),
+                // Switching the increase on for an existing schedule starts its clock today.
+                ...((float) ($data['uplift_percent'] ?? 0) > 0 && (float) $recurringInvoice->uplift_percent <= 0 && ! $recurringInvoice->last_uplift_at
+                    ? ['last_uplift_at' => now()->toDateString()] : []),
             ]);
 
             $recurringInvoice->items()->delete();
@@ -207,6 +212,16 @@ class RecurringInvoiceController extends Controller
         return redirect()->route('app.recurring-invoices.index')->with('status', __('Recurring invoice deleted.'));
     }
 
+    /** @return array{uplift_percent: ?float, uplift_every_months: ?int} */
+    private function upliftAttributes(array $data): array
+    {
+        $percent = (float) ($data['uplift_percent'] ?? 0);
+
+        return $percent > 0
+            ? ['uplift_percent' => $percent, 'uplift_every_months' => (int) ($data['uplift_every_months'] ?: 12)]
+            : ['uplift_percent' => null, 'uplift_every_months' => null];
+    }
+
     private function syncItems(RecurringInvoice $recurringInvoice, array $items): void
     {
         foreach ($items as $sort => $row) {
@@ -235,6 +250,8 @@ class RecurringInvoiceController extends Controller
             'customer_po' => ['nullable', 'string', 'max:100'],
             'auto_issue' => ['nullable', 'boolean'],
             'auto_email' => ['nullable', 'boolean'],
+            'uplift_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'uplift_every_months' => ['nullable', 'integer', 'min:1', 'max:60'],
             'client_id' => ['required', Rule::exists('clients', 'id')->where('company_id', $companyId)],
             'bank_account_id' => ['nullable', Rule::exists('bank_accounts', 'id')->where('company_id', $companyId)],
             'salesperson_id' => ['nullable', Rule::exists('salespersons', 'id')->where('company_id', $companyId)],
