@@ -66,6 +66,109 @@ class InventoryController extends Controller
     }
 
     /**
+     * Stock card: every movement of one item (optionally in one warehouse)
+     * with a running balance. Movements are logged by ItemStock itself
+     * (App\Services\Inventory\StockMovementRecorder), so history starts
+     * the day that logging went live. Anything on hand before that appears
+     * as an explicit "before tracking" line, so the balance still ties to
+     * the stock-on-hand report instead of silently starting from zero.
+     */
+    public function stockCard(Request $request)
+    {
+        $items = Item::where('track_inventory', true)->orderBy('name')->get(['id', 'name', 'sku']);
+        $warehouses = \App\Models\Warehouse::orderBy('name')->get(['id', 'name']);
+
+        $item = $request->filled('item_id') ? $items->firstWhere('id', $request->integer('item_id')) : null;
+        $warehouseId = $request->filled('warehouse_id') ? $warehouses->firstWhere('id', $request->integer('warehouse_id'))?->id : null;
+        $from = $request->filled('from') ? \Carbon\Carbon::parse($request->query('from'))->startOfDay() : now()->subDays(90)->startOfDay();
+        $to = $request->filled('to') ? \Carbon\Carbon::parse($request->query('to'))->endOfDay() : now()->endOfDay();
+
+        $rows = collect();
+        $opening = 0.0;
+        $closing = 0.0;
+        $trackedSince = null;
+
+        if ($item) {
+            $base = fn () => \App\Models\StockMovement::where('item_id', $item->id)
+                ->when($warehouseId, fn ($q) => $q->where('warehouse_id', $warehouseId));
+
+            $onHand = (float) ItemStock::where('item_id', $item->id)->when($warehouseId, fn ($q) => $q->where('warehouse_id', $warehouseId))->sum('quantity');
+            $loggedTotal = (float) $base()->sum('quantity_delta');
+            $untracked = round($onHand - $loggedTotal, 4);
+            $trackedSince = $base()->min('created_at');
+
+            $opening = round($untracked + (float) $base()->where('created_at', '<', $from)->sum('quantity_delta'), 4);
+
+            $movements = $base()->with('warehouse', 'user')->whereBetween('created_at', [$from, $to])->orderBy('created_at')->orderBy('id')->get();
+            $links = $this->stockMovementSources($movements);
+
+            $balance = $opening;
+            $rows = $movements->map(function ($m) use (&$balance, $links) {
+                $balance = round($balance + (float) $m->quantity_delta, 4);
+                $source = $links[$m->source_type.'#'.$m->source_id] ?? null;
+
+                return [
+                    'date' => $m->created_at,
+                    'type' => \App\Services\Inventory\StockMovementRecorder::label($m->reason),
+                    'reference' => $source['label'] ?? null,
+                    'url' => $source['url'] ?? null,
+                    'warehouse' => $m->warehouse?->name,
+                    'user' => $m->user?->name,
+                    'in' => $m->quantity_delta > 0 ? (float) $m->quantity_delta : 0.0,
+                    'out' => $m->quantity_delta < 0 ? abs((float) $m->quantity_delta) : 0.0,
+                    'balance' => $balance,
+                ];
+            });
+            $closing = $balance;
+        }
+
+        if ($item && $request->query('export') === 'csv') {
+            return $this->csvResponse('stock-card-'.$item->id.'-'.now()->format('Y-m-d').'.csv',
+                [__('Date'), __('Type'), __('Reference'), __('Warehouse'), __('In'), __('Out'), __('Balance')],
+                $rows->map(fn ($r) => [$r['date']->format('Y-m-d H:i'), __($r['type']), $r['reference'], $r['warehouse'], $r['in'] ?: '', $r['out'] ?: '', $r['balance']]));
+        }
+
+        return view('user.inventory.stock-card', [
+            'items' => $items, 'warehouses' => $warehouses, 'item' => $item, 'warehouseId' => $warehouseId,
+            'from' => $from, 'to' => $to, 'rows' => $rows, 'opening' => $opening, 'closing' => $closing,
+            'trackedSince' => $trackedSince ? \Carbon\Carbon::parse($trackedSince) : null,
+        ]);
+    }
+
+    /**
+     * Document number + link for each movement that came from a bound
+     * document. Only models we can name and link are resolved; the rest
+     * show their type alone.
+     *
+     * @return array<string, array{label:string, url:?string}>
+     */
+    private function stockMovementSources($movements): array
+    {
+        $known = [
+            \App\Models\Invoice::class => ['app.invoices.show', 'invoice_number'],
+            \App\Models\Bill::class => ['app.bills.show', 'bill_number'],
+            \App\Models\CreditNote::class => ['app.credit-notes.show', 'credit_note_number'],
+            \App\Models\PurchaseReturn::class => ['app.purchase-returns.show', 'return_number'],
+        ];
+
+        $out = [];
+        foreach ($movements->whereNotNull('source_type')->groupBy('source_type') as $type => $group) {
+            if (! isset($known[$type])) {
+                continue;
+            }
+            [$routeName, $numberColumn] = $known[$type];
+            foreach ($type::whereIn('id', $group->pluck('source_id')->unique())->get() as $model) {
+                $out[$type.'#'.$model->id] = [
+                    'label' => (string) $model->{$numberColumn},
+                    'url' => \Illuminate\Support\Facades\Route::has($routeName) ? route($routeName, $model) : null,
+                ];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * Stock that hasn't sold for N days: cash sitting on a shelf. "Sold" =
      * on a non-draft, non-cancelled invoice line or a completed POS sale.
      * Items first created inside the window are left out (they haven't had

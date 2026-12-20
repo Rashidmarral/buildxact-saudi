@@ -33,6 +33,16 @@ class ItemStock extends Model
                 $stock->company_id = Item::withoutGlobalScopes()->find($stock->item_id)?->company_id;
             }
         });
+
+        // The stock card: log every quantity change, whichever screen made it.
+        static::created(function (ItemStock $stock) {
+            \App\Services\Inventory\StockMovementRecorder::record($stock, (float) $stock->quantity);
+        });
+        static::updated(function (ItemStock $stock) {
+            if ($stock->wasChanged('quantity')) {
+                \App\Services\Inventory\StockMovementRecorder::record($stock, (float) $stock->quantity - (float) $stock->getOriginal('quantity'));
+            }
+        });
     }
 
     public function item(): BelongsTo

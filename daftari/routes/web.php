@@ -936,6 +936,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::post('inventory/snapshot', [InventoryController::class, 'takeSnapshot'])->name('inventory.snapshot');
         Route::get('inventory/negative-stock', [InventoryController::class, 'negativeStock'])->name('inventory.negative-stock');
         Route::get('inventory/slow-moving', [InventoryController::class, 'slowMoving'])->name('inventory.slow-moving');
+        Route::get('inventory/stock-card', [InventoryController::class, 'stockCard'])->name('inventory.stock-card');
         Route::get('inventory/abc', [\App\Http\Controllers\User\InventoryAbcController::class, 'index'])->name('inventory.abc');
         Route::get('inventory/profitability', [InventoryController::class, 'profitability'])->name('inventory.profitability');
     });
