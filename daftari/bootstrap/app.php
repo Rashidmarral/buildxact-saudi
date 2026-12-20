@@ -96,6 +96,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'api.feature' => EnsureApiFeatureEnabled::class,
             'company.member' => EnsureUserBelongsToCompany::class,
             'permission' => EnsurePermission::class,
+            'view.only' => \App\Http\Middleware\EnforceViewOnlyRoles::class,
             'admin.permission' => EnsureAdminPermission::class,
             'require.admin.2fa' => EnsureAdminTwoFactorEnabled::class,
             'feature' => EnsurePlanFeature::class,

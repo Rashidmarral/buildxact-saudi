@@ -13,6 +13,17 @@
     </div>
 
     <div class="bg-white rounded-xl border border-slate-100 p-6">
+        <label class="flex items-start gap-3 text-sm">
+            <input type="hidden" name="read_only" value="0">
+            <input type="checkbox" name="read_only" value="1" class="mt-0.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500" @checked(old('read_only', $role->read_only))>
+            <span>
+                <span class="font-medium text-slate-800">{{ __('View only') }}</span>
+                <span class="block text-xs text-slate-500">{{ __('Members with this role can open and export everything below but cannot create, change or delete anything. Good for auditors and reviewers.') }}</span>
+            </span>
+        </label>
+    </div>
+
+    <div class="bg-white rounded-xl border border-slate-100 p-6">
         <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
             <h2 class="font-semibold text-slate-900">{{ __('Permissions') }}</h2>
             <div class="flex gap-3 text-xs">

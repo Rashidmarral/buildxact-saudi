@@ -52,7 +52,7 @@ class RoleController extends Controller
         // Activity page.
         AuditLog::record('role.create', $role, __('Created role :name with permissions: :permissions', [
             'name' => $role->name, 'permissions' => implode(', ', $role->permissions) ?: __('none'),
-        ]), new: $role->only(['name', 'permissions']));
+        ]).($role->read_only ? ' ('.__('view only').')' : ''), new: $this->auditSnapshot($role));
 
         return redirect()->route('app.roles.index')->with('status', __('Custom role created.'));
     }
@@ -77,13 +77,13 @@ class RoleController extends Controller
             abort(403);
         }
 
-        $old = $role->only(['name', 'permissions']);
+        $old = $this->auditSnapshot($role);
 
         $role->update($this->validated($request, $role));
 
         AuditLog::record('role.update', $role, __('Updated role :name — permissions now: :permissions', [
             'name' => $role->name, 'permissions' => implode(', ', $role->permissions) ?: __('none'),
-        ]), old: $old, new: $role->only(['name', 'permissions']));
+        ]).($role->read_only ? ' ('.__('view only').')' : ''), old: $old, new: $this->auditSnapshot($role));
 
         return redirect()->route('app.roles.index')->with('status', __('Role updated.'));
     }
@@ -124,7 +124,9 @@ class RoleController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'permissions' => ['nullable', 'array'],
             'permissions.*' => ['string'],
+            'read_only' => ['nullable', 'boolean'],
         ]);
+        $data['read_only'] = (bool) ($data['read_only'] ?? false);
 
         // Holding 'members_roles' lets a user reach this whole
         // controller, but that must never let them grant a role a
@@ -147,5 +149,16 @@ class RoleController extends Controller
         ));
 
         return $data;
+    }
+
+    /** Audit snapshot; read_only is recorded only for view-only roles so ordinary roles keep their usual shape. */
+    private function auditSnapshot(Role $role): array
+    {
+        $snapshot = $role->only(['name', 'permissions']);
+        if ($role->read_only) {
+            $snapshot['read_only'] = true;
+        }
+
+        return $snapshot;
     }
 }

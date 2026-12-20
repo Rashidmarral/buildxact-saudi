@@ -8163,5 +8163,22 @@
     "Saudi — employer share": "السعوديون — حصة صاحب العمل",
     "Non-Saudi — employee share": "غير السعوديين — حصة الموظف",
     "Non-Saudi — employer share": "غير السعوديين — حصة صاحب العمل",
-    "Total due to GOSI": "إجمالي المستحق للتأمينات"
+    "Total due to GOSI": "إجمالي المستحق للتأمينات",
+    "Income statement comparison": "مقارنة قائمة الدخل",
+    "Compare with another period": "قارن مع فترة أخرى",
+    "The selected period side by side with another one, with the change for every line. Totals match the income statement.": "الفترة المحددة بجانب فترة أخرى مع التغيّر في كل بند. الإجماليات تطابق قائمة الدخل.",
+    "Change %": "نسبة التغيّر",
+    "Last sign-in": "آخر تسجيل دخول",
+    "Not accepted yet": "لم تُقبل الدعوة بعد",
+    "Not recorded yet": "لم يُسجَّل بعد",
+    "Customer tag": "وسم العميل",
+    "Supplier tag": "وسم المورد",
+    "Add a tag": "إضافة وسم",
+    "e.g. VIP, Government": "مثال: VIP، جهة حكومية",
+    "Added to the tags each record already has. Nothing is removed.": "يُضاف إلى الوسوم الموجودة في كل سجل. لا يُحذف شيء.",
+    "View only": "للعرض فقط",
+    "Members with this role can open and export everything below but cannot create, change or delete anything. Good for auditors and reviewers.": "يستطيع الأعضاء بهذا الدور فتح كل ما يلي وتصديره، لكن لا يمكنهم إنشاء أي شيء أو تعديله أو حذفه. مناسب للمدققين والمراجعين.",
+    "View only — can see and export, cannot change anything": "للعرض فقط — يمكنه الاطلاع والتصدير ولا يمكنه تغيير أي شيء",
+    "Your role is view-only. You can see this but not create, change or delete anything.": "دورك للعرض فقط. يمكنك الاطلاع على هذا لكن لا يمكنك إنشاء أي شيء أو تعديله أو حذفه.",
+    "view only": "للعرض فقط"
 }

@@ -6,6 +6,9 @@
 <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
     <div class="flex items-center gap-3">
         <h2 class="text-lg font-semibold text-slate-900">{{ $role->name }}</h2>
+        @if ($role->read_only)
+            <p class="mt-1 inline-block rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700">{{ __('View only — can see and export, cannot change anything') }}</p>
+        @endif
         @if ($role->is_system)
             <span class="inline-block rounded-full bg-slate-100 text-slate-500 text-xs font-medium px-2.5 py-1">{{ __('System') }}</span>
         @endif

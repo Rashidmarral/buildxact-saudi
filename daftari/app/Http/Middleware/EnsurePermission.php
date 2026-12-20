@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\ViewOnlyAccess;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -19,6 +20,12 @@ class EnsurePermission
 
         if (! $user || ! collect($permissions)->contains(fn (string $permission) => $user->hasPermission($permission))) {
             abort(403);
+        }
+
+        // A view-only role opens the module but may not change anything in it.
+        if (! ViewOnlyAccess::permits($request)
+            && ! collect($permissions)->contains(fn (string $permission) => $user->canManage($permission))) {
+            abort(403, __('Your role is view-only. You can see this but not create, change or delete anything.'));
         }
 
         return $next($request);

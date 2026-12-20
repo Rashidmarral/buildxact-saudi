@@ -205,6 +205,37 @@ class User extends Authenticatable implements MustVerifyEmailContract
         return $this->roles->contains(fn (Role $role) => $role->hasPermission($key));
     }
 
+    /**
+     * Whether the user may create, change or delete things in one module.
+     * Like holdsPermission(), but a role marked view-only grants the module
+     * for looking only. Owners and super admins always can.
+     */
+    public function canManage(string $key): bool
+    {
+        if ($this->isSuperAdmin() || $this->isOwner()) {
+            return true;
+        }
+
+        $viaRole = fn (User $u) => $u->roles->contains(fn (Role $role) => $role->hasPermission($key) && ! $role->read_only);
+
+        if ($viaRole($this)) {
+            return true;
+        }
+
+        // Approving can be delegated, exactly as in hasPermission().
+        return $key === 'approvals' && $this->activeDelegators()->contains(fn (User $d) => $d->isOwner() || $viaRole($d));
+    }
+
+    /** True when every role the user holds is view-only (and they are not an owner or admin). */
+    public function isViewOnly(): bool
+    {
+        if ($this->isSuperAdmin() || $this->isOwner() || $this->isAdminStaff()) {
+            return false;
+        }
+
+        return $this->roles->isNotEmpty() && $this->roles->every(fn (Role $role) => $role->read_only);
+    }
+
     /** Whether the user holds a role, or is covering for someone who does (approval chain steps). */
     public function holdsRole(?int $roleId): bool
     {

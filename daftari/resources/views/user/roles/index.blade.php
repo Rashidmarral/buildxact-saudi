@@ -30,6 +30,9 @@
                         @if ($role->is_system)
                             <span class="ms-1 inline-block rounded-full bg-slate-100 text-slate-500 text-xs font-medium px-2 py-0.5">{{ __('System') }}</span>
                         @endif
+                        @if ($role->read_only)
+                            <span class="ms-1 inline-block rounded-full bg-amber-50 text-amber-700 text-xs font-medium px-2 py-0.5">{{ __('View only') }}</span>
+                        @endif
                     </td>
                     <td class="px-6 py-3 text-slate-500">{{ $role->users_count }}</td>
                     <td class="px-6 py-3 text-right">

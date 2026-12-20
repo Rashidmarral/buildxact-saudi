@@ -11,12 +11,13 @@ class Role extends Model
 {
     use BelongsToCompany;
 
-    protected $fillable = ['company_id', 'name', 'slug', 'is_system', 'permissions'];
+    protected $fillable = ['company_id', 'name', 'slug', 'is_system', 'permissions', 'read_only'];
 
     protected function casts(): array
     {
         return [
             'is_system' => 'boolean',
+            'read_only' => 'boolean',
             'permissions' => 'array',
         ];
     }

@@ -343,7 +343,7 @@ Route::middleware('auth')->group(function () {
 });
 
 // User panel
-Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.allowed', 'security.policy', 'password.fresh', 'company.active', 'verified', 'phone.verified', 'demo.guard', 'impersonation.timeout'])->group(function () {
+Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.allowed', 'security.policy', 'password.fresh', 'company.active', 'verified', 'phone.verified', 'view.only', 'demo.guard', 'impersonation.timeout'])->group(function () {
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard')->middleware('permission:dashboard');
     Route::get('import/documents', [\App\Http\Controllers\User\DocumentImportController::class, 'show'])->name('document-import.show');
     Route::get('import/documents/{type}/template', [\App\Http\Controllers\User\DocumentImportController::class, 'template'])->name('document-import.template');
