@@ -10,18 +10,18 @@
     <input type="hidden" name="token" value="{{ $token }}">
     <div>
         <label class="block text-sm font-medium text-slate-700">{{ __('Email') }}</label>
-        <input type="email" name="email" value="{{ old('email', $email) }}" required autofocus class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+        <input type="email" name="email" value="{{ old('email', $email) }}" required autofocus class="auth-input">
     </div>
     <div>
         <label class="block text-sm font-medium text-slate-700">{{ __('New password') }}</label>
-        <input type="password" name="password" required class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+        <input type="password" name="password" required class="auth-input">
         <p class="mt-1 text-xs text-slate-400">{{ __('At least 8 characters.') }}</p>
     </div>
     <div>
         <label class="block text-sm font-medium text-slate-700">{{ __('Confirm new password') }}</label>
-        <input type="password" name="password_confirmation" required class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+        <input type="password" name="password_confirmation" required class="auth-input">
     </div>
-    <button type="submit" class="w-full rounded-lg bg-brand-600 px-6 py-3 font-semibold text-white hover:bg-brand-700">{{ __('Reset password') }}</button>
+    <button type="submit" class="w-full auth-btn">{{ __('Reset password') }}</button>
 </form>
 
 <p class="mt-6 text-center text-sm text-slate-500">

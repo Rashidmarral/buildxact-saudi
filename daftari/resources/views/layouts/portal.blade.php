@@ -49,16 +49,7 @@
     </header>
 
     <main class="mx-auto max-w-3xl px-4 py-8">
-        @if (session('status'))
-            <div class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{{ session('status') }}</div>
-        @endif
-        @if ($errors->any())
-            <div class="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-                @foreach ($errors->all() as $error)
-                    <p>{{ $error }}</p>
-                @endforeach
-            </div>
-        @endif
+        @include('partials.flash')
         @yield('content')
     </main>
 

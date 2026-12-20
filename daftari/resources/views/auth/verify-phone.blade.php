@@ -20,9 +20,9 @@
     @csrf
     <div>
         <label class="block text-sm font-medium text-slate-700">{{ __('Phone number') }}</label>
-        <input type="text" name="phone" required value="{{ old('phone', $phone) }}" placeholder="05XXXXXXXX" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+        <input type="text" name="phone" required value="{{ old('phone', $phone) }}" placeholder="05XXXXXXXX" class="auth-input">
     </div>
-    <button type="submit" class="w-full rounded-lg bg-brand-600 px-6 py-3 font-semibold text-white hover:bg-brand-700">{{ __('Send code') }}</button>
+    <button type="submit" class="w-full auth-btn">{{ __('Send code') }}</button>
 </form>
 
 <form method="POST" action="{{ route('phone.verify-code') }}" class="mt-6 space-y-4 border-t border-slate-100 pt-6">

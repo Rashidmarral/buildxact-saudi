@@ -21,9 +21,9 @@
     @csrf
     <div>
         <label class="block text-sm font-medium text-slate-700">{{ __('Email') }}</label>
-        <input type="email" name="email" value="{{ old('email') }}" required autofocus class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+        <input type="email" name="email" value="{{ old('email') }}" required autofocus class="auth-input">
     </div>
-    <button type="submit" class="w-full rounded-lg bg-brand-600 px-6 py-3 font-semibold text-white hover:bg-brand-700">{{ __('Send reset link') }}</button>
+    <button type="submit" class="w-full auth-btn">{{ __('Send reset link') }}</button>
 </form>
 
 <p class="mt-6 text-center text-sm text-slate-500">

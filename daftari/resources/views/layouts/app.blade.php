@@ -588,15 +588,7 @@
             @endif
 
             <main class="flex-1 px-4 py-6 sm:px-6 sm:py-8 print:p-0">
-                @if (session('status'))
-                    <div class="mb-6 animate-fade-up rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800 shadow-soft print:hidden">{{ session('status') }}</div>
-                @endif
-                @if (session('warning'))
-                    <div class="mb-6 animate-fade-up rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 shadow-soft print:hidden">{{ session('warning') }}</div>
-                @endif
-                @if (session('error'))
-                    <div class="mb-6 animate-fade-up rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 shadow-soft print:hidden">{{ session('error') }}</div>
-                @endif
+                @include('partials.flash')
                 {{-- Plan-limit/feature-gate errors (UsageLimitService::friendlyMessage,
                     the various hasReachedPlanLimit() checks across the user
                     controllers, and EnsurePlanFeature's 'feature' key) get
@@ -610,17 +602,6 @@
                             {{ $errors->first('plan_limit') ?: $errors->first('feature') }}
                         </span>
                         <a href="{{ route('app.billing.index', ['tab' => 'plans']) }}" class="inline-flex shrink-0 items-center justify-center rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-amber-700">{{ __('Upgrade plan') }}</a>
-                    </div>
-                @endif
-
-                @php($otherErrors = collect($errors->getMessages())->except(['plan_limit', 'feature'])->flatten())
-                @if ($otherErrors->isNotEmpty())
-                    <div class="mb-6 animate-fade-up rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 shadow-soft print:hidden">
-                        <ul class="list-disc ps-4 space-y-1">
-                            @foreach ($otherErrors as $error)
-                                <li>{{ $error }}</li>
-                            @endforeach
-                        </ul>
                     </div>
                 @endif
 

@@ -12,7 +12,7 @@
         <label class="block text-sm font-medium text-slate-700">{{ __('6-digit code') }}</label>
         <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="\d{6}" autofocus class="mt-1 w-full rounded-lg border border-slate-200 text-center text-lg tracking-[0.3em] focus:border-brand-500 focus:ring-brand-500">
     </div>
-    <button type="submit" class="w-full rounded-lg bg-brand-600 px-6 py-3 font-semibold text-white hover:bg-brand-700">{{ __('Verify') }}</button>
+    <button type="submit" class="w-full auth-btn">{{ __('Verify') }}</button>
 </form>
 
 <details class="mt-6">

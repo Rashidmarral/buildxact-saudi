@@ -100,18 +100,7 @@
             </header>
 
             <main class="flex-1 px-4 py-6 sm:px-6 sm:py-8">
-                @if (session('status'))
-                    <div class="mb-6 animate-fade-up rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800 shadow-soft">{{ session('status') }}</div>
-                @endif
-                @if ($errors->any())
-                    <div class="mb-6 animate-fade-up rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 shadow-soft">
-                        <ul class="list-disc ps-4 space-y-1">
-                            @foreach ($errors->all() as $error)
-                                <li>{{ $error }}</li>
-                            @endforeach
-                        </ul>
-                    </div>
-                @endif
+                @include('partials.flash')
 
                 <div class="animate-fade-in">
                     @yield('content')

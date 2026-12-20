@@ -19,7 +19,7 @@
 
 <form method="POST" action="{{ route('verification.send') }}" class="mt-6">
     @csrf
-    <button type="submit" class="w-full rounded-lg bg-brand-600 px-6 py-3 font-semibold text-white hover:bg-brand-700">{{ __('Resend verification email') }}</button>
+    <button type="submit" class="w-full auth-btn">{{ __('Resend verification email') }}</button>
 </form>
 
 <form method="POST" action="{{ route('logout') }}" class="mt-4 text-center">

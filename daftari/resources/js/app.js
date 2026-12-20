@@ -1,6 +1,7 @@
 import './bootstrap';
 import './barcode-scanner';
 import './app-dialog';
+import './app-flash';
 import './shortcuts';
 import Alpine from 'alpinejs';
 import { Chart, registerables } from 'chart.js';
@@ -187,10 +188,17 @@ document.addEventListener('alpine:init', () => {
             document.execCommand(command, false, null);
             this.sync();
         },
-        link() {
-            const url = window.prompt(linkPromptText);
+        async link() {
+            // In-app dialog rather than the browser's native prompt box.
+            const selection = window.getSelection();
+            const saved = selection.rangeCount ? selection.getRangeAt(0).cloneRange() : null;
+            const url = await window.appDialog.prompt({ message: linkPromptText, label: 'URL', tone: 'info' });
             if (url) {
                 this.$refs.editable.focus();
+                if (saved) {
+                    selection.removeAllRanges();
+                    selection.addRange(saved);
+                }
                 document.execCommand('createLink', false, url);
                 this.sync();
             }

@@ -10,11 +10,11 @@
     @csrf
     <div>
         <label class="block text-sm font-medium text-slate-700">{{ __('Password') }}</label>
-        <input type="password" name="password" required autofocus autocomplete="current-password" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+        <input type="password" name="password" required autofocus autocomplete="current-password" class="auth-input">
         @error('password')
             <p class="text-xs text-red-600 mt-1">{{ $message }}</p>
         @enderror
     </div>
-    <button type="submit" class="w-full rounded-lg bg-brand-600 px-6 py-3 font-semibold text-white hover:bg-brand-700">{{ __('Confirm') }}</button>
+    <button type="submit" class="w-full auth-btn">{{ __('Confirm') }}</button>
 </form>
 @endsection
