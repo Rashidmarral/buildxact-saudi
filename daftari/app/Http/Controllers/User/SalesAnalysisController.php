@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\User\Concerns\ExportsCsv;
 use App\Models\CreditNote;
 use App\Models\Invoice;
+use App\Models\Tag;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
@@ -30,8 +31,9 @@ class SalesAnalysisController extends Controller
     {
         $data = $request->validate([
             'from' => ['nullable', 'date'], 'to' => ['nullable', 'date', 'after_or_equal:from'],
-            'group' => ['nullable', 'in:'.implode(',', self::GROUPS)],
+            'group' => ['nullable', 'in:'.implode(',', self::GROUPS)], 'tag' => ['nullable', 'integer'],
         ]);
+        $tagId = $data['tag'] ?? null;
         $from = Carbon::parse($data['from'] ?? now()->startOfYear())->startOfDay();
         $to = Carbon::parse($data['to'] ?? now())->endOfDay();
         $group = $data['group'] ?? 'customer';
@@ -47,7 +49,8 @@ class SalesAnalysisController extends Controller
 
         $invoices = Invoice::with(['client:id,name,name_ar', 'salesperson:id,name'] + ($byItem ? ['items.item:id,name,category'] : []))
             ->where('is_imported', false)->whereNotIn('status', self::EXCLUDED)
-            ->whereBetween('issue_date', [$from, $to])->get();
+            ->whereBetween('issue_date', [$from, $to])
+            ->when($tagId, fn ($q) => $q->whereIn('client_id', Tag::recordIds($tagId, 'client')))->get();
 
         foreach ($invoices as $i) {
             $rate = (float) $i->exchange_rate ?: 1.0;
@@ -81,7 +84,8 @@ class SalesAnalysisController extends Controller
 
         if (! $byItem) {
             CreditNote::with(['client:id,name,name_ar', 'invoice:id,salesperson_id,is_imported,exchange_rate'])
-                ->where('status', 'issued')->whereBetween('issue_date', [$from, $to])->get()
+                ->where('status', 'issued')->whereBetween('issue_date', [$from, $to])
+                ->when($tagId, fn ($q) => $q->whereIn('client_id', Tag::recordIds($tagId, 'client')))->get()
                 ->each(function (CreditNote $c) use ($group, $add) {
                     if ($c->invoice && $c->invoice->is_imported) {
                         return;
@@ -112,6 +116,6 @@ class SalesAnalysisController extends Controller
                 $rows->map(fn ($r) => [$r['label'], $r['count'], number_format($r['sales'], 2, '.', ''), number_format($r['credits'], 2, '.', ''), number_format($r['net'], 2, '.', ''), $r['share']]));
         }
 
-        return view('user.reports.sales-analysis', compact('rows', 'total', 'group', 'from', 'to', 'byItem'));
+        return view('user.reports.sales-analysis', compact('rows', 'total', 'group', 'from', 'to', 'byItem', 'tagId') + ['tags' => Tag::usedOn('client')]);
     }
 }

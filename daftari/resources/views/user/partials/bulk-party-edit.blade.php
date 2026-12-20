@@ -6,7 +6,7 @@
 @php
     $input = 'mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500 text-sm';
     $r = fn ($k) => old($k, $rule[$k] ?? '');
-    $labels = ['payment_terms_days' => __('Payment terms (days)'), 'credit_limit' => __('Credit limit')];
+    $labels = ['payment_terms_days' => __('Payment terms (days)'), 'credit_limit' => __('Credit limit'), 'add_tag' => __('Tags')];
 @endphp
 <div class="mb-6">
     <h1 class="text-2xl font-bold text-slate-900">{{ $title }}</h1>
@@ -23,6 +23,9 @@
             <input type="number" min="0" max="365" step="1" name="payment_terms_days" value="{{ $r('payment_terms_days') }}" class="{{ $input }}"></div>
         <div><label class="block text-sm font-medium text-slate-700">{{ __('Credit limit') }}</label>
             <input type="number" min="0" step="0.01" name="credit_limit" value="{{ $r('credit_limit') }}" class="{{ $input }}"></div>
+        <div class="sm:col-span-2"><label class="block text-sm font-medium text-slate-700">{{ __('Add a tag') }}</label>
+            <input type="text" maxlength="40" name="add_tag" value="{{ $r('add_tag') }}" class="{{ $input }}" placeholder="{{ __('e.g. VIP, Government') }}">
+            <p class="mt-1 text-xs text-slate-400">{{ __('Added to the tags each record already has. Nothing is removed.') }}</p></div>
     </div>
     <div class="mt-4 flex gap-3">
         <button class="rounded-lg bg-brand-700 px-5 py-2 text-sm font-semibold text-white hover:bg-brand-800">{{ __('Preview changes') }}</button>

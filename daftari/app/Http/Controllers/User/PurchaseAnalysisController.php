@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\User\Concerns\ExportsCsv;
 use App\Models\Bill;
 use App\Models\PurchaseReturn;
+use App\Models\Tag;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
@@ -31,8 +32,9 @@ class PurchaseAnalysisController extends Controller
     {
         $data = $request->validate([
             'from' => ['nullable', 'date'], 'to' => ['nullable', 'date', 'after_or_equal:from'],
-            'group' => ['nullable', 'in:'.implode(',', self::GROUPS)],
+            'group' => ['nullable', 'in:'.implode(',', self::GROUPS)], 'tag' => ['nullable', 'integer'],
         ]);
+        $tagId = $data['tag'] ?? null;
         $from = Carbon::parse($data['from'] ?? now()->startOfYear())->startOfDay();
         $to = Carbon::parse($data['to'] ?? now())->endOfDay();
         $group = $data['group'] ?? 'supplier';
@@ -48,7 +50,8 @@ class PurchaseAnalysisController extends Controller
 
         $bills = Bill::with(['supplier:id,name,name_ar'] + ($byItem ? ['items.item:id,name,category'] : []))
             ->whereNull('import_batch_id')->whereNotIn('status', self::EXCLUDED)
-            ->whereBetween('bill_date', [$from, $to])->get();
+            ->whereBetween('bill_date', [$from, $to])
+            ->when($tagId, fn ($q) => $q->whereIn('supplier_id', Tag::recordIds($tagId, 'supplier')))->get();
 
         foreach ($bills as $b) {
             $rate = (float) $b->exchange_rate ?: 1.0;
@@ -81,7 +84,8 @@ class PurchaseAnalysisController extends Controller
 
         if (! $byItem) {
             PurchaseReturn::with('supplier:id,name,name_ar')
-                ->where('status', 'issued')->whereBetween('issue_date', [$from, $to])->get()
+                ->where('status', 'issued')->whereBetween('issue_date', [$from, $to])
+                ->when($tagId, fn ($q) => $q->whereIn('supplier_id', Tag::recordIds($tagId, 'supplier')))->get()
                 ->each(function (PurchaseReturn $r) use ($group, $add) {
                     $amount = round((float) $r->subtotal * ((float) $r->exchange_rate ?: 1.0), 2);
                     [$key, $label] = match ($group) {
@@ -108,6 +112,6 @@ class PurchaseAnalysisController extends Controller
                 $rows->map(fn ($r) => [$r['label'], $r['count'], number_format($r['purchases'], 2, '.', ''), number_format($r['returns'], 2, '.', ''), number_format($r['net'], 2, '.', ''), $r['share']]));
         }
 
-        return view('user.reports.purchase-analysis', compact('rows', 'total', 'group', 'from', 'to', 'byItem'));
+        return view('user.reports.purchase-analysis', compact('rows', 'total', 'group', 'from', 'to', 'byItem', 'tagId') + ['tags' => Tag::usedOn('supplier')]);
     }
 }

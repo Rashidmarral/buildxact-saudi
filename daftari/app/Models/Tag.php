@@ -71,6 +71,28 @@ class Tag extends Model
         }
     }
 
+    /**
+     * Ids of the records of one type carrying a tag, as a subquery — for
+     * reports that filter by a client's or supplier's tag. Only a tag of
+     * this company counts; an unknown or foreign tag id matches nothing
+     * rather than being ignored, so a report never silently widens.
+     */
+    public static function recordIds($tagId, string $type): \Illuminate\Database\Query\Builder
+    {
+        $own = self::query()->whereKey((int) $tagId)->exists();
+
+        return DB::table('taggables')->where('taggable_type', $type)
+            ->where('tag_id', $own ? (int) $tagId : 0)->select('taggable_id');
+    }
+
+    /** Tags actually used on one type of record, for a report's filter list. */
+    public static function usedOn(string $type)
+    {
+        return self::query()
+            ->whereIn('id', DB::table('taggables')->where('taggable_type', $type)->select('tag_id'))
+            ->orderByRaw('lower(name)')->get(['id', 'name']);
+    }
+
     /** Restrict a list query to records carrying the given tag id. */
     public static function filter(Builder $query, $tagId, string $type): Builder
     {

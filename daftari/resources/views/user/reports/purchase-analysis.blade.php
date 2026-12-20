@@ -15,6 +15,15 @@
             @foreach ($groups as $v => $l)<option value="{{ $v }}" @selected($group === $v)>{{ $l }}</option>@endforeach
         </select>
     </div>
+    @if ($tags->isNotEmpty())
+        <div>
+            <label class="block text-xs font-medium text-slate-500">{{ __('Supplier tag') }}</label>
+            <select name="tag" class="mt-1 rounded-lg border border-slate-200 text-sm">
+                <option value="">{{ __('All') }}</option>
+                @foreach ($tags as $t)<option value="{{ $t->id }}" @selected((int) $tagId === $t->id)>{{ $t->name }}</option>@endforeach
+            </select>
+        </div>
+    @endif
     <button class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Apply') }}</button>
     <a href="{{ route('app.reports.purchase-analysis', array_merge(request()->query(), ['export' => 'csv'])) }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Export CSV') }}</a>
 </form>
