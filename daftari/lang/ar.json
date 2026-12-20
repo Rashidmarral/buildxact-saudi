@@ -8136,5 +8136,6 @@
     "Net purchases": "صافي المشتريات",
     "Net purchases are after discounts and before VAT, in the company currency. Draft, void and imported bills are not counted.": "صافي المشتريات بعد الخصم وقبل ضريبة القيمة المضافة وبعملة الشركة. لا تُحتسب الفواتير المسودة أو الملغاة أو المستوردة.",
     "Purchase returns are not netted off in the item views.": "لا تُخصم مرتجعات المشتريات في عرض الأصناف.",
-    "Purchase returns issued in the period are netted off.": "تُخصم مرتجعات المشتريات الصادرة خلال الفترة."
+    "Purchase returns issued in the period are netted off.": "تُخصم مرتجعات المشتريات الصادرة خلال الفترة.",
+    "Last sold to this customer": "آخر سعر بيع لهذا العميل"
 }

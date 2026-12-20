@@ -1,7 +1,7 @@
-{{-- Shows under each item row what the chosen supplier last charged and the cheapest price from
+{{-- Plain JavaScript, no <script> tags: it is @include()'d from inside the form's own <script> block.
+     Shows under each item row what the chosen supplier last charged and the cheapest price from
      anyone else in the last year. Expects #items-body rows with [data-role="item_id"] and
      [data-role="unit_price"], and the supplier <select> with id "pv-supplier". --}}
-<script>
 (function () {
     const cur = @json(auth()->user()->company?->currency ?? 'SAR');
     const urlFor = (id, supplier) => @json(url('/app/items')) + '/' + id + '/purchase-prices' + (supplier ? '?supplier_id=' + supplier : '');
@@ -47,4 +47,3 @@
         });
     }, 700);
 })();
-</script>

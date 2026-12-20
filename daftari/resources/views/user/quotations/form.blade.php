@@ -285,6 +285,7 @@ function fmt(n) {
 
 @include('user.partials.item-picker', ['priceMap' => \App\Models\PriceList::clientPriceMap(), 'breakMap' => \App\Models\PriceList::clientBreakMap()])
 
+@include('user.partials.client-price-hint')
 @include('user.partials.document-form.line-engine', ['showLineDiscounts' => $showLineDiscounts, 'showCostPrice' => true, 'showOptionalLines' => true, 'defaultVat' => \App\Models\TaxRate::defaultRate(auth()->user()->company_id)])
 
 function populateUnitOptions(tr, itemId, selectedUnitId) {
