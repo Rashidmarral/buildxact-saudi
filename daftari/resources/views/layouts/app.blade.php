@@ -307,6 +307,7 @@
                         @include('partials.nav-subitem', ['route' => 'app.reports.profit-loss', 'label' => __('Profit & Loss (Simple)')])
                         @include('partials.nav-subitem', ['route' => 'app.reports.income-statement-traditional', 'label' => __('Income Statement (Traditional T-Account)')])
                         @include('partials.nav-subitem', ['route' => 'app.reports.income-statement-by-month', 'label' => __('Profit & Loss by Month')])
+                        @include('partials.nav-subitem', ['route' => 'app.reports.income-statement-comparison', 'label' => __('Income statement comparison')])
                         @include('partials.nav-subitem', ['route' => 'app.reports.expenses', 'label' => __('Expense Report')])
                         @include('partials.nav-subitem', ['route' => 'app.reports.cash-flow', 'label' => __('Cash Flow')])
                         @include('partials.nav-subitem', ['route' => 'app.reports.financial-ratios', 'label' => __('Financial Ratios & KPIs')])

@@ -792,6 +792,98 @@ class ReportController extends Controller
     }
 
     /**
+     * The income statement as one column per period: the selected period
+     * against the one before it (or the same dates last year), with the
+     * change in amount and percent for every account, category and total.
+     * Built on the same grouped figures as the income statement, so the
+     * totals match it exactly.
+     */
+    public function incomeStatementComparison(Request $request)
+    {
+        $company = Auth::user()->company;
+        $period = $this->resolvePeriod($request);
+        $compare = in_array($request->query('compare'), ['prior_period', 'prior_year'], true) ? $request->query('compare') : ($request->query('compare') === 'none' ? 'none' : 'prior_year');
+        $priorPeriod = $this->comparisonPeriod($period, $compare);
+
+        $service = app(FinancialReportService::class);
+        $current = $service->incomeStatementGrouped($company, $period['from'], $period['to']);
+        $prior = $priorPeriod ? $service->incomeStatementGrouped($company, $priorPeriod['from'], $priorPeriod['to']) : null;
+
+        $sections = [];
+        foreach ([
+            'directIncome' => [__('Direct income'), true], 'directExpenses' => [__('Direct expenses'), false],
+            'otherIncome' => [__('Other income'), true], 'indirectExpenses' => [__('Indirect expenses'), false],
+        ] as $key => [$label, $isIncome]) {
+            $sections[$key] = ['label' => $label, 'isIncome' => $isIncome, 'categories' => $this->mergeComparisonCategories($current[$key], $prior[$key] ?? null)];
+        }
+
+        $totals = [];
+        foreach (['totalDirectIncome', 'totalDirectExpenses', 'grossProfit', 'totalOtherIncome', 'totalIndirectExpenses', 'netProfit'] as $key) {
+            $totals[$key] = ['cur' => round((float) $current[$key], 2), 'prior' => $prior ? round((float) $prior[$key], 2) : null];
+        }
+
+        if ($request->query('export') === 'csv') {
+            $rows = collect();
+            $fmt = fn (?float $v) => $v === null ? '' : number_format($v, 2, '.', '');
+            $pct = fn (?float $cur, ?float $pr) => ($pr === null || abs($pr) < 0.005) ? '' : number_format(($cur - $pr) / abs($pr) * 100, 1, '.', '');
+            foreach ($sections as $s) {
+                foreach ($s['categories'] as $category) {
+                    foreach ($category['rows'] as $r) {
+                        $rows->push([$s['label'], $category['label'], $r['code'], $r['name'], $fmt($r['cur']), $fmt($r['prior']), $prior ? $fmt($r['cur'] - $r['prior']) : '', $pct($r['cur'], $r['prior'])]);
+                    }
+                    $rows->push([$s['label'], $category['label'], '', __('Subtotal'), $fmt($category['cur']), $fmt($category['prior']), $prior ? $fmt($category['cur'] - $category['prior']) : '', $pct($category['cur'], $category['prior'])]);
+                }
+            }
+            foreach (['grossProfit' => __('Gross profit'), 'netProfit' => __('Net profit')] as $key => $label) {
+                $t = $totals[$key];
+                $rows->push([__('Total'), '', '', $label, $fmt($t['cur']), $fmt($t['prior']), $prior ? $fmt($t['cur'] - $t['prior']) : '', $pct($t['cur'], $t['prior'])]);
+            }
+
+            return $this->csvResponse('income-statement-comparison.csv',
+                [__('Section'), __('Category'), __('Code'), __('Account'), __('Current'), __('Comparison'), __('Change'), __('Change %')], $rows);
+        }
+
+        return view('user.reports.income-statement-comparison', [
+            'company' => $company, 'period' => $period, 'compare' => $compare, 'priorPeriod' => $priorPeriod,
+            'sections' => $sections, 'totals' => $totals, 'hasPrior' => $prior !== null,
+        ]);
+    }
+
+    /**
+     * Lines up two grouped-statement sections (category => rows) on one
+     * list: every category and account from either period appears once,
+     * with its figure for each.
+     *
+     * @return array<int, array{label: string, cur: float, prior: float, rows: array}>
+     */
+    private function mergeComparisonCategories(Collection $current, ?Collection $prior): array
+    {
+        $labels = $current->keys()->merge($prior?->keys() ?? collect())->unique()->values();
+        $out = [];
+
+        foreach ($labels as $label) {
+            $rows = [];
+            foreach ([['cur', $current->get($label)], ['prior', $prior?->get($label)]] as [$side, $category]) {
+                foreach ($category['rows'] ?? [] as $r) {
+                    $id = $r['account']->id;
+                    $rows[$id] ??= ['code' => $r['account']->code, 'name' => $r['account']->name, 'cur' => 0.0, 'prior' => 0.0];
+                    $rows[$id][$side] = round((float) $r['typeSigned'], 2);
+                }
+            }
+            uasort($rows, fn ($a, $b) => strnatcmp((string) $a['code'], (string) $b['code']));
+
+            $out[] = [
+                'label' => (string) $label,
+                'cur' => round((float) ($current->get($label)['total'] ?? 0), 2),
+                'prior' => round((float) ($prior?->get($label)['total'] ?? 0), 2),
+                'rows' => array_values($rows),
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
      * Hamly-parity: a simple Income / Expenses / Net profit view with
      * no Direct/Indirect (COGS vs Operating) staging — the quick
      * glance Hamly's plain "profit-loss" page offers, distinct from

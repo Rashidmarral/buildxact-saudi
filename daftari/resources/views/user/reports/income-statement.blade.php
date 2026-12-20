@@ -17,6 +17,7 @@
 
 <div class="mb-4 flex items-center gap-4 text-sm">
     <a href="{{ route('app.reports.income-statement-detailed', request()->query()) }}" class="text-brand-600 font-medium hover:underline">{{ __('Detailed view') }}</a>
+    <a href="{{ route('app.reports.income-statement-comparison', request()->query()) }}" class="text-brand-600 font-medium hover:underline">{{ __('Compare with another period') }}</a>
 </div>
 
 @include('user.reports.partials.period-selector')
