@@ -139,7 +139,7 @@ class AuthController extends Controller
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'phone' => [$phoneRequired ? 'required' : 'nullable', 'string', 'max:30', new SaudiPhoneNumber],
             'job_title' => ['required', Rule::in(array_keys(CompanyProfileOptions::jobTitles()))],
-            'password' => ['required', 'confirmed', Password::min(8)],
+            'password' => ['required', 'confirmed', Password::min(8)->letters()->numbers(), new \App\Rules\NotKnownLeakedPassword],
             'company_name' => ['required', 'string', 'max:255'],
             'organization_size' => ['required', Rule::in(array_keys(CompanyProfileOptions::organizationSizes()))],
             'industry' => ['required', Rule::in(array_keys(CompanyProfileOptions::industries()))],
@@ -168,7 +168,7 @@ class AuthController extends Controller
                 'trial_ends_at' => now()->addDays($plan->trialDays()),
                 'currency' => Setting::get('general_default_currency', config('daftari.default_currency')),
                 'locale' => Setting::get('general_default_language', config('app.locale')),
-                'timezone' => Setting::get('general_default_timezone', config('app.timezone')),
+                'timezone' => Setting::get('general_default_timezone', config('daftari.default_timezone')),
             ]);
 
             Role::seedSystemRoles($company->id);

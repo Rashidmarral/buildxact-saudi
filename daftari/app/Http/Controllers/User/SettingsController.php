@@ -161,6 +161,7 @@ class SettingsController extends Controller
             'primary_customer_type' => ['required', 'in:b2b,b2c,mixed'],
             'negative_number_format' => ['required', 'in:minus,parentheses'],
             'rounding_mode' => ['required', Rule::in(Company::ROUNDING_MODES)],
+            'timezone' => ['nullable', 'string', Rule::in(\DateTimeZone::listIdentifiers())],
             'date_format' => ['nullable', 'in:d/m/Y,m/d/Y,Y-m-d,d-m-Y'],
             'time_format' => ['nullable', 'in:24h,12h'],
             'fiscal_year_start' => ['nullable', 'integer', 'min:1', 'max:12'],

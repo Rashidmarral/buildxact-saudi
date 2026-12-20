@@ -591,7 +591,7 @@ class CompanyController extends Controller
     public function resetSettings(Company $company)
     {
         $defaults = [
-            'currency' => Currency::default()?->code ?? 'SAR', 'locale' => 'en', 'timezone' => config('app.timezone'),
+            'currency' => Currency::default()?->code ?? 'SAR', 'locale' => 'en', 'timezone' => \App\Models\Setting::get('general_default_timezone', config('daftari.default_timezone')),
             'primary_customer_type' => 'mixed', 'negative_number_format' => 'minus',
             'po_approval_threshold' => null, 'expense_approval_threshold' => null,
             'invoice_prefix' => 'INV', 'next_invoice_number' => 1,

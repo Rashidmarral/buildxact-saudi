@@ -23,6 +23,7 @@
         password: '',
         passwordConfirmation: '',
         get passwordLongEnough() { return this.password.length >= 8 },
+        get passwordHasMix() { return /[A-Za-z]/.test(this.password) && /[0-9]/.test(this.password) },
         // 0-4: length, mixed case, a digit, a symbol. A hint only — the
         // server's rule is still the only gate.
         get strength() {
@@ -81,6 +82,7 @@
             this.step1Error = null;
             if (!this.emailLooksValid) { this.step1Error = @js(__('Enter a valid email address.')); return; }
             if (!this.passwordLongEnough) { this.step1Error = @js(__('Password must be at least 8 characters.')); return; }
+            if (!this.passwordHasMix) { this.step1Error = @js(__('Password must include a letter and a number.')); return; }
             if (!this.passwordsMatch) { this.step1Error = @js(__('Passwords do not match.')); return; }
             this.step = 2;
         },
@@ -144,6 +146,10 @@
                     <p class="mt-1.5 flex items-center gap-1.5 text-xs" :class="passwordLongEnough ? 'text-emerald-600' : 'text-slate-400'">
                         <span x-text="passwordLongEnough ? '✓' : '✕'"></span>
                         {{ __('At least 8 characters') }}
+                    </p>
+                    <p class="mt-1 flex items-center gap-1.5 text-xs" :class="passwordHasMix ? 'text-emerald-600' : 'text-slate-400'">
+                        <span x-text="passwordHasMix ? '✓' : '✕'"></span>
+                        {{ __('Includes a letter and a number') }}
                     </p>
                 </div>
                 <div>

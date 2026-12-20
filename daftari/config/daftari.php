@@ -7,6 +7,16 @@ return [
 
     'trial_days' => (int) env('TRIAL_DAYS', 14),
     'default_currency' => env('DEFAULT_CURRENCY', 'SAR'),
+
+    // Timezone given to a new company when the platform admin has not chosen
+    // one. Tax invoices are dated in the company timezone, so a Saudi product
+    // must not fall back to UTC (UTC+3 would date late-evening invoices a day early).
+    'default_timezone' => env('DEFAULT_TIMEZONE', 'Asia/Riyadh'),
+
+    // Reject signup passwords found in public breach lists (k-anonymity range
+    // lookup, fails open). Switched off in the test suite.
+    'check_leaked_passwords' => (bool) env('CHECK_LEAKED_PASSWORDS', true),
+
     'payment_gateway' => env('PAYMENT_GATEWAY', 'manual'),
 
     // Daftari's own billing identity, shown on the SaaS subscription

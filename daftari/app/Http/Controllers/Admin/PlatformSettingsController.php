@@ -58,7 +58,7 @@ class PlatformSettingsController extends Controller
             'general_platform_name' => Setting::get('general_platform_name', config('app.name')),
             'general_platform_url' => Setting::get('general_platform_url', config('app.url')),
             'general_default_country' => Setting::get('general_default_country', 'SA'),
-            'general_default_timezone' => Setting::get('general_default_timezone', config('app.timezone')),
+            'general_default_timezone' => Setting::get('general_default_timezone', config('daftari.default_timezone')),
             'general_default_language' => Setting::get('general_default_language', config('app.locale')),
             'general_default_currency' => Setting::get('general_default_currency', config('daftari.default_currency')),
             'general_date_format' => Setting::get('general_date_format', 'd/m/Y'),

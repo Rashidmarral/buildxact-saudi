@@ -10102,5 +10102,9 @@
     "production": "إنتاج",
     "Cost centre (optional)": "مركز التكلفة (اختياري)",
     "Split across :n cost centres — change the split on the Cost Centres page.": "موزّع على :n من مراكز التكلفة — غيّر التوزيع من صفحة مراكز التكلفة.",
-    "Choose a cost centre for this expense.": "اختر مركز تكلفة لهذا المصروف."
+    "Choose a cost centre for this expense.": "اختر مركز تكلفة لهذا المصروف.",
+    "Your company is on UTC. Invoices, bills and ZATCA documents are dated in the company timezone, so one created late in the evening in Saudi Arabia would carry the previous day. Choose Asia/Riyadh (UTC+3).": "شركتك على التوقيت العالمي (UTC). تُؤرَّخ الفواتير وفواتير الموردين ومستندات هيئة الزكاة بالمنطقة الزمنية للشركة، لذا فإن أي مستند يُنشأ في وقت متأخر من المساء في السعودية سيحمل تاريخ اليوم السابق. اختر Asia/Riyadh (UTC+3).",
+    "Password must include a letter and a number.": "يجب أن تحتوي كلمة المرور على حرف ورقم.",
+    "Includes a letter and a number": "تحتوي على حرف ورقم",
+    "This password has appeared in a known data breach. Choose a different one.": "ظهرت كلمة المرور هذه في تسريب بيانات معروف. اختر كلمة مرور مختلفة."
 }

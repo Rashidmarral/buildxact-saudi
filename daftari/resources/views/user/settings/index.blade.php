@@ -526,7 +526,29 @@
 
             <h3 class="font-semibold text-slate-900 pt-2">{{ __('Regional preferences') }}</h3>
             <p class="text-sm text-slate-500 -mt-2">{{ __('Overrides the platform-wide defaults for your company only. Leave on "Platform default" to follow whatever the platform is currently set to.') }}</p>
+            @php
+                $__tzChoices = ['Asia/Riyadh', 'Asia/Dubai', 'Asia/Kuwait', 'Asia/Qatar', 'Asia/Bahrain', 'Asia/Muscat', 'Asia/Amman', 'Africa/Cairo', 'Europe/Istanbul', 'Europe/London', 'UTC'];
+                $__tzCurrent = (string) old('timezone', $company->timezone);
+                if ($__tzCurrent !== '' && ! in_array($__tzCurrent, $__tzChoices, true)) {
+                    $__tzChoices[] = $__tzCurrent;
+                }
+                $__tzEffective = $company->timezone ?: \App\Models\Setting::get('general_default_timezone', config('app.timezone'));
+            @endphp
+            @if (in_array($__tzEffective, ['UTC', 'GMT', 'Etc/UTC'], true))
+                <div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                    {{ __('Your company is on UTC. Invoices, bills and ZATCA documents are dated in the company timezone, so one created late in the evening in Saudi Arabia would carry the previous day. Choose Asia/Riyadh (UTC+3).') }}
+                </div>
+            @endif
             <div class="grid sm:grid-cols-4 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700">{{ __('Timezone') }}</label>
+                    <select name="timezone" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+                        <option value="">{{ __('Platform default') }}</option>
+                        @foreach ($__tzChoices as $__tz)
+                            <option value="{{ $__tz }}" @selected($__tzCurrent === $__tz)>{{ $__tz }} (UTC{{ \Illuminate\Support\Carbon::now($__tz)->format('P') }})</option>
+                        @endforeach
+                    </select>
+                </div>
                 <div>
                     <label class="block text-sm font-medium text-slate-700">{{ __('Date format') }}</label>
                     <select name="date_format" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
