@@ -5,7 +5,7 @@ namespace App\Services\Reports;
 use App\Models\Invoice;
 use App\Models\InvoiceItem;
 use App\Models\Tag;
-use Illuminate\Support\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
 /**
@@ -26,7 +26,7 @@ class SalesMarginService
     /**
      * @return Collection<int, array{invoice: Invoice, line: InvoiceItem, quantity: float, revenue: float, cost: float}>
      */
-    public function lines(Carbon $from, Carbon $to, ?int $tagId = null, bool $withItems = true): Collection
+    public function lines(CarbonInterface $from, CarbonInterface $to, ?int $tagId = null, bool $withItems = true): Collection
     {
         $invoices = Invoice::with(['client:id,name,name_ar', 'salesperson:id,name', 'items'.($withItems ? '.item' : '')])
             ->where('is_imported', false)

@@ -154,4 +154,14 @@ class MarginAnalysisTest extends TestCase
         $this->actingAs($this->owner)->get(route('app.inventory.profitability'))
             ->assertOk()->assertSee('3,375.00')->assertDontSee('700.00');
     }
+
+    public function test_item_profitability_accepts_a_custom_period(): void
+    {
+        $client = $this->client('Custom Period');
+        $this->sale($client, $this->item(), 1, 100, unitCost: 40);
+
+        $this->actingAs($this->owner)->get(route('app.inventory.profitability', [
+            'period' => 'custom', 'from' => now()->subDay()->toDateString(), 'to' => now()->addDay()->toDateString(),
+        ]))->assertOk()->assertSee('100.00');
+    }
 }
