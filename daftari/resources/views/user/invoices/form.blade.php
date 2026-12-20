@@ -149,6 +149,8 @@ $initialTermsPreset = in_array($initialTermsDays, $presetTermsDays, true) ? (str
                 </select>
             </div>
         @endif
+        @php $__cc = \App\Support\CostCentreChoice::currentFor('invoice', $invoice->id); @endphp
+        @include('user.partials.cost-centre-select', ['selected' => $__cc['id'], 'split' => $__cc['split']])
         </div>
     </div>
 

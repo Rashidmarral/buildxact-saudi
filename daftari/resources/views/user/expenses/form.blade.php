@@ -163,6 +163,8 @@
         </div>
     @endif
 
+    @include('user.partials.cost-centre-select', ['selected' => $expense->cost_center_id, 'caps' => true, 'required' => (bool) auth()->user()->company->cost_center_required_on_expenses])
+
     @if (app(\App\Services\Features\FeatureAccessService::class)->enabled(auth()->user()->company, 'machinery_equipment') && $machinery->isNotEmpty())
         <div>
             <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Machinery (optional)') }}</label>

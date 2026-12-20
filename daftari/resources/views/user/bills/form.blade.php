@@ -88,6 +88,8 @@ $company = auth()->user()->company;
                 </select>
             </div>
         @endif
+        @php $__cc = \App\Support\CostCentreChoice::currentFor('bill', $bill->id); @endphp
+        @include('user.partials.cost-centre-select', ['selected' => $__cc['id'], 'split' => $__cc['split']])
         <div>
             <label class="block text-sm font-medium text-slate-700">{{ __('Currency') }}</label>
             <select name="currency" id="currency" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">

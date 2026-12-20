@@ -10099,5 +10099,8 @@
     "SADAD Payments": "دفعات سداد",
     "SADAD reference (optional)": "مرجع سداد (اختياري)",
     "compliance": "امتثال",
-    "production": "إنتاج"
+    "production": "إنتاج",
+    "Cost centre (optional)": "مركز التكلفة (اختياري)",
+    "Split across :n cost centres — change the split on the Cost Centres page.": "موزّع على :n من مراكز التكلفة — غيّر التوزيع من صفحة مراكز التكلفة.",
+    "Choose a cost centre for this expense.": "اختر مركز تكلفة لهذا المصروف."
 }

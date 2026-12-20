@@ -249,6 +249,10 @@ class BillController extends Controller
             $this->syncItems($bill, $data['items']);
             $bill->recalculateTotals();
 
+            if (array_key_exists('cost_center_id', $data)) {
+                \App\Support\CostCentreChoice::sync($company->id, 'bill', $bill->id, $data['cost_center_id'] ? (int) $data['cost_center_id'] : null);
+            }
+
             if ($whtRateId) {
                 $whtBase = (float) $bill->subtotal - (float) $bill->discount_total;
                 $bill->wht_amount = round($whtBase * (float) $bill->whtRate->rate / 100, 2);
@@ -788,6 +792,7 @@ class BillController extends Controller
         return $request->validate([
             'supplier_id' => ['required', Rule::exists('suppliers', 'id')->where('company_id', $companyId)],
             'project_id' => ['nullable', Rule::exists('projects', 'id')->where('company_id', $companyId)],
+            'cost_center_id' => \App\Support\CostCentreChoice::rule($companyId),
             'warehouse_id' => ['nullable', Rule::exists('warehouses', 'id')->where('company_id', $companyId)],
             'wht_rate_id' => ['nullable', Rule::exists('wht_rates', 'id')->where('company_id', $companyId)],
             'reverse_charge' => ['nullable', 'boolean'],

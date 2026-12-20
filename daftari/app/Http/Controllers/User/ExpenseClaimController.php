@@ -47,6 +47,7 @@ class ExpenseClaimController extends Controller
                 'submitted_by' => Auth::id(),
                 'claim_number' => ExpenseClaim::nextNumber(Auth::user()->company_id),
                 'title' => $data['title'],
+                'cost_center_id' => $data['cost_center_id'] ?? null,
                 'notes' => $data['notes'] ?? null,
                 'status' => 'draft',
                 'total' => collect($data['items'])->sum('gross_amount'),
@@ -87,7 +88,7 @@ class ExpenseClaimController extends Controller
 
         DB::transaction(function () use ($expenseClaim, $data) {
             $expenseClaim->update([
-                'title' => $data['title'], 'notes' => $data['notes'] ?? null, 'status' => 'draft', 'rejection_reason' => null,
+                'title' => $data['title'], 'cost_center_id' => $data['cost_center_id'] ?? null, 'notes' => $data['notes'] ?? null, 'status' => 'draft', 'rejection_reason' => null,
                 'total' => collect($data['items'])->sum('gross_amount'),
             ]);
             $expenseClaim->items()->delete();
@@ -139,6 +140,7 @@ class ExpenseClaimController extends Controller
 
                 $expense = Expense::create([
                     'expense_category_id' => $item->expense_category_id,
+                    'cost_center_id' => $expenseClaim->cost_center_id,
                     'created_by' => $expenseClaim->submitted_by,
                     'vendor_name' => $item->vendor_name,
                     'description' => $item->description,
@@ -292,6 +294,7 @@ class ExpenseClaimController extends Controller
 
         $data = $request->validate([
             'title' => ['required', 'string', 'max:150'],
+            'cost_center_id' => \App\Support\CostCentreChoice::rule($companyId),
             'notes' => ['nullable', 'string', 'max:2000'],
             'items' => ['required', 'array', 'min:1', 'max:100'],
             'items.*.expense_date' => ['required', 'date'],

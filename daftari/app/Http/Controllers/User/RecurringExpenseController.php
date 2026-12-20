@@ -50,6 +50,7 @@ class RecurringExpenseController extends Controller
                 $recurringExpense->title = $source->title;
                 $recurringExpense->expense_category_id = $source->expense_category_id;
                 $recurringExpense->project_id = $source->project_id;
+                $recurringExpense->cost_center_id = $source->cost_center_id;
                 $recurringExpense->bank_account_id = $source->bank_account_id;
                 $recurringExpense->account_id = $source->account_id;
                 $recurringExpense->vendor_name = $source->vendor_name;
@@ -154,6 +155,7 @@ class RecurringExpenseController extends Controller
             'title' => ['required', 'string', 'max:255'],
             'expense_category_id' => ['nullable', Rule::exists('expense_categories', 'id')->where('company_id', $companyId)],
             'project_id' => ['nullable', Rule::exists('projects', 'id')->where('company_id', $companyId)],
+            'cost_center_id' => \App\Support\CostCentreChoice::rule($companyId),
             'bank_account_id' => ['nullable', Rule::exists('bank_accounts', 'id')->where('company_id', $companyId)],
             'account_id' => ['nullable', Rule::exists('accounts', 'id')->where('company_id', $companyId)->where('is_active', true)],
             'vendor_name' => ['nullable', 'string', 'max:255'],

@@ -350,6 +350,10 @@ class InvoiceController extends Controller
             $this->syncItems($invoice, $data['items']);
             $invoice->recalculateTotals();
 
+            if (array_key_exists('cost_center_id', $data)) {
+                \App\Support\CostCentreChoice::sync($company->id, 'invoice', $invoice->id, $data['cost_center_id'] ? (int) $data['cost_center_id'] : null);
+            }
+
             // The real total (vat_amount per line, discount, retention)
             // only exists once items are synced and totaled above, so a
             // "partially paid" amount can only be bounds-checked against
@@ -682,6 +686,10 @@ class InvoiceController extends Controller
             $invoice->items()->delete();
             $this->syncItems($invoice, $data['items']);
             $invoice->recalculateTotals();
+
+            if (array_key_exists('cost_center_id', $data)) {
+                \App\Support\CostCentreChoice::sync($company->id, 'invoice', $invoice->id, $data['cost_center_id'] ? (int) $data['cost_center_id'] : null);
+            }
         });
 
         // Security audit finding M-16: draft invoice edits went completely
@@ -1527,6 +1535,7 @@ class InvoiceController extends Controller
             'warehouse_id' => ['nullable', Rule::exists('warehouses', 'id')->where('company_id', $companyId)],
             'salesperson_id' => ['nullable', Rule::exists('salespersons', 'id')->where('company_id', $companyId)],
             'project_id' => ['nullable', Rule::exists('projects', 'id')->where('company_id', $companyId)],
+            'cost_center_id' => \App\Support\CostCentreChoice::rule($companyId),
             // Settles an earlier advance (ZATCA type-386 prepayment
             // invoice) — see ZatcaXmlGenerator::generate()'s
             // $appliedPrepayment handling. Must belong to this company,

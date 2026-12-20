@@ -1830,10 +1830,11 @@ class LedgerPostingService
                     'account_id' => ($split->category?->linkedAccount ?? $expenseAccount)->id,
                     'debit' => $split->amount,
                     'memo' => $expense->vendor_name,
+                    'cost_center_id' => $expense->cost_center_id,
                 ];
             }
         } else {
-            $lines[] = ['account_id' => $expenseAccount->id, 'debit' => $expense->amount, 'memo' => $expense->vendor_name];
+            $lines[] = ['account_id' => $expenseAccount->id, 'debit' => $expense->amount, 'memo' => $expense->vendor_name, 'cost_center_id' => $expense->cost_center_id];
         }
 
         $lines[] = ['account_id' => $counterpart->id, 'credit' => $expense->amount + $expense->vat_amount];

@@ -124,6 +124,8 @@
         </div>
     @endif
 
+    @include('user.partials.cost-centre-select', ['selected' => $recurringExpense->cost_center_id, 'caps' => true])
+
     <div>
         <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Notes') }}</label>
         <textarea name="notes" rows="2" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">{{ old('notes', $recurringExpense->notes) }}</textarea>

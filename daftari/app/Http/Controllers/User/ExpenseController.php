@@ -85,7 +85,7 @@ class ExpenseController extends Controller
 
         return view('user.expenses.form', [
             'expense' => $source ? new Expense([
-                'expense_category_id' => $source->expense_category_id, 'project_id' => $source->project_id,
+                'expense_category_id' => $source->expense_category_id, 'project_id' => $source->project_id, 'cost_center_id' => $source->cost_center_id,
                 'machinery_asset_id' => $source->machinery_asset_id, 'bank_account_id' => $source->bank_account_id,
                 'employee_id' => $source->employee_id, 'paid_by_owner' => $source->paid_by_owner, 'account_id' => $source->account_id,
                 'vendor_name' => $source->vendor_name, 'description' => $source->description,
@@ -578,6 +578,7 @@ class ExpenseController extends Controller
         $data = $request->validate([
             'expense_category_id' => ['nullable', Rule::exists('expense_categories', 'id')->where('company_id', $companyId)],
             'project_id' => ['nullable', Rule::exists('projects', 'id')->where('company_id', $companyId)],
+            'cost_center_id' => \App\Support\CostCentreChoice::rule($companyId),
             'machinery_asset_id' => ['nullable', Rule::exists('machinery_assets', 'id')->where('company_id', $companyId)],
             'machinery_hire_in_contract_id' => ['nullable', Rule::exists('machinery_hire_in_contracts', 'id')->where('company_id', $companyId)],
             'bank_account_id' => ['nullable', Rule::exists('bank_accounts', 'id')->where('company_id', $companyId)],
@@ -594,6 +595,19 @@ class ExpenseController extends Controller
             'splits.*.expense_category_id' => ['nullable', Rule::exists('expense_categories', 'id')->where('company_id', $companyId)],
             'splits.*.gross_amount' => ['nullable', 'numeric', 'min:0.01'],
         ]);
+
+        // The company-wide "cost centre required on expenses" switch used to
+        // gate bills only. It now covers direct expenses too, but only when
+        // the form actually offers a cost centre (feature on, one defined) —
+        // otherwise nobody could save an expense at all.
+        $company = Auth::user()->company;
+        if ($company->cost_center_required_on_expenses
+            && empty($data['cost_center_id'])
+            && \App\Support\CostCentreChoice::available($company)->isNotEmpty()) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'cost_center_id' => __('Choose a cost centre for this expense.'),
+            ]);
+        }
 
         // "Paid personally by the owner" always means no company account
         // funded it (yet) — it's booked as an accrued payable to be

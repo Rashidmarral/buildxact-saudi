@@ -17,7 +17,7 @@ class RecurringExpense extends Model
     public const FREQUENCIES = ['weekly', 'monthly', 'quarterly', 'yearly'];
 
     protected $fillable = [
-        'company_id', 'expense_category_id', 'project_id', 'bank_account_id', 'account_id', 'created_by',
+        'company_id', 'expense_category_id', 'project_id', 'cost_center_id', 'bank_account_id', 'account_id', 'created_by',
         'title', 'vendor_name', 'description', 'gross_amount', 'tax_category', 'reference',
         'frequency', 'start_date', 'next_run_date', 'end_date', 'status', 'last_generated_at', 'generated_count', 'notes',
     ];
@@ -107,6 +107,7 @@ class RecurringExpense extends Model
                 'company_id' => $this->company_id,
                 'expense_category_id' => $this->expense_category_id,
                 'project_id' => $this->project_id,
+                'cost_center_id' => $this->cost_center_id,
                 'bank_account_id' => $this->bank_account_id,
                 'account_id' => $this->account_id,
                 'created_by' => $this->created_by,

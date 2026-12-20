@@ -32,6 +32,7 @@
             <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Notes') }}</label>
             <input type="text" name="notes" maxlength="2000" value="{{ old('notes', $claim->notes) }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
         </div>
+        @include('user.partials.cost-centre-select', ['selected' => $claim->cost_center_id, 'caps' => true])
     </div>
 
     <div class="bg-white rounded-xl border border-slate-100 p-6">
