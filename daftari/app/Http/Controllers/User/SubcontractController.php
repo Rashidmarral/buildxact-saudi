@@ -638,7 +638,7 @@ class SubcontractController extends Controller
 
         $data = $request->validate([
             'payment_voucher_id' => ['required', 'array', 'min:1'],
-            'payment_voucher_id.*' => [Rule::exists('payment_vouchers', 'id')],
+            'payment_voucher_id.*' => [Rule::exists('payment_vouchers', 'id')->where('company_id', Auth::user()->company_id)],
             'milestone_id' => ['nullable', Rule::exists('subcontract_milestones', 'id')->where('subcontract_id', $subcontract->id)],
             // "the last voucher 6000 is against same project but
             // different work... we have an option to add subproject
@@ -753,10 +753,13 @@ class SubcontractController extends Controller
         $request->merge(['party_type' => $this->partyTypeScope()]);
 
         $data = $request->validate([
-            'project_id' => ['required', Rule::exists('projects', 'id')],
+            // Tenant isolation: the `exists` validator queries the table
+            // directly, so Eloquent's company scope does not apply — every
+            // id stored on the contract must be pinned to this company.
+            'project_id' => ['required', Rule::exists('projects', 'id')->where('company_id', Auth::user()->company_id)],
             'party_type' => ['required', Rule::in(['supplier', 'employee'])],
-            'supplier_id' => ['required_if:party_type,supplier', 'nullable', Rule::exists('suppliers', 'id')],
-            'employee_id' => ['required_if:party_type,employee', 'nullable', Rule::exists('employees', 'id')],
+            'supplier_id' => ['required_if:party_type,supplier', 'nullable', Rule::exists('suppliers', 'id')->where('company_id', Auth::user()->company_id)],
+            'employee_id' => ['required_if:party_type,employee', 'nullable', Rule::exists('employees', 'id')->where('company_id', Auth::user()->company_id)],
             'contract_number' => ['nullable', 'string', 'max:100'],
             'title' => ['nullable', 'string', 'max:255'],
             'contract_value' => ['required', 'numeric', 'min:0'],

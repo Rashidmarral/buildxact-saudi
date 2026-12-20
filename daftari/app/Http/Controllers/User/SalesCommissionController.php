@@ -55,7 +55,7 @@ class SalesCommissionController extends Controller
                 ->each(fn (CreditNote $c) => $c->invoice && ! $c->invoice->is_imported
                     ? $add($c->invoice->salesperson_id, round((float) $c->subtotal * ((float) $c->exchange_rate ?: 1.0), 2), 'credits') : null);
         } else {
-            InvoicePayment::with('invoice')->whereBetween('paid_at', [$from, $to])->get()->each(function (InvoicePayment $p) use ($add) {
+            InvoicePayment::with('invoice')->whereHas('invoice')->whereBetween('paid_at', [$from, $to])->get()->each(function (InvoicePayment $p) use ($add) {
                 $i = $p->invoice;
                 if (! $i || $i->is_imported || ! $i->salesperson_id || in_array($i->status, self::EXCLUDED_STATUSES, true) || (float) $i->total <= 0) {
                     return;
