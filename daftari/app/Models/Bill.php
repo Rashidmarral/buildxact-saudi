@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToCompany;
 use App\Models\Concerns\ComputesDiscount;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -146,6 +147,15 @@ class Bill extends Model
         $step = $chain->currentStep($this);
 
         return $step ? $chain->canActOn($step, $user) : $user->hasPermission('approvals');
+    }
+
+    /** Statuses of a bill that is not in the books: unposted, awaiting approval or voided. */
+    public const NOT_POSTED_STATUSES = ['draft', 'pending_approval', 'void'];
+
+    /** Only bills that have been posted (not draft, awaiting approval or void). */
+    public function scopeFinalized(Builder $query): Builder
+    {
+        return $query->whereNotIn($query->qualifyColumn('status'), self::NOT_POSTED_STATUSES);
     }
 
     public function purchaseReturns(): HasMany

@@ -1101,7 +1101,7 @@ class FinancialReportService
     {
         $salesRows = Invoice::where('company_id', $company->id)
             ->whereBetween('issue_date', [$from, $to])
-            ->whereNotIn('status', ['draft', 'cancelled'])
+            ->issued()
             ->get();
 
         $prepaymentVatDue = (float) PrepaymentInvoice::where('company_id', $company->id)
@@ -1114,8 +1114,8 @@ class FinancialReportService
 
         $outputTax = round((float) $salesRows->sum('vat_total') + $prepaymentVatDue - $advanceCreditVatAlreadyReported - $prepaymentVatApplied, 2);
         $inputTax = round(
-            (float) Bill::where('company_id', $company->id)->whereBetween('bill_date', [$from, $to])->whereNotIn('status', ['draft', 'void'])->sum('vat_total')
-            + (float) Expense::where('company_id', $company->id)->whereBetween('expense_date', [$from, $to])->where('status', '!=', 'rejected')->sum('vat_amount'),
+            (float) Bill::where('company_id', $company->id)->whereBetween('bill_date', [$from, $to])->finalized()->sum('vat_total')
+            + (float) Expense::where('company_id', $company->id)->whereBetween('expense_date', [$from, $to])->counted()->sum('vat_amount'),
             2
         );
 
@@ -1483,7 +1483,7 @@ class FinancialReportService
 
         $revenueByProject = Invoice::where('company_id', $company->id)
             ->whereNotNull('project_id')
-            ->whereNotIn('status', ['draft', 'cancelled'])
+            ->issued()
             ->whereBetween('issue_date', [$from, $to])
             ->selectRaw('project_id, SUM(total) as total')
             ->groupBy('project_id')
@@ -1497,7 +1497,7 @@ class FinancialReportService
 
         $directCostsByProject = Bill::where('company_id', $company->id)
             ->whereNotNull('project_id')
-            ->whereNotIn('status', ['draft', 'void'])
+            ->finalized()
             ->whereBetween('bill_date', [$from, $to])
             ->selectRaw('project_id, SUM(total) as total')
             ->groupBy('project_id')

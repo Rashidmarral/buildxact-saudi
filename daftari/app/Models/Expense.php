@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToCompany;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -138,5 +139,11 @@ class Expense extends Model
     public static function taxRateFor(string $taxCategory): float
     {
         return $taxCategory === 'standard_15' ? 15.0 : 0.0;
+    }
+
+    /** Only expenses that count in the books and VAT: not rejected and not still awaiting approval (nothing is posted until approval). */
+    public function scopeCounted(Builder $query): Builder
+    {
+        return $query->whereNotIn($query->qualifyColumn('status'), ['pending_approval', 'rejected']);
     }
 }

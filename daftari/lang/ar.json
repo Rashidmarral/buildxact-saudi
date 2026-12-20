@@ -8205,5 +8205,8 @@
     "No quotations were issued in this period.": "لم تصدر أي عروض أسعار في هذه الفترة.",
     ":n document is in another currency and is counted but not valued.|:n documents are in another currency and are counted but not valued.": ":n مستند بعملة أخرى ويُحتسب بالعدد دون قيمة.|:n مستندات بعملة أخرى وتُحتسب بالعدد دون قيمة.",
     "Revenue is after line and invoice discounts, converted to the company currency, with draft, cancelled, pending-approval and imported invoices left out. Cost is the unit cost recorded on each invoice line when it was sold (or the item's purchase price if none was recorded). Credit notes are not deducted. Revenue and cost exclude VAT.": "الإيراد بعد خصومات البنود والفاتورة ومحوّل إلى عملة الشركة، مع استبعاد الفواتير المسودة والملغاة وقيد الاعتماد والمستوردة. التكلفة هي تكلفة الوحدة المسجّلة على كل بند وقت البيع (أو سعر شراء الصنف إن لم تُسجَّل). لا تُخصم الإشعارات الدائنة. الإيراد والتكلفة بدون ضريبة القيمة المضافة.",
-    "Turnover": "دوران المخزون"
+    "Turnover": "دوران المخزون",
+    "Issued invoices": "الفواتير الصادرة",
+    "This invoice is still awaiting approval — it cannot be synced to ZATCA until it is approved and issued.": "هذه الفاتورة لا تزال بانتظار الاعتماد — لا يمكن مزامنتها مع هيئة الزكاة والضريبة والجمارك إلا بعد اعتمادها وإصدارها.",
+    "This invoice is awaiting approval — it can be synced to ZATCA once it is approved.": "هذه الفاتورة بانتظار الاعتماد — يمكن مزامنتها مع هيئة الزكاة والضريبة والجمارك بعد اعتمادها."
 }

@@ -81,7 +81,7 @@ class ReportController extends Controller
 
         $salesRows = Invoice::with('client', 'warehouse', 'salesperson')
             ->whereBetween('issue_date', [$period['from'], $period['to']])
-            ->whereNotIn('status', ['draft', 'cancelled'])
+            ->issued()
             ->when($request->filled('warehouse_id'), fn ($q) => $q->where('warehouse_id', $request->query('warehouse_id')))
             ->when($request->filled('client_id'), fn ($q) => $q->where('client_id', $request->query('client_id')))
             ->when($request->filled('salesperson_id'), fn ($q) => $q->where('salesperson_id', $request->query('salesperson_id')))
@@ -90,14 +90,14 @@ class ReportController extends Controller
 
         $purchaseRows = Bill::with('supplier')
             ->whereBetween('bill_date', [$period['from'], $period['to']])
-            ->whereNotIn('status', ['draft', 'void'])
+            ->finalized()
             ->when($request->filled('supplier_id'), fn ($q) => $q->where('supplier_id', $request->query('supplier_id')))
             ->orderByDesc('bill_date')
             ->get();
 
         $expenseRows = Expense::with('category')
             ->whereBetween('expense_date', [$period['from'], $period['to']])
-            ->where('status', '!=', 'rejected')
+            ->counted()
             ->orderByDesc('expense_date')
             ->get();
 
@@ -1250,24 +1250,39 @@ class ReportController extends Controller
             ->where('currency', $company->currency)
             ->when($request->filled('client_id'), fn ($q) => $q->where('client_id', $request->query('client_id')))
             ->when($request->filled('salesperson_id'), fn ($q) => $q->where('salesperson_id', $request->query('salesperson_id')))
-            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->query('status')))
+            // Without a status chosen, only issued invoices count: drafts, cancelled
+            // invoices and ones awaiting approval are in no ledger or VAT return.
+            // Picking a status still lets you look at those.
+            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->query('status')), fn ($q) => $q->issued())
             ->when($request->filled('search'), fn ($q) => $q->where('invoice_number', 'like', '%'.$request->query('search').'%'))
             ->orderByDesc('issue_date')
             ->get()
             ->each(function (Invoice $invoice) use (&$items, $request) {
+                // An overall invoice discount reduces every line (and its VAT) in
+                // proportion, exactly as the invoice total does.
+                $subtotal = (float) $invoice->subtotal;
+                $keep = $subtotal > 0 ? 1 - ((float) $invoice->discount_total / $subtotal) : 1.0;
+
                 foreach ($invoice->items as $line) {
+                    $net = round((float) $line->quantity * (float) $line->unit_price * $keep, 2);
+                    $tax = round((float) $line->vat_amount * $keep, 2);
+                    $total = round($net + $tax, 2);
+
                     if ($request->filled('item_id') && $line->item_id != $request->query('item_id')) {
                         continue;
                     }
-                    if ($request->filled('min_amount') && $line->line_total < (float) $request->query('min_amount')) {
+                    if ($request->filled('min_amount') && $total < (float) $request->query('min_amount')) {
                         continue;
                     }
-                    if ($request->filled('max_amount') && $line->line_total > (float) $request->query('max_amount')) {
+                    if ($request->filled('max_amount') && $total > (float) $request->query('max_amount')) {
                         continue;
                     }
                     $items->push((object) [
                         'invoice' => $invoice,
                         'line' => $line,
+                        'net' => $net,
+                        'tax' => $tax,
+                        'total' => $total,
                     ]);
                 }
             });
@@ -1275,21 +1290,21 @@ class ReportController extends Controller
         $sort = $request->query('sort', 'date');
         $direction = $request->query('direction', 'desc');
         $items = $items->sortBy(fn ($row) => match ($sort) {
-            'amount' => $row->line->line_total,
+            'amount' => $row->total,
             'customer' => $row->invoice->displayClientName(),
             default => $row->invoice->issue_date,
         }, SORT_REGULAR, $direction === 'desc')->values();
 
         if ($request->query('export') === 'csv') {
             return $this->csvResponse('sales-report.csv', [__('Date'), __('Invoice'), __('Customer'), __('Description'), __('Total')],
-                $items->map(fn ($r) => [$r->invoice->issue_date->format('Y-m-d'), $r->invoice->invoice_number, $r->invoice->displayClientName(), $r->line->description, number_format($r->line->line_total, 2, '.', '')]));
+                $items->map(fn ($r) => [$r->invoice->issue_date->format('Y-m-d'), $r->invoice->invoice_number, $r->invoice->displayClientName(), $r->line->description, number_format($r->total, 2, '.', '')]));
         }
 
         if ($request->query('export') === 'excel') {
             $bytes = app(SimpleTableExcelExporter::class)->export($company, __('Sales Report'),
                 __('Period: :from to :to', ['from' => $period['from']->format('d M Y'), 'to' => $period['to']->format('d M Y')]),
                 [__('Date'), __('Invoice'), __('Customer'), __('Description'), __('Total')],
-                $items->map(fn ($r) => [$r->invoice->issue_date->format('Y-m-d'), $r->invoice->invoice_number, $r->invoice->displayClientName(), $r->line->description, (float) $r->line->line_total])->all(),
+                $items->map(fn ($r) => [$r->invoice->issue_date->format('Y-m-d'), $r->invoice->invoice_number, $r->invoice->displayClientName(), $r->line->description, (float) $r->total])->all(),
                 [4], 'revenue');
 
             return $this->xlsxResponse($bytes, 'sales-report.xlsx');
@@ -1299,9 +1314,10 @@ class ReportController extends Controller
             'invoiceCount' => $items->pluck('invoice.id')->unique()->count(),
             'lineCount' => $items->count(),
             'discountTotal' => $items->pluck('invoice')->unique('id')->sum('discount_total'),
-            'taxableSales' => $items->sum(fn ($r) => $r->line->quantity * $r->line->unit_price),
-            'taxTotal' => $items->sum('line.vat_amount'),
-            'totalSales' => $items->sum('line.line_total'),
+            // After the overall invoice discount, so taxable sales + tax = total sales.
+            'taxableSales' => round($items->sum('net'), 2),
+            'taxTotal' => round($items->sum('tax'), 2),
+            'totalSales' => round($items->sum('total'), 2),
         ];
 
         if ($request->query('export') === 'pdf') {

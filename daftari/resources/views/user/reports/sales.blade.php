@@ -43,8 +43,8 @@
     <div>
         <label class="block text-xs font-medium text-slate-500">{{ __('Invoice status') }}</label>
         <select name="status" class="mt-1 w-full rounded-lg border border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
-            <option value="">{{ __('All statuses') }}</option>
-            @foreach (['draft','sent','paid','partially_paid','overdue','cancelled'] as $s)
+            <option value="">{{ __('Issued invoices') }}</option>
+            @foreach (['draft','pending_approval','sent','paid','partially_paid','overdue','cancelled'] as $s)
                 <option value="{{ $s }}" @selected(request('status') === $s)>{{ ucfirst(str_replace('_',' ',$s)) }}</option>
             @endforeach
         </select>
@@ -121,7 +121,7 @@
                             <td class="py-2"><a href="{{ route('app.invoices.show', $row->invoice) }}" class="text-brand-700 hover:underline">{{ $row->invoice->invoice_number }}</a></td>
                             <td class="py-2">{{ $row->invoice->displayClientName() }}</td>
                             <td class="py-2">{{ $row->line->description }}</td>
-                            <td class="py-2 text-end">{{ \App\Support\Money::format($row->line->line_total) }}</td>
+                            <td class="py-2 text-end">{{ \App\Support\Money::format($row->total) }}</td>
                         </tr>
                     @endforeach
                 </tbody>

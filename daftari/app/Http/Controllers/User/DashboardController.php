@@ -100,11 +100,11 @@ class DashboardController extends Controller
         $baseCurrencyInvoices = (clone $invoices)->where('currency', $company->currency);
 
         $stats = [
-            'total_invoiced' => (clone $baseCurrencyInvoices)->sum('total'),
+            'total_invoiced' => (clone $baseCurrencyInvoices)->issued()->sum('total'),
             'total_outstanding' => (clone $baseCurrencyInvoices)->whereIn('status', ['sent', 'partially_paid', 'overdue'])->get()->sum(fn ($i) => $i->balanceDue()),
-            'total_paid_this_month' => (clone $baseCurrencyInvoices)->whereBetween('issue_date', [$monthStart->toDateString(), $monthEnd->toDateString()])->sum('amount_paid'),
-            'total_expenses_this_month' => Expense::whereBetween('expense_date', [$monthStart->toDateString(), $monthEnd->toDateString()])->sum('amount'),
-            'total_purchases_this_month' => Bill::whereBetween('bill_date', [$monthStart->toDateString(), $monthEnd->toDateString()])->where('currency', $company->currency)->sum('total'),
+            'total_paid_this_month' => (clone $baseCurrencyInvoices)->issued()->whereBetween('issue_date', [$monthStart->toDateString(), $monthEnd->toDateString()])->sum('amount_paid'),
+            'total_expenses_this_month' => Expense::counted()->whereBetween('expense_date', [$monthStart->toDateString(), $monthEnd->toDateString()])->sum('amount'),
+            'total_purchases_this_month' => Bill::finalized()->whereBetween('bill_date', [$monthStart->toDateString(), $monthEnd->toDateString()])->where('currency', $company->currency)->sum('total'),
             'invoice_count' => (clone $invoices)->count(),
             'overdue_count' => (clone $invoices)->where('status', 'overdue')->count(),
             'open_quotations' => Quotation::whereIn('status', ['draft', 'issued'])->count(),
@@ -330,7 +330,7 @@ class DashboardController extends Controller
 
         $pending = Invoice::where('company_id', $company->id)
             ->where('type', 'simplified')
-            ->whereNotIn('status', ['draft', 'cancelled'])
+            ->issued()
             ->whereDoesntHave('zatcaInvoiceLogs', fn ($q) => $q->whereIn('status', ['cleared', 'reported']))
             ->where('created_at', '<=', now()->subHours(18))
             ->orderBy('created_at')
@@ -399,9 +399,9 @@ class DashboardController extends Controller
 
         // Scoped to the company's base currency throughout this method —
         // see the comment on $baseCurrencyInvoices in index() for why.
-        $invoicesByDay = Invoice::where('issue_date', '>=', $since7)->where('currency', $company->currency)->get(['issue_date', 'total'])
+        $invoicesByDay = Invoice::issued()->where('issue_date', '>=', $since7)->where('currency', $company->currency)->get(['issue_date', 'total'])
             ->groupBy(fn ($i) => $i->issue_date->toDateString())->map->sum('total');
-        $billsByDay = Bill::where('bill_date', '>=', $since7)->where('currency', $company->currency)->get(['bill_date', 'total'])
+        $billsByDay = Bill::finalized()->where('bill_date', '>=', $since7)->where('currency', $company->currency)->get(['bill_date', 'total'])
             ->groupBy(fn ($b) => $b->bill_date->toDateString())->map->sum('total');
         $receivedByDay = InvoicePayment::where('paid_at', '>=', $since7)->whereHas('invoice', fn ($q) => $q->where('currency', $company->currency))->get(['paid_at', 'amount'])
             ->groupBy(fn ($p) => $p->paid_at->toDateString())->map->sum('amount');
@@ -420,7 +420,7 @@ class DashboardController extends Controller
             'sent' => $days->map(fn ($d) => round((float) ($sentByDay[$d] ?? 0), 2))->all(),
         ];
 
-        $topItems = InvoiceItem::whereHas('invoice', fn ($q) => $q->where('issue_date', '>=', $since30)->where('currency', $company->currency))
+        $topItems = InvoiceItem::whereHas('invoice', fn ($q) => $q->issued()->where('issue_date', '>=', $since30)->where('currency', $company->currency))
             ->get(['item_id', 'description', 'line_total'])
             ->groupBy(fn ($line) => $line->item_id ?? 'row:'.$line->description)
             ->map(fn ($group) => ['label' => $group->first()->description, 'total' => round((float) $group->sum('line_total'), 2)])
@@ -428,7 +428,7 @@ class DashboardController extends Controller
             ->take(5)
             ->values();
 
-        $topCustomers = Invoice::where('issue_date', '>=', $since90)
+        $topCustomers = Invoice::issued()->where('issue_date', '>=', $since90)
             ->where('currency', $company->currency)
             ->with('client:id,name')
             ->get(['client_id', 'total'])

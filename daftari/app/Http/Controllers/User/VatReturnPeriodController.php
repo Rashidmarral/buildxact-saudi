@@ -487,17 +487,17 @@ class VatReturnPeriodController extends Controller
     {
         $salesRows = Invoice::where('company_id', $company->id)
             ->whereBetween('issue_date', [$periodStart, $periodEnd])
-            ->whereNotIn('status', ['draft', 'cancelled'])
+            ->issued()
             ->get();
 
         $purchaseRows = Bill::where('company_id', $company->id)
             ->whereBetween('bill_date', [$periodStart, $periodEnd])
-            ->whereNotIn('status', ['draft', 'void'])
+            ->finalized()
             ->get();
 
         $expenseRows = Expense::where('company_id', $company->id)
             ->whereBetween('expense_date', [$periodStart, $periodEnd])
-            ->where('status', '!=', 'rejected')
+            ->counted()
             ->get();
 
         // subtotal/vat_total are stored in each invoice's/bill's own

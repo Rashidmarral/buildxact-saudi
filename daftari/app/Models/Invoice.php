@@ -8,6 +8,7 @@ use App\Services\ZatcaQrGenerator;
 use App\Support\DocumentPartySnapshot;
 use App\Support\DocumentSellerSnapshot;
 use App\Support\Money;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -573,6 +574,10 @@ class Invoice extends Model
             return __('Complete ZATCA onboarding before syncing invoices.');
         }
 
+        if ($this->status === 'pending_approval') {
+            return __('This invoice is awaiting approval — it can be synced to ZATCA once it is approved.');
+        }
+
         if (in_array($this->status, ['draft', 'cancelled'], true)) {
             return __('Send this invoice before it can be synced to ZATCA.');
         }
@@ -590,6 +595,15 @@ class Invoice extends Model
         }
 
         return null;
+    }
+
+    /** Statuses of an invoice that has not been issued, so it is in no ledger, VAT return or ZATCA submission. */
+    public const NOT_ISSUED_STATUSES = ['draft', 'cancelled', 'pending_approval'];
+
+    /** Only invoices that have actually been issued (not draft, cancelled or still awaiting approval). */
+    public function scopeIssued(Builder $query): Builder
+    {
+        return $query->whereNotIn($query->qualifyColumn('status'), self::NOT_ISSUED_STATUSES);
     }
 
     public function recalculateTotals(): void

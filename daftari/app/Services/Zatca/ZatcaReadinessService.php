@@ -130,7 +130,7 @@ class ZatcaReadinessService
             ? __('None in the last 30 days.')
             : __(':n submission(s) failed in the last 30 days — review them on the ZATCA dashboard.', ['n' => $failed]));
 
-        $stale = Invoice::where('company_id', $company->id)->where('currency', $company->currency)->whereNotIn('status', ['draft', 'cancelled'])
+        $stale = Invoice::where('company_id', $company->id)->where('currency', $company->currency)->issued()
             ->where('is_imported', false)
             ->whereDoesntHave('zatcaInvoiceLogs', fn ($q) => $q->whereIn('status', ['cleared', 'reported']))
             ->where('created_at', '<=', now()->subHours(20))->where('created_at', '>=', now()->subDays(30))->count();

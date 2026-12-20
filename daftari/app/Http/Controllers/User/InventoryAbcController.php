@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * ABC classification: items ranked by value, then split so that the first items
  * making up 80% of the total are class A, the next 15% class B, and the long
- * tail (the last 5%) class C. Value is either net sales over a period or the
+ * tail (the last 5%) class C. Value is either net sales over a period (after line and overall invoice discounts) or the
  * stock value held today.
  */
 class InventoryAbcController extends Controller
@@ -84,7 +84,7 @@ class InventoryAbcController extends Controller
             ->where('invoices.is_imported', false)
             ->whereNotNull('invoice_items.item_id')
             ->whereDate('invoices.issue_date', '>=', $from)
-            ->selectRaw('invoice_items.item_id as item_id, SUM(invoice_items.quantity * invoice_items.unit_price * COALESCE(NULLIF(invoices.exchange_rate, 0), 1)) as value')
+            ->selectRaw('invoice_items.item_id as item_id, SUM(invoice_items.quantity * invoice_items.unit_price * COALESCE(NULLIF(invoices.exchange_rate, 0), 1) * CASE WHEN invoices.subtotal > 0 THEN 1 - COALESCE(invoices.discount_total, 0) * 1.0 / invoices.subtotal ELSE 1 END) as value')
             ->groupBy('invoice_items.item_id')
             ->get()->each(function ($r) use (&$values) {
                 $values[$r->item_id] = ($values[$r->item_id] ?? 0) + (float) $r->value;

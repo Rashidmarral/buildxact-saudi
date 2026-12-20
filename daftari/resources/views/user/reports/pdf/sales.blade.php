@@ -37,7 +37,7 @@
                 <td>{{ $row->invoice->invoice_number }}</td>
                 <td>{{ $row->invoice->displayClientName() }}</td>
                 <td>{{ $row->line->description }}</td>
-                <td class="num">{{ number_format($row->line->line_total, 2) }}</td>
+                <td class="num">{{ number_format($row->total, 2) }}</td>
             </tr>
         @endforeach
         <tr class="total-row">

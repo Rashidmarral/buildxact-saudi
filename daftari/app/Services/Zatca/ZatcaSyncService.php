@@ -138,7 +138,7 @@ class ZatcaSyncService
     {
         return Invoice::where('company_id', $company->id)
             ->where('currency', $company->currency)
-            ->whereNotIn('status', ['draft', 'cancelled'])
+            ->issued()
             ->where('is_imported', false)
             ->when(! $company->zatca_sync_b2b, fn ($q) => $q->where('type', '!=', 'standard'))
             ->when(! $company->zatca_sync_b2c, fn ($q) => $q->where('type', '!=', 'simplified'))
@@ -361,6 +361,17 @@ class ZatcaSyncService
                 'invoice_id' => $invoice->id,
                 'status' => 'failed',
                 'error_message' => __('This invoice was imported from another system, where it was already issued. It is not submitted to ZATCA from here.'),
+            ]);
+        }
+
+        // An invoice still awaiting approval has not been issued: reporting it
+        // to ZATCA now would be irreversible if the approver then rejects it.
+        if ($invoice->status === 'pending_approval') {
+            return new ZatcaInvoiceLog([
+                'company_id' => $invoice->company_id,
+                'invoice_id' => $invoice->id,
+                'status' => 'failed',
+                'error_message' => __('This invoice is still awaiting approval — it cannot be synced to ZATCA until it is approved and issued.'),
             ]);
         }
 

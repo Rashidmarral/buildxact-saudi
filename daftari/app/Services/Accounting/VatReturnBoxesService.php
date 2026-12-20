@@ -44,7 +44,7 @@ class VatReturnBoxesService
         $invoices = Invoice::with('items.taxRate')
             ->where('company_id', $company->id)
             ->whereBetween('issue_date', [$from, $to])
-            ->whereNotIn('status', ['draft', 'cancelled'])
+            ->issued()
             ->get();
 
         foreach ($invoices as $invoice) {
@@ -74,7 +74,7 @@ class VatReturnBoxesService
         $bills = Bill::with('items')
             ->where('company_id', $company->id)
             ->whereBetween('bill_date', [$from, $to])
-            ->whereNotIn('status', ['draft', 'void'])
+            ->finalized()
             ->get();
 
         foreach ($bills as $bill) {
@@ -98,7 +98,7 @@ class VatReturnBoxesService
 
         $expenses = Expense::where('company_id', $company->id)
             ->whereBetween('expense_date', [$from, $to])
-            ->where('status', '!=', 'rejected')
+            ->counted()
             ->get();
 
         foreach ($expenses as $expense) {
