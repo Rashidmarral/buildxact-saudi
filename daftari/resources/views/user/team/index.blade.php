@@ -27,6 +27,7 @@
                 <th class="px-6 py-3 font-medium">{{ __('Email') }}</th>
                 <th class="px-6 py-3 font-medium">{{ __('Roles') }}</th>
                 <th class="px-6 py-3 font-medium">{{ __('Branch') }}</th>
+                <th class="px-6 py-3 font-medium">{{ __('Last sign-in') }}</th>
                 <th class="px-6 py-3"></th>
             </tr>
         </thead>
@@ -64,6 +65,15 @@
                                     @endforeach
                                 </select>
                             </form>
+                        @endif
+                    </td>
+                    <td class="px-6 py-3 text-xs text-slate-500">
+                        @if ($member->last_login_at)
+                            <span title="{{ $member->last_login_at->format('Y-m-d H:i') }}">{{ $member->last_login_at->diffForHumans() }}</span>
+                        @elseif ($member->status === 'invited')
+                            {{ __('Not accepted yet') }}
+                        @else
+                            <span class="text-slate-400">{{ __('Not recorded yet') }}</span>
                         @endif
                     </td>
                     <td class="px-6 py-3 text-right">

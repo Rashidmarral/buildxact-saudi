@@ -68,10 +68,22 @@ class User extends Authenticatable implements MustVerifyEmailContract
         'two_factor_recovery_codes',
     ];
 
+    /**
+     * Stamps the sign-in time without touching updated_at or firing model
+     * events — it's bookkeeping, not an edit to the account.
+     */
+    public function recordLogin(): void
+    {
+        static::query()->whereKey($this->getKey())->update(['last_login_at' => now()]);
+        $this->last_login_at = now();
+        $this->syncOriginalAttribute('last_login_at');
+    }
+
     protected function casts(): array
     {
         return [
             'email_verified_at' => 'datetime',
+            'last_login_at' => 'datetime',
             'password_changed_at' => 'datetime',
             'phone_verified_at' => 'datetime',
             'password' => 'hashed',

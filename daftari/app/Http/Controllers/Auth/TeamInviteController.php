@@ -60,6 +60,7 @@ class TeamInviteController extends Controller
 
         Auth::login($member);
         $request->session()->regenerate();
+        $member->recordLogin();
 
         return redirect()->route('app.dashboard')->with('status', __('Welcome aboard!'));
     }

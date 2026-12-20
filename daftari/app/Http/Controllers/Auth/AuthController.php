@@ -93,6 +93,7 @@ class AuthController extends Controller
         }
 
         AuditLog::record('auth.login', $user, __('Logged in'));
+        $user->recordLogin();
         app(\App\Services\NewDeviceLoginAlert::class)->check($user, $request);
 
         if ($user->isSuperAdmin() || $user->isAdminStaff()) {
