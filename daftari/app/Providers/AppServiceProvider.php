@@ -7,6 +7,7 @@ use App\Support\DbOverlayTranslationLoader;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 
@@ -34,6 +35,10 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureStorageDriver();
         $this->configureMailDriver();
+
+        // Validation messages name a repeated field as "Quantity (Row 3)"
+        // instead of the raw "items.2.quantity" path.
+        Validator::resolver(fn ($translator, $data, $rules, $messages, $attributes) => new \App\Support\RowAwareValidator($translator, $data, $rules, $messages, $attributes));
 
         // Go-live audit finding: nothing forced URL generation (redirects,
         // signed links, asset() calls) onto https in production — a

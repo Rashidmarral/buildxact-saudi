@@ -8208,5 +8208,6 @@
     "Turnover": "دوران المخزون",
     "Issued invoices": "الفواتير الصادرة",
     "This invoice is still awaiting approval — it cannot be synced to ZATCA until it is approved and issued.": "هذه الفاتورة لا تزال بانتظار الاعتماد — لا يمكن مزامنتها مع هيئة الزكاة والضريبة والجمارك إلا بعد اعتمادها وإصدارها.",
-    "This invoice is awaiting approval — it can be synced to ZATCA once it is approved.": "هذه الفاتورة بانتظار الاعتماد — يمكن مزامنتها مع هيئة الزكاة والضريبة والجمارك بعد اعتمادها."
+    "This invoice is awaiting approval — it can be synced to ZATCA once it is approved.": "هذه الفاتورة بانتظار الاعتماد — يمكن مزامنتها مع هيئة الزكاة والضريبة والجمارك بعد اعتمادها.",
+    "Row :n": "السطر :n"
 }
