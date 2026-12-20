@@ -54,5 +54,5 @@
         @endif
     </table>
 </div>
-<p class="text-xs text-slate-400 mt-3">{{ __('Cost is the item\'s current purchase price × quantity sold — link items to their real cost to keep this report accurate. Revenue and cost exclude VAT.') }}</p>
+<p class="text-xs text-slate-400 mt-3">{{ __('Revenue is after line and invoice discounts, converted to the company currency, with draft, cancelled, pending-approval and imported invoices left out. Cost is the unit cost recorded on each invoice line when it was sold (or the item\'s purchase price if none was recorded). Credit notes are not deducted. Revenue and cost exclude VAT.') }}</p>
 @endsection

@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\User\Concerns\ExportsCsv;
 use App\Http\Controllers\User\Concerns\ResolvesPerPage;
 use App\Http\Controllers\User\Concerns\ResolvesReportPeriod;
-use App\Models\InvoiceItem;
 use App\Models\Item;
 use App\Models\ItemStock;
 use Illuminate\Http\Request;
@@ -289,26 +288,19 @@ class InventoryController extends Controller
 
         $period = $this->resolvePeriod($request);
 
-        $rows = InvoiceItem::with('item')
-            ->whereNotNull('item_id')
-            ->whereHas('invoice', fn ($q) => $q->whereNotIn('status', ['draft', 'cancelled'])->whereBetween('issue_date', [$period['from'], $period['to']]))
-            ->get()
-            ->groupBy('item_id')
-            ->filter(fn ($lines) => $lines->first()->item !== null)
+        $rows = app(\App\Services\Reports\SalesMarginService::class)
+            ->lines($period['from'], $period['to'])
+            ->filter(fn (array $row) => $row['line']->item_id !== null && $row['line']->item !== null)
+            ->groupBy(fn (array $row) => $row['line']->item_id)
             ->map(function ($lines) {
-                $item = $lines->first()->item;
-                $quantity = (float) $lines->sum('quantity');
-                $revenue = (float) $lines->sum(fn (InvoiceItem $l) => $l->quantity * $l->unit_price);
-                $cost = (float) $lines->sum(function (InvoiceItem $l) use ($item) {
-                    $unitCost = $l->unit_cost !== null ? (float) $l->unit_cost : (float) ($item->purchase_price ?? 0);
-
-                    return (float) $l->quantity * $unitCost;
-                });
+                $item = $lines->first()['line']->item;
+                $revenue = (float) $lines->sum('revenue');
+                $cost = (float) $lines->sum('cost');
                 $margin = $revenue - $cost;
 
                 return [
                     'item' => $item,
-                    'quantity' => $quantity,
+                    'quantity' => (float) $lines->sum('quantity'),
                     'revenue' => $revenue,
                     'cost' => $cost,
                     'margin' => $margin,

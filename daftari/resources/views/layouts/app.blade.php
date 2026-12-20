@@ -315,6 +315,9 @@
                         @include('partials.nav-subitem', ['route' => 'app.reports.fixed-asset-register', 'label' => __('Fixed asset register')])
                         @include('partials.nav-subitem', ['route' => 'app.reports.customer-payment-behaviour', 'label' => __('Customer payment behaviour')])
                         @include('partials.nav-subitem', ['route' => 'app.reports.sales-analysis', 'label' => __('Sales analysis')])
+                        @if (auth()->user()->canViewCosts())
+                            @include('partials.nav-subitem', ['route' => 'app.reports.margin-analysis', 'label' => __('Margin analysis')])
+                        @endif
                         @include('partials.nav-subitem', ['route' => 'app.reports.purchase-analysis', 'label' => __('Purchase analysis')])
                         @include('partials.nav-subitem', ['route' => 'app.reports.retention', 'label' => __('Retention register')])
                         @include('partials.nav-subitem', ['route' => 'app.reports.number-gaps', 'label' => __('Document number gaps')])

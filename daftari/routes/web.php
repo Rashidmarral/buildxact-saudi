@@ -578,6 +578,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::get('fixed-asset-register', \App\Http\Controllers\User\FixedAssetRegisterController::class)->name('fixed-asset-register');
         Route::get('customer-payment-behaviour', \App\Http\Controllers\User\CustomerPaymentBehaviourController::class)->name('customer-payment-behaviour');
         Route::get('sales-analysis', \App\Http\Controllers\User\SalesAnalysisController::class)->name('sales-analysis');
+        Route::get('margin-analysis', \App\Http\Controllers\User\MarginAnalysisController::class)->name('margin-analysis');
         Route::get('purchase-analysis', \App\Http\Controllers\User\PurchaseAnalysisController::class)->name('purchase-analysis');
         Route::get('number-gaps', \App\Http\Controllers\User\NumberGapController::class)->name('number-gaps');
         Route::get('financial-ratios', \App\Http\Controllers\User\FinancialRatiosController::class)->name('financial-ratios')->middleware('feature:financial_statements');
@@ -941,6 +942,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::get('inventory/slow-moving', [InventoryController::class, 'slowMoving'])->name('inventory.slow-moving');
         Route::get('inventory/stock-card', [InventoryController::class, 'stockCard'])->name('inventory.stock-card');
         Route::get('inventory/abc', [\App\Http\Controllers\User\InventoryAbcController::class, 'index'])->name('inventory.abc');
+        Route::get('inventory/turnover', [\App\Http\Controllers\User\InventoryTurnoverController::class, 'index'])->name('inventory.turnover');
         Route::get('inventory/profitability', [InventoryController::class, 'profitability'])->name('inventory.profitability');
     });
 
