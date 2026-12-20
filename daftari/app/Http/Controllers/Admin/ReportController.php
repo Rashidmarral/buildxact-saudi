@@ -47,7 +47,7 @@ class ReportController extends Controller
         $baseQuery = fn () => Invoice::withoutGlobalScopes()
             ->where('company_id', $company->id)
             ->whereBetween('issue_date', [$period['from'], $period['to']])
-            ->whereNotIn('status', ['draft', 'cancelled']);
+            ->issued();
 
         $combinedOutputVat = (float) $baseQuery()->sum('vat_total');
         $combinedNetSales = (float) $baseQuery()->sum('subtotal');

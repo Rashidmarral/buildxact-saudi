@@ -107,7 +107,7 @@ class MachineryAsset extends Model
      */
     public function totalRevenue(): float
     {
-        return (float) $this->invoices()->whereNotIn('status', ['draft', 'cancelled'])->sum('total');
+        return (float) $this->invoices()->issued()->sum('total');
     }
 
     /**

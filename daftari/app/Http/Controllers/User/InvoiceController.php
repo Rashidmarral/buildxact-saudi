@@ -108,7 +108,7 @@ class InvoiceController extends Controller
 
         $salespersonTotals = null;
         if ($request->filled('salesperson_id')) {
-            $counted = (clone $query)->whereNotIn('status', ['draft', 'cancelled'])->get();
+            $counted = (clone $query)->issued()->get();
             $salespersonTotals = [
                 'count' => $counted->count(),
                 'total' => (float) $counted->sum('total'),

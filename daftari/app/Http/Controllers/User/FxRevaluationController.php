@@ -182,14 +182,14 @@ class FxRevaluationController extends Controller
     private function openForeignBalances(Company $company, Carbon $asOf): array
     {
         $invoices = Invoice::with('client')
-            ->whereNotIn('status', ['draft', 'cancelled'])
+            ->issued()
             ->where('currency', '!=', $company->currency)
             ->where('issue_date', '<=', $asOf)
             ->get()
             ->filter(fn (Invoice $invoice) => $invoice->balanceDue() > 0.004);
 
         $bills = Bill::with('supplier')
-            ->whereNotIn('status', ['draft', 'void'])
+            ->finalized()
             ->where('currency', '!=', $company->currency)
             ->where('bill_date', '<=', $asOf)
             ->get()

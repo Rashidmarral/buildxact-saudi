@@ -489,7 +489,7 @@ class DashboardController extends Controller
         $monthLabels = $months->map(fn ($m) => Carbon::createFromFormat('Y-m', $m)->translatedFormat('M Y'));
 
         $revenueByMonth = Invoice::whereNotNull('machinery_asset_id')
-            ->whereNotIn('status', ['draft', 'cancelled'])
+            ->issued()
             ->where('issue_date', '>=', $since6Months)
             ->where('currency', $company->currency)
             ->get(['issue_date', 'total'])

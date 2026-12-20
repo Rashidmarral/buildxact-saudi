@@ -183,7 +183,7 @@ class InventoryController extends Controller
         $invoiceLast = \DB::table('invoice_items')
             ->join('invoices', 'invoices.id', '=', 'invoice_items.invoice_id')
             ->where('invoices.company_id', \Auth::user()->company_id)
-            ->whereNotIn('invoices.status', ['draft', 'cancelled'])
+            ->whereNotIn('invoices.status', \App\Models\Invoice::NOT_ISSUED_STATUSES)
             ->whereNull('invoices.deleted_at')
             ->whereNotNull('invoice_items.item_id')
             ->groupBy('invoice_items.item_id')

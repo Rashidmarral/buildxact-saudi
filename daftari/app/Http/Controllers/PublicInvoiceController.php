@@ -22,7 +22,7 @@ class PublicInvoiceController extends Controller
         $invoice = Invoice::withoutGlobalScopes()->with('items.item', 'items.taxRate', 'client', 'bankAccount', 'company', 'installments')->findOrFail($id);
 
         abort_unless(hash_equals($invoice->public_token, $token), 404);
-        abort_if($invoice->status === 'draft', 404);
+        abort_if(in_array($invoice->status, ['draft', 'pending_approval'], true), 404);
         // QA audit finding: an onboarded Phase 2 production company's
         // uncleared standard (B2B) invoice reached this public, no-login
         // page — see Invoice::requiresZatcaClearanceBeforeDelivery().
@@ -63,7 +63,7 @@ class PublicInvoiceController extends Controller
         $invoice = Invoice::withoutGlobalScopes()->with('client', 'company')->findOrFail($id);
 
         abort_unless(hash_equals($invoice->public_token, $token), 404);
-        abort_if($invoice->status === 'draft', 404);
+        abort_if(in_array($invoice->status, ['draft', 'pending_approval'], true), 404);
         abort_if($invoice->requiresZatcaClearanceBeforeDelivery(), 403);
         abort_if($invoice->balanceDue() <= 0.01, 404);
 
@@ -98,7 +98,7 @@ class PublicInvoiceController extends Controller
         $invoice = Invoice::withoutGlobalScopes()->with('items.item', 'items.taxRate', 'client', 'bankAccount', 'company')->findOrFail($id);
 
         abort_unless(hash_equals($invoice->public_token, $token), 404);
-        abort_if($invoice->status === 'draft', 404);
+        abort_if(in_array($invoice->status, ['draft', 'pending_approval'], true), 404);
         abort_if($invoice->requiresZatcaClearanceBeforeDelivery(), 403);
 
         $pdf = $renderer->render('documents.print.pdf', [

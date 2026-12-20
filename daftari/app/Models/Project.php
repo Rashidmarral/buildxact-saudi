@@ -153,7 +153,7 @@ class Project extends Model
      */
     public function revenue(): float
     {
-        return (float) $this->invoices()->whereNotIn('status', ['draft', 'cancelled'])->sum('total');
+        return (float) $this->invoices()->issued()->sum('total');
     }
 
     /**
@@ -167,7 +167,7 @@ class Project extends Model
     public function costs(): float
     {
         return (float) $this->expenses()->sum('amount')
-            + (float) $this->bills()->whereNotIn('status', ['draft', 'void'])->sum('total')
+            + (float) $this->bills()->finalized()->sum('total')
             + (float) $this->projectCosts()->sum('amount')
             + $this->directPaymentVoucherCosts();
     }
@@ -354,7 +354,7 @@ class Project extends Model
 
     public function retentionHeldTotal(): float
     {
-        return (float) $this->invoices()->whereNotIn('status', ['draft', 'cancelled'])->sum('retention_amount');
+        return (float) $this->invoices()->issued()->sum('retention_amount');
     }
 
     /** Approved, billable timesheets not yet included on any invoice. */

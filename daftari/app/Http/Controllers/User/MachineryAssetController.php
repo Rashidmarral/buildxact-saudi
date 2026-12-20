@@ -254,7 +254,7 @@ class MachineryAssetController extends Controller
         $machineryAsset->load('expenses.category', 'invoices');
 
         $rows = collect()
-            ->concat($machineryAsset->invoices->whereNotIn('status', ['draft', 'cancelled'])->map(fn (Invoice $i) => [
+            ->concat($machineryAsset->invoices->whereNotIn('status', Invoice::NOT_ISSUED_STATUSES)->map(fn (Invoice $i) => [
                 'date' => $i->issue_date, 'type' => 'revenue', 'number' => $i->invoice_number,
                 'party' => $i->client?->display_name, 'in_amount' => (float) $i->total, 'out_amount' => 0.0,
             ]))

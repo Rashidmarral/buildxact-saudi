@@ -158,7 +158,7 @@ class SupplierReconciliationService
         $company = $supplier->company;
         $entries = [];
 
-        $bills = Bill::withoutGlobalScopes()->where('supplier_id', $supplier->id)->whereNotIn('status', ['draft', 'void'])->where('currency', $company->currency)->get();
+        $bills = Bill::withoutGlobalScopes()->where('supplier_id', $supplier->id)->finalized()->where('currency', $company->currency)->get();
         foreach ($bills as $bill) {
             $entries[] = ['date' => $bill->bill_date->copy()->startOfDay(), 'refs' => array_filter([$bill->bill_number, $bill->supplier_reference]), 'label' => __('Bill :n', ['n' => $bill->bill_number]), 'amount' => round((float) $bill->total, 2), 'kind' => 'bill'];
         }

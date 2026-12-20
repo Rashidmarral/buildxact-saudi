@@ -99,7 +99,7 @@ class DeliveryNoteController extends Controller
         $search = trim((string) $request->query('q'));
 
         $invoices = Invoice::with('client', 'items')
-            ->whereNotIn('status', ['draft', 'cancelled'])
+            ->issued()
             ->when($search !== '', fn ($q) => $q->where(fn ($q2) => $q2
                 ->where('invoice_number', 'like', "%{$search}%")
                 ->orWhereHas('client', fn ($q3) => $q3->where('name', 'like', "%{$search}%"))))

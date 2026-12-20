@@ -68,10 +68,10 @@ class ClientPortalController extends Controller
     public function dashboard(Request $request)
     {
         $client = $request->attributes->get('portalClient');
-        $invoices = $client->invoices()->whereNotIn('status', ['draft', 'cancelled'])->get();
+        $invoices = $client->invoices()->issued()->get();
 
         $outstanding = $invoices->sum(fn ($invoice) => max(0, $invoice->balanceDue()));
-        $recentInvoices = $client->invoices()->whereNotIn('status', ['draft'])->latest('issue_date')->latest('id')->take(5)->get();
+        $recentInvoices = $client->invoices()->whereNotIn('status', ['draft', 'pending_approval'])->latest('issue_date')->latest('id')->take(5)->get();
 
         return view('portal.dashboard', [
             'client' => $client,
@@ -85,7 +85,7 @@ class ClientPortalController extends Controller
     public function invoices(Request $request)
     {
         $client = $request->attributes->get('portalClient');
-        $invoices = $client->invoices()->whereNotIn('status', ['draft'])->latest('issue_date')->latest('id')->paginate(20);
+        $invoices = $client->invoices()->whereNotIn('status', ['draft', 'pending_approval'])->latest('issue_date')->latest('id')->paginate(20);
 
         return view('portal.invoices', ['client' => $client, 'invoices' => $invoices]);
     }
@@ -110,7 +110,7 @@ class ClientPortalController extends Controller
 
     private function statementLines(Client $client)
     {
-        $invoices = $client->invoices()->whereNotIn('status', ['draft', 'cancelled'])->get();
+        $invoices = $client->invoices()->issued()->get();
         $payments = InvoicePayment::whereIn('invoice_id', $invoices->pluck('id'))->get();
 
         $entries = collect();

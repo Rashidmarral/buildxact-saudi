@@ -1360,7 +1360,7 @@ class ReportController extends Controller
         // numbers in regardless of which side of the business it came
         // from.
         $sales = Invoice::whereBetween('issue_date', [$period['from'], $period['to']])
-            ->whereNotIn('status', ['draft', 'cancelled'])
+            ->issued()
             ->where('currency', $company->currency)
             ->get(['issue_date', 'total']);
 
@@ -2335,11 +2335,11 @@ class ReportController extends Controller
         }
 
         if ($type === 'customer') {
-            $docs = $party->invoices()->whereNotIn('status', ['draft', 'cancelled'])->when($currency, fn ($q) => $q->where('currency', $currency))->get()->filter(fn (Invoice $i) => $i->balanceDue() > 0.004);
+            $docs = $party->invoices()->issued()->when($currency, fn ($q) => $q->where('currency', $currency))->get()->filter(fn (Invoice $i) => $i->balanceDue() > 0.004);
             $rows = $docs->map(fn (Invoice $i) => ['number' => $i->invoice_number, 'date' => $i->issue_date, 'due_date' => $i->due_date, 'total' => (float) $i->total, 'balance' => $i->balanceDue()])->values();
             $buckets = $this->bucketBalances($docs, fn (Invoice $i) => $i->due_date ?? $i->issue_date, fn (Invoice $i) => $i->balanceDue());
         } else {
-            $docs = $party->bills()->whereNotIn('status', ['draft', 'void'])->when($currency, fn ($q) => $q->where('currency', $currency))->get()->filter(fn (Bill $b) => $b->balanceDue() > 0.004);
+            $docs = $party->bills()->finalized()->when($currency, fn ($q) => $q->where('currency', $currency))->get()->filter(fn (Bill $b) => $b->balanceDue() > 0.004);
             $rows = $docs->map(fn (Bill $b) => ['number' => $b->bill_number, 'date' => $b->bill_date, 'due_date' => $b->due_date, 'total' => (float) $b->total, 'balance' => $b->balanceDue()])->values();
             $buckets = $this->bucketBalances($docs, fn (Bill $b) => $b->due_date ?? $b->bill_date, fn (Bill $b) => $b->balanceDue());
         }
@@ -2371,7 +2371,7 @@ class ReportController extends Controller
         // Statement instead, where it can be viewed one currency at a
         // time.
         $rows = $this->partyRows(
-            Invoice::with('client')->whereNotIn('status', ['draft', 'cancelled'])->where('currency', $company->currency)->get(),
+            Invoice::with('client')->issued()->where('currency', $company->currency)->get(),
             InvoicePayment::class, 'invoice_id', 'client',
             $period,
         );
@@ -2438,7 +2438,7 @@ class ReportController extends Controller
         // Same base-currency scoping as customers() above — see its
         // comment for why.
         $rows = $this->partyRows(
-            Bill::with('supplier')->whereNotIn('status', ['draft', 'void'])->where('currency', $company->currency)->get(),
+            Bill::with('supplier')->finalized()->where('currency', $company->currency)->get(),
             BillPayment::class, 'bill_id', 'supplier',
             $period,
         );
@@ -2771,7 +2771,7 @@ class ReportController extends Controller
 
         $rows = Invoice::with('client')
             ->when($salespersonId, fn ($q) => $q->where('salesperson_id', $salespersonId))
-            ->whereNotIn('status', ['draft', 'cancelled'])
+            ->issued()
             ->where('currency', $company->currency)
             ->whereHas('client')
             ->get()
@@ -2849,7 +2849,7 @@ class ReportController extends Controller
         $company = Auth::user()->company;
 
         $rows = Bill::with('supplier')
-            ->whereNotIn('status', ['draft', 'void'])
+            ->finalized()
             ->where('currency', $company->currency)
             ->whereHas('supplier')
             ->get()
@@ -2881,7 +2881,7 @@ class ReportController extends Controller
         $company = Auth::user()->company;
 
         return Invoice::with('client')
-            ->whereNotIn('status', ['draft', 'cancelled'])
+            ->issued()
             ->where('currency', $company->currency)
             ->whereHas('client')
             ->get()
@@ -2909,7 +2909,7 @@ class ReportController extends Controller
         $company = Auth::user()->company;
 
         return Bill::with('supplier')
-            ->whereNotIn('status', ['draft', 'void'])
+            ->finalized()
             ->where('currency', $company->currency)
             ->whereHas('supplier')
             ->get()
@@ -2965,8 +2965,8 @@ class ReportController extends Controller
         }
 
         $used = $type === 'customer'
-            ? $party->invoices()->whereNotIn('status', ['draft', 'cancelled'])->distinct()->pluck('currency')
-            : $party->bills()->whereNotIn('status', ['draft', 'void'])->distinct()->pluck('currency');
+            ? $party->invoices()->issued()->distinct()->pluck('currency')
+            : $party->bills()->finalized()->distinct()->pluck('currency');
 
         return collect([$company->currency, ...$used->filter()->all()])->unique()->sort()->values()->all();
     }
@@ -3000,7 +3000,7 @@ class ReportController extends Controller
         $lines = collect();
         $openingBalance = 0.0;
 
-        $invoices = $client->invoices()->whereNotIn('status', ['draft', 'cancelled'])->when($currency, fn ($q) => $q->where('currency', $currency))->get();
+        $invoices = $client->invoices()->issued()->when($currency, fn ($q) => $q->where('currency', $currency))->get();
         $invoiceIds = $invoices->pluck('id');
 
         // "there is one transfer reference how can i deal with it" — a
@@ -3109,7 +3109,7 @@ class ReportController extends Controller
         $lines = collect();
         $openingBalance = 0.0;
 
-        $bills = $supplier->bills()->whereNotIn('status', ['draft', 'void'])->when($currency, fn ($q) => $q->where('currency', $currency))->get();
+        $bills = $supplier->bills()->finalized()->when($currency, fn ($q) => $q->where('currency', $currency))->get();
         $payments = BillPayment::with('bill')->whereIn('bill_id', $bills->pluck('id'))->get();
 
         foreach ($bills as $bill) {

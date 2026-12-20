@@ -493,7 +493,7 @@ class CompanyAuditService
         $unsynced = collect();
 
         Invoice::where('company_id', $company->id)
-            ->whereNotIn('status', ['draft', 'cancelled'])
+            ->issued()
             ->whereBetween('issue_date', [$from, $to])
             ->whereDoesntHave('zatcaInvoiceLogs', fn ($q) => $q->whereIn('status', ['cleared', 'reported']))
             ->get()

@@ -61,7 +61,7 @@ class SendFxRevaluationReminders extends Command
     private function hasOpenForeignBalance(Company $company, \Illuminate\Support\Carbon $asOf): bool
     {
         $hasOpenInvoice = Invoice::where('company_id', $company->id)
-            ->whereNotIn('status', ['draft', 'cancelled'])
+            ->issued()
             ->where('currency', '!=', $company->currency)
             ->where('issue_date', '<=', $asOf)
             ->get()
@@ -72,7 +72,7 @@ class SendFxRevaluationReminders extends Command
         }
 
         return Bill::where('company_id', $company->id)
-            ->whereNotIn('status', ['draft', 'void'])
+            ->finalized()
             ->where('currency', '!=', $company->currency)
             ->where('bill_date', '<=', $asOf)
             ->get()

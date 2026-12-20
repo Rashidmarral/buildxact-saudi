@@ -159,7 +159,7 @@ class ClientStatementController extends Controller
     private function buildStatement(Client $client, array $period, ?Project $project, string $currency, \App\Models\Company $company): array
     {
         $invoices = $client->invoices()
-            ->whereNotIn('status', ['draft', 'cancelled'])
+            ->issued()
             ->where('currency', $currency)
             ->when($project, fn ($q) => $q->where('project_id', $project->id))
             ->with(['items', 'invoicePayments', 'creditNotes' => fn ($q) => $q->where('status', 'issued'), 'debitNotes' => fn ($q) => $q->where('status', 'issued')])
@@ -390,7 +390,7 @@ class ClientStatementController extends Controller
     private function availableCurrencies(Client $client, \App\Models\Company $company): array
     {
         $used = $client->invoices()
-            ->whereNotIn('status', ['draft', 'cancelled'])
+            ->issued()
             ->distinct()
             ->pluck('currency')
             ->filter()
