@@ -109,6 +109,7 @@ class LedgerPostingService
                         'debit' => $line['debit'] ?? 0,
                         'credit' => $line['credit'] ?? 0,
                         'memo' => $line['memo'] ?? null,
+                        'cost_center_id' => $line['cost_center_id'] ?? null,
                     ]);
                 }
 
@@ -228,6 +229,7 @@ class LedgerPostingService
             'debit' => $line->credit,
             'credit' => $line->debit,
             'memo' => $line->memo,
+            'cost_center_id' => $line->cost_center_id,
         ])->all();
 
         return $this->post($company, $sourceType.'_reversal', $sourceId, $description, $date ?? now(), $lines);
@@ -1477,6 +1479,42 @@ class LedgerPostingService
      * (both are ultimately owed to GOSI, just from different sources)
      * until a separate payment records the actual remittance.
      */
+    /**
+     * Debit lines for salary and employer GOSI, grouped by cost centre.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function payrollExpenseLines(PayrollRun $payrollRun, int $salaryAccountId, int $gosiAccountId): array
+    {
+        $groups = [];
+
+        foreach ($payrollRun->items()->with('employee:id,cost_center_id')->get() as $item) {
+            $key = (int) ($item->employee?->cost_center_id ?? 0);
+            $groups[$key]['salary'] = ($groups[$key]['salary'] ?? 0) + (float) $item->gross_salary;
+            $groups[$key]['gosi'] = ($groups[$key]['gosi'] ?? 0) + (float) $item->gosi_employer_contribution;
+        }
+
+        // Nothing tagged: keep the single untagged pair, so the entry is
+        // identical to what older runs posted.
+        if (count($groups) === 0 || (count($groups) === 1 && isset($groups[0]))) {
+            return [
+                ['account_id' => $salaryAccountId, 'debit' => $payrollRun->total_gross, 'memo' => $payrollRun->run_number],
+                ['account_id' => $gosiAccountId, 'debit' => $payrollRun->total_gosi_employer],
+            ];
+        }
+
+        ksort($groups);
+        $lines = [];
+
+        foreach ($groups as $costCenterId => $amounts) {
+            $tag = $costCenterId > 0 ? ['cost_center_id' => $costCenterId] : [];
+            $lines[] = ['account_id' => $salaryAccountId, 'debit' => round($amounts['salary'], 2), 'memo' => $payrollRun->run_number] + $tag;
+            $lines[] = ['account_id' => $gosiAccountId, 'debit' => round($amounts['gosi'], 2)] + $tag;
+        }
+
+        return $lines;
+    }
+
     public function postPayrollRun(PayrollRun $payrollRun): ?JournalEntry
     {
         $company = $payrollRun->company;
@@ -1495,12 +1533,17 @@ class LedgerPostingService
 
         $totalGosi = (float) $payrollRun->total_gosi_employee + (float) $payrollRun->total_gosi_employer;
 
-        $lines = [
-            ['account_id' => $salaryExpense->id, 'debit' => $payrollRun->total_gross, 'memo' => $payrollRun->run_number],
-            ['account_id' => $gosiExpense->id, 'debit' => $payrollRun->total_gosi_employer],
-            ['account_id' => $gosiPayable->id, 'credit' => $totalGosi],
-            ['account_id' => $salariesPayable->id, 'credit' => $payrollRun->total_net],
-        ];
+        // Salary and employer-GOSI cost is split by each employee's cost centre
+        // (when one is set) so the cost-centre P&L carries payroll. The totals
+        // and the balance are unchanged; employees without a cost centre stay
+        // together on one untagged line, exactly as before.
+        $lines = array_merge(
+            $this->payrollExpenseLines($payrollRun, $salaryExpense->id, $gosiExpense->id),
+            [
+                ['account_id' => $gosiPayable->id, 'credit' => $totalGosi],
+                ['account_id' => $salariesPayable->id, 'credit' => $payrollRun->total_net],
+            ],
+        );
 
         if ($payrollRun->total_other_deductions > 0 && $deductionsPayable) {
             $lines[] = ['account_id' => $deductionsPayable->id, 'credit' => $payrollRun->total_other_deductions];

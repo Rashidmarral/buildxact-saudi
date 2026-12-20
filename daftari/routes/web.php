@@ -951,6 +951,8 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::resource('employees', EmployeeController::class)->except(['show']);
         Route::post('employees/{employee}/terminate', [EmployeeController::class, 'terminate'])->name('employees.terminate');
 
+        Route::get('payroll-reports/register', [\App\Http\Controllers\User\PayrollReportController::class, 'register'])->name('payroll-reports.register');
+        Route::get('payroll-reports/gosi', [\App\Http\Controllers\User\PayrollReportController::class, 'gosi'])->name('payroll-reports.gosi');
         Route::resource('payroll', PayrollRunController::class)->only(['index', 'create', 'store', 'show'])->parameters(['payroll' => 'payrollRun']);
         Route::post('payroll/{payrollRun}/items/{item}', [PayrollRunController::class, 'updateItem'])->name('payroll.items.update');
         Route::get('employee-documents', [\App\Http\Controllers\User\EmployeeDocumentController::class, 'index'])->name('employee-documents.index');

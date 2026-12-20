@@ -14,7 +14,7 @@ class Employee extends Model
     public function changeLogFields(): array
     {
         return [
-            'full_name' => __('Name'), 'national_id' => __('National ID / Iqama'), 'job_title' => __('Job title'), 'department' => __('Department'),
+            'full_name' => __('Name'), 'national_id' => __('National ID / Iqama'), 'job_title' => __('Job title'), 'department' => __('Department'), 'cost_center_id' => __('Cost centre'),
             'employment_type' => __('Employment type'), 'iban' => __('IBAN'), 'bank_name' => __('Bank'),
             'basic_salary' => __('Basic salary'), 'housing_allowance' => __('Housing allowance'), 'transport_allowance' => __('Transport allowance'),
             'other_allowance' => __('Other allowance'), 'hire_date' => __('Hire date'), 'contract_end_date' => __('Contract end date'), 'status' => __('Status'),
@@ -34,7 +34,7 @@ class Employee extends Model
     protected $fillable = [
         'company_id', 'branch_id', 'employee_number', 'full_name', 'full_name_ar',
         'national_id', 'nationality', 'is_saudi', 'date_of_birth', 'gender',
-        'mobile', 'email', 'address', 'job_title', 'department', 'employment_type',
+        'mobile', 'email', 'address', 'job_title', 'department', 'cost_center_id', 'employment_type',
         'is_operator', 'license_number', 'license_expiry_date',
         'iqama_expiry_date', 'passport_number', 'passport_expiry_date', 'work_permit_expiry_date', 'health_card_expiry_date', 'contract_end_date',
         'hire_date', 'termination_date', 'status',
@@ -93,6 +93,11 @@ class Employee extends Model
         asort($out);
 
         return $out;
+    }
+
+    public function costCenter(): BelongsTo
+    {
+        return $this->belongsTo(CostCenter::class);
     }
 
     public function branch(): BelongsTo

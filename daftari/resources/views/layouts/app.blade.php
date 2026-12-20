@@ -182,7 +182,7 @@
                 @endif
 
                 @if ($navCompany && $moduleAccess->enabled($navCompany, 'payroll'))
-                    @php($payrollActive = request()->routeIs('app.employees.*') || request()->routeIs('app.payroll.*') || request()->routeIs('app.employee-loans.*') || request()->routeIs('app.leave-requests.*') || request()->routeIs('app.attendance.*') || request()->routeIs('app.nitaqat.*') || request()->routeIs('app.employee-documents.*'))
+                    @php($payrollActive = request()->routeIs('app.employees.*') || request()->routeIs('app.payroll.*') || request()->routeIs('app.payroll-reports.*') || request()->routeIs('app.employee-loans.*') || request()->routeIs('app.leave-requests.*') || request()->routeIs('app.attendance.*') || request()->routeIs('app.nitaqat.*') || request()->routeIs('app.employee-documents.*'))
                     <details class="group" @if($payrollActive) open @endif>
                         <summary class="flex cursor-pointer list-none items-center gap-3 rounded-xl px-3 py-2.5 transition-colors {{ $payrollActive ? 'text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white' }}">
                             <span class="shrink-0 text-slate-500">@include('partials.icon', ['name' => 'payroll', 'class' => 'h-[18px] w-[18px]'])</span>
@@ -192,6 +192,8 @@
                         <div class="ms-6 mt-1 space-y-0.5 border-s border-white/5 ps-3">
                             @include('partials.nav-subitem', ['route' => 'app.employees.index', 'label' => __('Employees')])
                             @include('partials.nav-subitem', ['route' => 'app.payroll.index', 'label' => __('Payroll runs')])
+                            @include('partials.nav-subitem', ['route' => 'app.payroll-reports.register', 'label' => __('Payroll register')])
+                            @include('partials.nav-subitem', ['route' => 'app.payroll-reports.gosi', 'label' => __('GOSI contributions')])
                             @include('partials.nav-subitem', ['route' => 'app.employee-loans.index', 'label' => __('Employee Loans')])
                             @include('partials.nav-subitem', ['route' => 'app.nitaqat.index', 'label' => __('Saudization (Nitaqat)')])
                             @include('partials.nav-subitem', ['route' => 'app.employee-documents.index', 'label' => __('Document expiry')])

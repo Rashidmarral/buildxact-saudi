@@ -79,6 +79,16 @@
                 <input type="text" name="department" value="{{ old('department', $employee->department) }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
             </div>
             <div>
+                <label class="block text-sm font-medium text-slate-700">{{ __('Cost centre') }}</label>
+                <select name="cost_center_id" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+                    <option value="">{{ __('— None —') }}</option>
+                    @foreach ($costCenters as $cc)
+                        <option value="{{ $cc->id }}" @selected((string) old('cost_center_id', $employee->cost_center_id) === (string) $cc->id)>{{ $cc->code }} — {{ app()->getLocale() === 'ar' && $cc->name_ar ? $cc->name_ar : $cc->name }}</option>
+                    @endforeach
+                </select>
+                <p class="mt-1 text-xs text-slate-400">{{ __('Payroll salary and GOSI cost for this employee is booked to this cost centre.') }}</p>
+            </div>
+            <div>
                 <label class="block text-sm font-medium text-slate-700">{{ __('Employment type') }}</label>
                 <select name="employment_type" required class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
                     <option value="full_time" @selected(old('employment_type', $employee->employment_type ?? 'full_time') === 'full_time')>{{ __('Full-time') }}</option>

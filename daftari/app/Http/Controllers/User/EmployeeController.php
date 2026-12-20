@@ -8,6 +8,7 @@ use App\Models\Account;
 use App\Models\AccountMapping;
 use App\Models\AuditLog;
 use App\Models\Branch;
+use App\Models\CostCenter;
 use App\Models\Employee;
 use App\Models\EndOfServiceSettlement;
 use App\Services\Accounting\LedgerPostingService;
@@ -85,6 +86,7 @@ $employees = $query->paginate($this->resolvePerPage($request))->withQueryString(
         return view('user.employees.form', [
             'employee' => new Employee,
             'branches' => Branch::orderBy('name')->get(),
+            'costCenters' => CostCenter::where('is_active', true)->orderBy('code')->get(),
         ]);
     }
 
@@ -114,6 +116,7 @@ $employees = $query->paginate($this->resolvePerPage($request))->withQueryString(
         return view('user.employees.form', [
             'employee' => $employee,
             'branches' => Branch::orderBy('name')->get(),
+            'costCenters' => CostCenter::where('is_active', true)->orderBy('code')->get(),
         ]);
     }
 
@@ -234,6 +237,7 @@ $employees = $query->paginate($this->resolvePerPage($request))->withQueryString(
             'address' => ['nullable', 'string', 'max:255'],
             'job_title' => ['nullable', 'string', 'max:255'],
             'department' => ['nullable', 'string', 'max:255'],
+            'cost_center_id' => ['nullable', Rule::exists('cost_centers', 'id')->where('company_id', Auth::user()->company_id)],
             'employment_type' => ['nullable', Rule::in(['full_time', 'contract'])],
             'license_number' => ['nullable', 'string', 'max:30'],
             'license_expiry_date' => ['nullable', 'date'],
