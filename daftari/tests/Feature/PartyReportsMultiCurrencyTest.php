@@ -55,35 +55,40 @@ class PartyReportsMultiCurrencyTest extends TestCase
         ]);
     }
 
-    public function test_customer_report_only_counts_base_currency_invoices_for_a_multi_currency_client(): void
+    public function test_customer_report_converts_foreign_invoices_for_a_multi_currency_client(): void
     {
         [$company, $owner] = $this->makeOwner();
         $client = Client::create(['company_id' => $company->id, 'name' => 'Multi Currency Client']);
         $this->makeInvoice($company, $client, 'INV-SAR-1', 1000, 'SAR');
-        $this->makeInvoice($company, $client, 'INV-USD-1', 500, 'USD');
+        $this->makeInvoice($company, $client, 'INV-USD-1', 500, 'USD', 3.75);
 
         $response = $this->actingAs($owner)->get(route('app.reports.customers'));
 
         $response->assertOk();
         $rows = $response->viewData('rows');
         $this->assertCount(1, $rows);
-        $this->assertSame(1000.0, $rows->first()['invoiced']);
-        $this->assertSame(1000.0, $rows->first()['outstanding']);
+        // 1000 SAR + 500 USD booked at 3.75 = 2875 SAR.
+        $this->assertSame(2875.0, $rows->first()['invoiced']);
+        $this->assertSame(2875.0, $rows->first()['outstanding']);
+        $this->assertSame(1, $rows->first()['foreignCount']);
+        $this->assertSame(1, $response->viewData('foreignCount'));
+        $response->assertSee('Includes 1 foreign-currency documents converted to SAR at their booking rate.');
     }
 
-    public function test_supplier_report_only_counts_base_currency_bills_for_a_multi_currency_supplier(): void
+    public function test_supplier_report_converts_foreign_bills_for_a_multi_currency_supplier(): void
     {
         [$company, $owner] = $this->makeOwner();
         $supplier = Supplier::create(['company_id' => $company->id, 'name' => 'Multi Currency Supplier']);
         $this->makeBill($company, $supplier, 'BILL-SAR-1', 2000, 'SAR');
-        $this->makeBill($company, $supplier, 'BILL-EUR-1', 300, 'EUR');
+        $this->makeBill($company, $supplier, 'BILL-EUR-1', 300, 'EUR', 4.0);
 
         $response = $this->actingAs($owner)->get(route('app.reports.suppliers'));
 
         $response->assertOk();
         $rows = $response->viewData('rows');
         $this->assertCount(1, $rows);
-        $this->assertSame(2000.0, $rows->first()['invoiced']);
+        $this->assertSame(3200.0, $rows->first()['invoiced']);
+        $this->assertSame(3200.0, $rows->first()['outstanding']);
     }
 
     public function test_aging_report_converts_foreign_invoices_for_a_multi_currency_client(): void
@@ -120,5 +125,44 @@ class PartyReportsMultiCurrencyTest extends TestCase
         $this->assertSame(300.0, $eur['originalDue']);
         $this->assertSame('EUR', $eur['currency']);
         $this->assertSame(3200.0, $response->viewData('totalDue'));
+    }
+
+    public function test_customer_report_converts_a_foreign_payment_at_its_own_rate(): void
+    {
+        [$company, $owner] = $this->makeOwner();
+        $client = Client::create(['company_id' => $company->id, 'name' => 'Multi Currency Client']);
+        $invoice = $this->makeInvoice($company, $client, 'INV-USD-1', 500, 'USD', 3.75);
+        \App\Models\InvoicePayment::create(['invoice_id' => $invoice->id, 'amount' => 100, 'exchange_rate' => 3.80, 'paid_at' => now()->toDateString(), 'method' => 'bank']);
+        $invoice->update(['amount_paid' => 100]);
+
+        $row = $this->actingAs($owner)->get(route('app.reports.customers'))->viewData('rows')->first();
+
+        $this->assertSame(380.0, $row['received']);          // 100 USD paid at 3.80
+        $this->assertSame(1500.0, $row['outstanding']);      // 400 USD still open at 3.75
+    }
+
+    public function test_customer_and_supplier_exports_render_with_foreign_documents(): void
+    {
+        [$company, $owner] = $this->makeOwner();
+        $client = Client::create(['company_id' => $company->id, 'name' => 'C']);
+        $supplier = Supplier::create(['company_id' => $company->id, 'name' => 'S']);
+        $this->makeInvoice($company, $client, 'INV-USD-1', 500, 'USD', 3.75);
+        $this->makeBill($company, $supplier, 'BILL-EUR-1', 300, 'EUR', 4.0);
+
+        foreach (['customers', 'suppliers'] as $report) {
+            foreach (['csv', 'excel', 'pdf'] as $export) {
+                $this->actingAs($owner)->get(route('app.reports.'.$report, ['export' => $export]))->assertOk();
+            }
+        }
+    }
+
+    public function test_other_companies_foreign_documents_never_appear_in_the_customer_report(): void
+    {
+        [$company, $owner] = $this->makeOwner();
+        [$other] = $this->makeOwner();
+        $theirs = Client::create(['company_id' => $other->id, 'name' => 'Theirs']);
+        $this->makeInvoice($other, $theirs, 'INV-X', 999, 'USD', 3.75);
+
+        $this->assertCount(0, $this->actingAs($owner)->get(route('app.reports.customers'))->viewData('rows'));
     }
 }

@@ -29,6 +29,10 @@
 ]])
 
 @include('documents.print.partials.report.section-title', ['en' => $partyLabelEn.' '.__('DETAIL'), 'ar' => $partyLabelAr])
+@if (($summary['foreignCount'] ?? 0) > 0)
+<p style="margin-top: 12px; font-size: 11px; color: #475569;">{{ __('Includes :count foreign-currency documents converted to :currency at their booking rate.', ['count' => $summary['foreignCount'], 'currency' => $company->currency]) }}</p>
+@endif
+
 <table class="data-table">
     <thead>
         <tr>

@@ -2361,19 +2361,13 @@ class ReportController extends Controller
         $company = Auth::user()->company;
         $period = $this->resolvePeriod($request);
 
-        // Scoped to the company's own base currency — same reasoning as
-        // receivablesPayablesByContact(): this report sums invoiced/
-        // received/outstanding across every customer's own documents
-        // into one row each, and again across every row into one grand
-        // total, so a customer with foreign-currency invoices would
-        // otherwise get a blended, meaningless number. A customer's
-        // foreign-currency activity is reviewed on their own Account
-        // Statement instead, where it can be viewed one currency at a
-        // time.
+        // Every issued invoice counts: a foreign-currency one is converted
+        // to the base currency at its own booking rate (see partyRows()),
+        // so one customer's USD and SAR documents add up in one currency.
         $rows = $this->partyRows(
-            Invoice::with('client')->issued()->where('currency', $company->currency)->get(),
+            Invoice::with('client')->issued()->get(),
             InvoicePayment::class, 'invoice_id', 'client',
-            $period,
+            $period, $company,
         );
 
         $rows = $this->sortAndSearchRows($rows, $request, fn ($row) => $row['party']->display_name ?? $row['party']->name);
@@ -2384,6 +2378,7 @@ class ReportController extends Controller
             'totalInvoiced' => $rows->sum('invoiced'),
             'partyCount' => $rows->count(),
             'topParty' => $rows->sortByDesc('invoiced')->first(),
+            'foreignCount' => (int) $rows->sum('foreignCount'),
         ];
 
         if ($request->query('export') === 'csv') {
@@ -2399,7 +2394,7 @@ class ReportController extends Controller
 
         if ($request->query('export') === 'excel') {
             $bytes = app(SimpleTableExcelExporter::class)->export($company, __('Customer Report'),
-                __('Period: :from to :to', ['from' => $period['from']->format('d M Y'), 'to' => $period['to']->format('d M Y')]),
+                __('Period: :from to :to', ['from' => $period['from']->format('d M Y'), 'to' => $period['to']->format('d M Y')]).$this->foreignDocumentsNote($summary['foreignCount'], $company),
                 [__('Customer'), __('VAT No.'), __('Invoices this period'), __('Invoiced'), __('VAT collected'), __('Received'), __('Outstanding'), __('Last invoice')],
                 $rows->map(fn ($r) => [
                     $r['party']->display_name ?? $r['party']->name, $r['party']->vat_number ?? '',
@@ -2435,12 +2430,10 @@ class ReportController extends Controller
         $company = Auth::user()->company;
         $period = $this->resolvePeriod($request);
 
-        // Same base-currency scoping as customers() above — see its
-        // comment for why.
         $rows = $this->partyRows(
-            Bill::with('supplier')->finalized()->where('currency', $company->currency)->get(),
+            Bill::with('supplier')->finalized()->get(),
             BillPayment::class, 'bill_id', 'supplier',
-            $period,
+            $period, $company,
         );
 
         $rows = $this->sortAndSearchRows($rows, $request, fn ($row) => $row['party']->display_name ?? $row['party']->name);
@@ -2451,6 +2444,7 @@ class ReportController extends Controller
             'totalInvoiced' => $rows->sum('invoiced'),
             'partyCount' => $rows->count(),
             'topParty' => $rows->sortByDesc('invoiced')->first(),
+            'foreignCount' => (int) $rows->sum('foreignCount'),
         ];
 
         if ($request->query('export') === 'csv') {
@@ -2466,7 +2460,7 @@ class ReportController extends Controller
 
         if ($request->query('export') === 'excel') {
             $bytes = app(SimpleTableExcelExporter::class)->export($company, __('Supplier Report'),
-                __('Period: :from to :to', ['from' => $period['from']->format('d M Y'), 'to' => $period['to']->format('d M Y')]),
+                __('Period: :from to :to', ['from' => $period['from']->format('d M Y'), 'to' => $period['to']->format('d M Y')]).$this->foreignDocumentsNote($summary['foreignCount'], $company),
                 [__('Supplier'), __('VAT No.'), __('Bills this period'), __('Billed'), __('VAT paid'), __('Paid'), __('Outstanding'), __('Last bill')],
                 $rows->map(fn ($r) => [
                     $r['party']->display_name ?? $r['party']->name, $r['party']->vat_number ?? '',
@@ -2508,8 +2502,12 @@ class ReportController extends Controller
      *
      * @param  class-string  $paymentModel
      */
-    private function partyRows($documents, string $paymentModel, string $documentForeignKey, string $partyRelation, array $period)
+    private function partyRows($documents, string $paymentModel, string $documentForeignKey, string $partyRelation, array $period, Company $company)
     {
+        $isForeign = fn ($doc) => ($doc->currency ?: $company->currency) !== $company->currency;
+        $rateOf = fn ($doc) => $isForeign($doc) ? ((float) $doc->exchange_rate ?: 1.0) : 1.0;
+        $documentsById = $documents->keyBy('id');
+
         $dateField = $partyRelation === 'client' ? 'issue_date' : 'bill_date';
         $documents = $documents->filter(fn ($doc) => $doc->{$partyRelation} !== null);
         $byParty = $documents->groupBy(fn ($doc) => $doc->{$partyRelation}->id);
@@ -2520,19 +2518,27 @@ class ReportController extends Controller
             ->get()
             ->groupBy(fn ($p) => $documentPartyIdMap[$p->{$documentForeignKey}] ?? null);
 
-        return $byParty->map(function ($group) use ($payments, $period, $partyRelation, $dateField) {
+        return $byParty->map(function ($group) use ($payments, $period, $partyRelation, $dateField, $company, $isForeign, $rateOf, $documentsById, $documentForeignKey) {
             $party = $group->first()->{$partyRelation};
             $inPeriod = $group->filter(fn ($doc) => $doc->{$dateField}->betweenIncluded($period['from'], $period['to']));
-            $received = (float) ($payments->get($party->id)?->sum('amount') ?? 0);
+            // A payment is in its document's currency; it converts at the
+            // rate the payment itself was made at, falling back to the
+            // document's booking rate when none was recorded.
+            $received = round((float) ($payments->get($party->id) ?? collect())->sum(function ($p) use ($documentsById, $documentForeignKey, $rateOf) {
+                $doc = $documentsById->get($p->{$documentForeignKey});
+
+                return (float) $p->amount * ($doc && $rateOf($doc) !== 1.0 ? ((float) $p->exchange_rate ?: $rateOf($doc)) : 1.0);
+            }), 2);
 
             return [
                 'party' => $party,
-                'invoiced' => (float) $inPeriod->sum('total'),
-                'vat' => (float) $inPeriod->sum('vat_total'),
+                'invoiced' => round((float) $inPeriod->sum(fn ($doc) => (float) $doc->total * $rateOf($doc)), 2),
+                'vat' => round((float) $inPeriod->sum(fn ($doc) => (float) $doc->vat_total * $rateOf($doc)), 2),
                 'count' => $inPeriod->count(),
                 'received' => $received,
-                'outstanding' => round((float) $group->sum(fn ($doc) => $doc->balanceDue()), 2),
+                'outstanding' => round((float) $group->sum(fn ($doc) => $this->baseBalance($doc, $company)), 2),
                 'lastDate' => $group->max($dateField),
+                'foreignCount' => $group->filter($isForeign)->count(),
             ];
         })->values();
     }
@@ -2933,6 +2939,13 @@ class ReportController extends Controller
             ])
             ->sortBy('dueDate')
             ->values();
+    }
+
+    private function foreignDocumentsNote(int $count, Company $company): string
+    {
+        return $count > 0
+            ? ' — '.__('Includes :count foreign-currency documents converted to :currency at their booking rate.', ['count' => $count, 'currency' => $company->currency])
+            : '';
     }
 
     /**

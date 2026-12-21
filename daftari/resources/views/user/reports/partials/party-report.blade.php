@@ -51,6 +51,12 @@
 
 @php($sortLink = fn ($col) => route($routeName, array_merge(request()->query(), ['sort' => $col, 'direction' => (request()->query('sort') === $col && request()->query('direction', 'desc') === 'desc') ? 'asc' : 'desc'])))
 
+@if (($foreignCount ?? 0) > 0)
+<div class="mb-4 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900">
+    {{ __('Includes :count foreign-currency documents converted to :currency at their booking rate.', ['count' => $foreignCount, 'currency' => $company->currency]) }}
+</div>
+@endif
+
 <div class="bg-white rounded-xl border border-slate-100 overflow-x-auto">
     <table class="w-full text-sm">
         <thead>
