@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ReceiptVoucherController extends Controller
 {
@@ -234,6 +235,8 @@ class ReceiptVoucherController extends Controller
         // until approvePending() explicitly runs it.
         $requiresApproval = $company->receiptVoucherRequiresApproval((float) $data['amount']);
 
+        $this->assertWithinInvoiceBalances($this->requestedInvoiceAmounts($data['invoice_id'] ?? null, (float) $data['amount'], $allocations), ! empty($allocations) ? 'allocations' : 'amount');
+
         $voucher = DB::transaction(function () use ($data, $allocations, $ledger, $company, $requiresApproval, $settlesOpening, $isDeposit, $isSupplierRefund) {
             $voucher = ReceiptVoucher::create([
                 'bank_account_id' => $data['bank_account_id'],
@@ -292,9 +295,73 @@ class ReceiptVoucherController extends Controller
         return redirect()->route('app.receipt-vouchers.show', $voucher)->with('status', $status);
     }
 
+    /**
+     * What a voucher is about to apply to each invoice: the single linked
+     * invoice and/or its allocation rows, summed per invoice so two rows on
+     * the same invoice are checked together.
+     *
+     * @param  array<int, array{invoice_id: int|string, amount: float|int|string}>  $allocations
+     * @return array<int, float> invoice id => amount
+     */
+    private function requestedInvoiceAmounts(?int $invoiceId, float $amount, array $allocations): array
+    {
+        $wanted = [];
+
+        if ($invoiceId) {
+            $wanted[$invoiceId] = ($wanted[$invoiceId] ?? 0.0) + $amount;
+        }
+
+        foreach ($allocations as $row) {
+            $id = (int) ($row['invoice_id'] ?? 0);
+            if ($id) {
+                $wanted[$id] = ($wanted[$id] ?? 0.0) + (float) ($row['amount'] ?? 0);
+            }
+        }
+
+        return $wanted;
+    }
+
+    /**
+     * A receipt voucher can no longer settle an invoice for more than is still
+     * owed on it. Invoice payments recorded on the invoice itself always had
+     * this cap; vouchers did not, so a mistyped amount marked the invoice paid
+     * and left a negative balance (345 owed, 500 accepted). The balance already
+     * reflects credit notes, write-offs and deposits applied. Money received
+     * beyond the invoice is a customer deposit, which has its own switch.
+     *
+     * @param  array<int, float>  $wanted  invoice id => amount
+     *
+     * @throws ValidationException
+     */
+    private function assertWithinInvoiceBalances(array $wanted, string $field): void
+    {
+        foreach ($wanted as $invoiceId => $amount) {
+            $invoice = Invoice::find($invoiceId);
+            if (! $invoice) {
+                continue;
+            }
+
+            $balance = $invoice->balanceDue();
+            if (round($amount, 2) > $balance + 0.01) {
+                throw ValidationException::withMessages([$field => __('This receipt of :total is more than the :balance still due on invoice :number. Lower the amount, or record the extra as a customer deposit.', [
+                    'total' => \App\Support\Money::format(round($amount, 2)),
+                    'balance' => \App\Support\Money::format(max(0.0, $balance)),
+                    'number' => $invoice->invoice_number,
+                ])]);
+            }
+        }
+    }
+
     /** Mirrors PaymentVoucherController::settleBillAndPost() for the receipt side. */
     private function settleInvoiceAndPost(ReceiptVoucher $voucher, LedgerPostingService $ledger): void
     {
+        $pending = $this->requestedInvoiceAmounts(
+            $voucher->invoice_id && ! $voucher->invoice_payment_id ? $voucher->invoice_id : null,
+            (float) $voucher->amount,
+            $voucher->allocations()->whereNull('invoice_payment_id')->get()->map(fn ($a) => ['invoice_id' => $a->invoice_id, 'amount' => $a->amount])->all(),
+        );
+        $this->assertWithinInvoiceBalances($pending, $voucher->allocations()->whereNull('invoice_payment_id')->exists() ? 'allocations' : 'amount');
+
         if ($voucher->invoice_id && ! $voucher->invoice_payment_id) {
             $invoice = Invoice::findOrFail($voucher->invoice_id);
             $payment = $invoice->invoicePayments()->create([
@@ -520,6 +587,8 @@ class ReceiptVoucherController extends Controller
             $ledger->deletePosting($receiptVoucher->company, 'receipt_voucher', $receiptVoucher->id);
 
             $invoicePaymentId = null;
+
+            $this->assertWithinInvoiceBalances($this->requestedInvoiceAmounts($data['invoice_id'] ?? null, (float) $data['amount'], $allocations), ! empty($allocations) ? 'allocations' : 'amount');
 
             if (! empty($data['invoice_id'])) {
                 $invoice = Invoice::findOrFail($data['invoice_id']);

@@ -10117,5 +10117,6 @@
     "Goods returned to supplier": "بضاعة مرتجعة إلى المورد",
     "This bill has issued purchase returns. Void them first, then void the bill.": "هذه الفاتورة لها مرتجعات مشتريات صادرة. قم بإلغائها أولاً ثم ألغِ الفاتورة.",
     "This invoice has issued credit notes. Void them first, then cancel the invoice.": "هذه الفاتورة لها إشعارات دائنة صادرة. قم بإلغائها أولاً ثم ألغِ الفاتورة.",
-    "This payment of :total is more than the :balance still due on bill :number. Lower the amount, or record the extra as a supplier advance.": "هذه الدفعة البالغة :total أكبر من المتبقي :balance على الفاتورة :number. خفّض المبلغ، أو سجّل الزيادة كدفعة مقدمة للمورد."
+    "This payment of :total is more than the :balance still due on bill :number. Lower the amount, or record the extra as a supplier advance.": "هذه الدفعة البالغة :total أكبر من المتبقي :balance على الفاتورة :number. خفّض المبلغ، أو سجّل الزيادة كدفعة مقدمة للمورد.",
+    "This receipt of :total is more than the :balance still due on invoice :number. Lower the amount, or record the extra as a customer deposit.": "هذا السند بمبلغ :total أكبر من المتبقي :balance على الفاتورة :number. خفّض المبلغ، أو سجّل الزيادة كدفعة مقدمة من العميل."
 }
