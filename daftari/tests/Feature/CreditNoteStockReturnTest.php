@@ -138,4 +138,40 @@ class CreditNoteStockReturnTest extends TestCase
         $inv->forceFill(['stock_deducted' => false])->save();
         $this->get(route('app.credit-notes.create', ['invoice_id' => $inv->id]))->assertOk()->assertDontSee('Return the credited goods to stock');
     }
+
+    public function test_an_invoice_with_an_issued_credit_note_cannot_be_cancelled(): void
+    {
+        [$c, $u, $inv, $line, $item, $wh] = $this->setup2();
+        $c->update(['zatca_integration_mode' => 'disabled']);
+        $this->post(route('app.credit-notes.store'), $this->payload($inv, $line, 2, ['return_stock' => 1]))->assertSessionHasNoErrors();
+
+        $this->post(route('app.invoices.cancel', $inv->fresh()))->assertSessionHasErrors('invoice');
+
+        $this->assertSame('sent', $inv->fresh()->status);
+        $this->assertSame(9.0, $this->stock($item, $wh));
+    }
+
+    public function test_once_the_credit_note_is_voided_the_invoice_can_be_cancelled_without_double_counting(): void
+    {
+        [$c, $u, $inv, $line, $item, $wh] = $this->setup2();
+        $c->update(['zatca_integration_mode' => 'disabled']);
+        $this->post(route('app.credit-notes.store'), $this->payload($inv, $line, 2, ['return_stock' => 1]))->assertSessionHasNoErrors();
+        $cn = CreditNote::withoutGlobalScopes()->first();
+        $this->post(route('app.credit-notes.void', $cn))->assertSessionHasNoErrors();
+
+        $this->post(route('app.invoices.cancel', $inv->fresh()))->assertSessionDoesntHaveErrors();
+
+        $this->assertSame('cancelled', $inv->fresh()->status);
+        $this->assertSame(10.0, $this->stock($item, $wh));   // 7 on hand + the 3 the invoice had taken
+    }
+
+    public function test_an_invoice_with_no_credit_note_still_cancels(): void
+    {
+        [$c, $u, $inv, $line, $item, $wh] = $this->setup2();
+        $c->update(['zatca_integration_mode' => 'disabled']);
+
+        $this->post(route('app.invoices.cancel', $inv->fresh()))->assertSessionDoesntHaveErrors();
+
+        $this->assertSame('cancelled', $inv->fresh()->status);
+    }
 }

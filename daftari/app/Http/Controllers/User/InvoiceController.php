@@ -1036,6 +1036,14 @@ class InvoiceController extends Controller
             return back()->withErrors(['invoice' => __('An issued tax invoice cannot be cancelled directly — issue a credit note instead.')]);
         }
 
+        // An issued credit note has already reversed its share of the sale (and,
+        // when goods came back, restocked them). Cancelling the whole invoice on
+        // top would reverse that share a second time: stock above what is on the
+        // shelf and a credit balance on the customer for money never paid.
+        if ($invoice->creditNotes()->where('status', 'issued')->exists()) {
+            return back()->withErrors(['invoice' => __('This invoice has issued credit notes. Void them first, then cancel the invoice.')]);
+        }
+
         if ($blocked = $this->blockedByMissingSeniorApproval()) {
             return $blocked;
         }

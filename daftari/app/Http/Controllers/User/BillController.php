@@ -510,6 +510,18 @@ class BillController extends Controller
 
     public function void(Bill $bill, LedgerPostingService $ledger, Request $request)
     {
+        if ($bill->status === 'void') {
+            return back();
+        }
+
+        // A purchase return already took its goods out of stock and out of
+        // Inventory. Voiding the whole bill on top of that would take the same
+        // goods out a second time (negative stock, negative Inventory) and
+        // leave the return's payable entry standing with nothing to offset.
+        if ($bill->purchaseReturns()->where('status', 'issued')->exists()) {
+            return back()->withErrors(['bill' => __('This bill has issued purchase returns. Void them first, then void the bill.')]);
+        }
+
         $reason = \App\Support\VoidReason::resolve($request, $bill->company);
 
         DB::transaction(function () use ($bill, $ledger) {
