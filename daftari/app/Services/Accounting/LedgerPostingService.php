@@ -1299,6 +1299,68 @@ class LedgerPostingService
         return $this->post($company, 'fx_revaluation', $revaluationId, $description, $date, $lines);
     }
 
+    private function usesPurchasePriceVariance(Company $company): bool
+    {
+        return (bool) $company->inventory_ppv_enabled
+            && ($company->inventory_costing_method ?? 'standard') === 'standard';
+    }
+
+    /**
+     * What the stock lines of a purchase return were worth in Inventory when
+     * the bill brought them in, in base currency — the same figure
+     * postBillPosted() debited for those units (the line's share of the
+     * discounted bill, or standard cost when variances are recorded). Also
+     * returns what the same lines add up to on the return itself, so the
+     * difference can be booked as a price variance.
+     *
+     * @return array{0: float, 1: float} [stock cost, tracked lines at return price]
+     */
+    private function returnedStockCost(PurchaseReturn $purchaseReturn, float $returnRate): array
+    {
+        $bill = $purchaseReturn->bill;
+        if (! $bill) {
+            return [0.0, 0.0];
+        }
+
+        $company = $purchaseReturn->company;
+        $purchaseReturn->loadMissing('items.billItem.item');
+
+        $billRate = (float) $bill->exchange_rate ?: 1.0;
+        $billSubtotal = (float) $bill->subtotal;
+        $net = round(round($billSubtotal * $billRate, 2) - round((float) $bill->discount_total * $billRate, 2), 2);
+        $atStandard = $this->usesPurchasePriceVariance($company);
+
+        $cost = 0.0;
+        $tracked = 0.0;
+
+        foreach ($purchaseReturn->items as $line) {
+            $billLine = $line->billItem;
+            $item = $billLine?->item;
+
+            if (! $billLine || ! $item || ! $item->track_inventory) {
+                continue;
+            }
+
+            $billQty = (float) $billLine->quantity;
+            if ($billQty <= 0) {
+                continue;
+            }
+
+            $returnQty = min((float) $line->quantity, $billQty);
+            $standardCost = (float) ($item->purchase_price ?? 0);
+
+            if ($atStandard && $standardCost > 0) {
+                $cost += $item->baseQuantityFor($returnQty, $billLine->unit_id) * $standardCost;
+            } elseif ($billSubtotal > 0.004) {
+                $cost += $net * (($billQty * (float) $billLine->unit_price) / $billSubtotal) * ($returnQty / $billQty);
+            }
+
+            $tracked += (float) $line->quantity * (float) $line->unit_price * $returnRate;
+        }
+
+        return [round($cost, 2), round($tracked, 2)];
+    }
+
     /**
      * Mirrors postCreditNote() for the purchase side: reduces what we owe
      * the supplier and reverses the previously recorded expense + input
@@ -1323,11 +1385,46 @@ class LedgerPostingService
         $vatTotal = round((float) $purchaseReturn->vat_total * $rate, 2);
         $total = round($subtotal + $vatTotal, 2);
 
+        // Goods that go back to the supplier leave Inventory at the cost they
+        // came in at — crediting the whole return to expenses (as this used to)
+        // left Inventory overstated and expenses understated for good.
+        [$stockCost, $trackedAmount] = $this->returnedStockCost($purchaseReturn, $rate);
+
         $lines = [
             ['account_id' => $ap->id, 'debit' => $total, 'memo' => $purchaseReturn->return_number],
-            ['account_id' => $expenseAccount->id, 'credit' => $subtotal],
-            ['account_id' => $vatInput->id, 'credit' => $vatTotal],
         ];
+
+        $ppvPart = 0.0;
+        if ($stockCost > 0.004) {
+            $inventoryAsset = $this->account($company, 'INVENTORY_ASSET');
+            $this->requireAccounts(['INVENTORY_ASSET' => $inventoryAsset], 'purchase return (inventory)');
+            $lines[] = ['account_id' => $inventoryAsset->id, 'credit' => $stockCost, 'memo' => __('Goods returned to supplier')];
+
+            // Standard costing with variances on: what the return is worth
+            // above or below standard cost mirrors the variance the bill booked.
+            $varianceAccount = $this->usesPurchasePriceVariance($company)
+                ? $this->account($company, 'PURCHASE_PRICE_VARIANCE', $branchId)
+                : null;
+            if ($varianceAccount) {
+                $ppvPart = round($trackedAmount - $stockCost, 2);
+                if (abs($ppvPart) > 0.004) {
+                    $lines[] = $ppvPart > 0
+                        ? ['account_id' => $varianceAccount->id, 'credit' => $ppvPart, 'memo' => __('Purchase price variance')]
+                        : ['account_id' => $varianceAccount->id, 'debit' => abs($ppvPart), 'memo' => __('Purchase price variance')];
+                } else {
+                    $ppvPart = 0.0;
+                }
+            }
+        }
+
+        $expenseAmount = round($subtotal - $stockCost - $ppvPart, 2);
+        if ($expenseAmount > 0.004) {
+            $lines[] = ['account_id' => $expenseAccount->id, 'credit' => $expenseAmount];
+        } elseif ($expenseAmount < -0.004) {
+            $lines[] = ['account_id' => $expenseAccount->id, 'debit' => abs($expenseAmount)];
+        }
+
+        $lines[] = ['account_id' => $vatInput->id, 'credit' => $vatTotal];
 
         return $this->post($company, 'purchase_return', $purchaseReturn->id, __('Purchase return :number', ['number' => $purchaseReturn->return_number]), $purchaseReturn->issue_date, $lines);
     }
