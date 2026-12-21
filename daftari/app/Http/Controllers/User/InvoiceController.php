@@ -1044,6 +1044,13 @@ class InvoiceController extends Controller
             return back()->withErrors(['invoice' => __('This invoice has issued credit notes. Void them first, then cancel the invoice.')]);
         }
 
+        // Cancelling reverses the sale but not the money received for it, which
+        // would be left in the books with no invoice to belong to — a credit on
+        // the customer that no report points at. Take the payments off first.
+        if ((float) $invoice->amount_paid > 0.004 || $invoice->invoicePayments()->exists()) {
+            return back()->withErrors(['invoice' => __('This invoice has payments recorded against it. Remove or void them first, then cancel the invoice.')]);
+        }
+
         if ($blocked = $this->blockedByMissingSeniorApproval()) {
             return $blocked;
         }

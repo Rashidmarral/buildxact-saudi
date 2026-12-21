@@ -522,6 +522,12 @@ class BillController extends Controller
             return back()->withErrors(['bill' => __('This bill has issued purchase returns. Void them first, then void the bill.')]);
         }
 
+        // Voiding reverses the purchase but not what was paid for it, which
+        // would leave the supplier holding a debit that no bill explains.
+        if ((float) $bill->amount_paid > 0.004 || $bill->billPayments()->exists()) {
+            return back()->withErrors(['bill' => __('This bill has payments recorded against it. Void the payment vouchers first, then void the bill.')]);
+        }
+
         $reason = \App\Support\VoidReason::resolve($request, $bill->company);
 
         DB::transaction(function () use ($bill, $ledger) {
