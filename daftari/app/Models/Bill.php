@@ -170,6 +170,13 @@ class Bill extends Model
 
     public function returnedTotal(): float
     {
+        // Read the relation when it is already loaded (list screens eager-load
+        // it); otherwise ask the database, so a freshly issued return is never
+        // missed through a stale copy.
+        if ($this->relationLoaded('purchaseReturns')) {
+            return (float) $this->purchaseReturns->where('status', 'issued')->sum('total');
+        }
+
         return (float) $this->purchaseReturns()->where('status', 'issued')->sum('total');
     }
 
@@ -190,9 +197,18 @@ class Bill extends Model
         $this->save();
     }
 
+    /**
+     * What is still owed to the supplier: the bill, less what was paid and
+     * less issued purchase returns — a return debits Accounts Payable the
+     * moment it is issued (see LedgerPostingService::postPurchaseReturn()), so
+     * the amount owed on the bill drops with it, as Invoice::balanceDue() does
+     * for credit notes. Without this the bill, the payables aging and the
+     * payment screens kept showing the full amount and let the return be paid
+     * out a second time.
+     */
     public function balanceDue(): float
     {
-        return round((float) $this->total - (float) $this->amount_paid, 2);
+        return round((float) $this->total - (float) $this->amount_paid - $this->returnedTotal(), 2);
     }
 
     public function isFullyPaid(): bool
@@ -265,7 +281,7 @@ class Bill extends Model
         }
 
         return match (true) {
-            (float) $this->amount_paid <= 0.004 => 'unpaid',
+            (float) $this->amount_paid <= 0.004 && ($this->returnedTotal() <= 0.004 || $this->balanceDue() > 0.004) => 'unpaid',
             $this->isFullyPaid() => 'paid',
             default => 'partially_paid',
         };

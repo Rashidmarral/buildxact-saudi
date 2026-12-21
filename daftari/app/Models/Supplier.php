@@ -116,7 +116,7 @@ class Supplier extends Model
     /** What we currently owe this supplier in base currency: posted bills' unpaid balances plus any unsettled opening balance. */
     public function payableExposure(): float
     {
-        $bills = Bill::withoutGlobalScopes()->where('supplier_id', $this->id)->where('status', 'posted')->get()
+        $bills = Bill::withoutGlobalScopes()->with('purchaseReturns')->where('supplier_id', $this->id)->where('status', 'posted')->get()
             ->sum(fn (Bill $b) => $b->balanceDue() * ((float) $b->exchange_rate ?: 1.0));
 
         return round($bills + max(0.0, $this->openingBalanceOutstanding()) - $this->advancesUnapplied(), 2);
