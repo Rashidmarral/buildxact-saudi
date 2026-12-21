@@ -30,6 +30,7 @@ class PaymentAdviceMail extends Mailable implements ShouldQueue
 
         return new Envelope(
             from: new Address(config('mail.from.address'), $company->name),
+            replyTo: \App\Support\MailReplyTo::for($company),
             subject: __('Payment advice :number from :company', ['number' => $this->voucher->voucher_number, 'company' => $company->name]),
         );
     }

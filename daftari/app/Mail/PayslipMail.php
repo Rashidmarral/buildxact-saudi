@@ -41,6 +41,7 @@ class PayslipMail extends Mailable implements ShouldQueue
 
         return new Envelope(
             from: new Address(config('mail.from.address'), $this->company->name),
+            replyTo: \App\Support\MailReplyTo::for($this->company),
             subject: __('Your payslip for :period from :company', ['period' => $this->payrollRun->pay_date?->format('F Y') ?? $this->payrollRun->run_number, 'company' => $this->company->name]),
         );
     }

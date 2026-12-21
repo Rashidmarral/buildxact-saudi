@@ -48,6 +48,7 @@ class StatementMail extends Mailable implements ShouldQueue
 
         return new Envelope(
             from: new Address(config('mail.from.address'), $this->company->name),
+            replyTo: \App\Support\MailReplyTo::for($this->company),
             subject: $this->customTemplate()['subject'] ?? __('Statement of Account from :company', ['company' => $this->company->name]),
         );
     }

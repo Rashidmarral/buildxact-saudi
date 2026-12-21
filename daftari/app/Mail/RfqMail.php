@@ -30,6 +30,7 @@ class RfqMail extends Mailable implements ShouldQueue
 
         return new Envelope(
             from: new Address(config('mail.from.address'), $company->name),
+            replyTo: \App\Support\MailReplyTo::for($company),
             subject: __('Request for quotation :number from :company', ['number' => $this->rfq->rfq_number, 'company' => $company->name]),
         );
     }

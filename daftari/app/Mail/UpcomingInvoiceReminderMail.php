@@ -32,6 +32,7 @@ class UpcomingInvoiceReminderMail extends Mailable implements ShouldQueue
 
         return new Envelope(
             from: new Address(config('mail.from.address'), $company->name),
+            replyTo: \App\Support\MailReplyTo::for($company),
             subject: $this->customTemplate()['subject'] ?? __('Reminder: invoice :number from :company is due on :date', [
                 'number' => $this->invoice->invoice_number,
                 'company' => $company->name,

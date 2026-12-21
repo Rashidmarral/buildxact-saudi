@@ -31,6 +31,7 @@ class InvoicePaymentReceivedMail extends Mailable implements ShouldQueue
 
         return new Envelope(
             from: new Address(config('mail.from.address'), $company->name),
+            replyTo: \App\Support\MailReplyTo::for($company),
             subject: __('Payment received for invoice :number — thank you', ['number' => $invoice->invoice_number]),
         );
     }

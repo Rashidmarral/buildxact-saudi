@@ -42,6 +42,7 @@ class QuotationMail extends Mailable implements ShouldQueue
 
         return new Envelope(
             from: new Address(config('mail.from.address'), $company->name),
+            replyTo: \App\Support\MailReplyTo::for($company),
             subject: $this->customTemplate()['subject'] ?? __(':type :number from :company', ['type' => $typeLabel, 'number' => $this->quotation->quotation_number, 'company' => $company->name]),
         );
     }

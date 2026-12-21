@@ -36,6 +36,7 @@ class PurchaseOrderMail extends Mailable implements ShouldQueue
 
         return new Envelope(
             from: new Address(config('mail.from.address'), $company->name),
+            replyTo: \App\Support\MailReplyTo::for($company),
             subject: __('Purchase order :number from :company', ['number' => $this->order->po_number, 'company' => $company->name]),
         );
     }

@@ -30,6 +30,7 @@ class QuotationExpiryReminderMail extends Mailable implements ShouldQueue
 
         return new Envelope(
             from: new Address(config('mail.from.address'), $company->name),
+            replyTo: \App\Support\MailReplyTo::for($company),
             subject: __('Reminder: quotation :number from :company is valid until :date', [
                 'number' => $this->quotation->quotation_number,
                 'company' => $company->name,

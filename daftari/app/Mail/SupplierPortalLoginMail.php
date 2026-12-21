@@ -27,6 +27,7 @@ class SupplierPortalLoginMail extends Mailable implements ShouldQueue
 
         return new Envelope(
             from: new Address(config('mail.from.address'), $company->name),
+            replyTo: \App\Support\MailReplyTo::for($company),
             subject: __('Your supplier portal sign-in link for :company', ['company' => $company->name]),
         );
     }

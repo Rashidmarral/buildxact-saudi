@@ -47,6 +47,7 @@ class DocumentMail extends Mailable implements ShouldQueue
 
         return new Envelope(
             from: new Address(config('mail.from.address'), $this->company->name),
+            replyTo: \App\Support\MailReplyTo::for($this->company),
             subject: __(':type :number from :company', ['type' => $this->typeLabel, 'number' => $this->number, 'company' => $this->company->name]),
         );
     }

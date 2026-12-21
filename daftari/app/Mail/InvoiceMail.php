@@ -46,6 +46,7 @@ class InvoiceMail extends Mailable implements ShouldQueue
 
         return new Envelope(
             from: new Address(config('mail.from.address'), $company->name),
+            replyTo: \App\Support\MailReplyTo::for($company),
             subject: $this->customTemplate()['subject'] ?? __('Invoice :number from :company', ['number' => $this->invoice->invoice_number, 'company' => $company->name]),
         );
     }

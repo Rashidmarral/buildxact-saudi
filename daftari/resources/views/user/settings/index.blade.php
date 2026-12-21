@@ -176,6 +176,7 @@
                 <div>
                     <label class="block text-sm font-medium text-slate-700">{{ __('Email') }}</label>
                     <input type="email" name="email" value="{{ old('email', $company->email) }}" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+                    <p class="mt-1 text-xs text-slate-500">{{ __('When a customer replies to an invoice, quotation or statement you email from Daftari, the reply goes to this address.') }}</p>
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-slate-700">{{ __('Phone') }}</label>

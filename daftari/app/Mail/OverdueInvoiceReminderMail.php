@@ -45,6 +45,7 @@ class OverdueInvoiceReminderMail extends Mailable implements ShouldQueue
 
         return new Envelope(
             from: new Address(config('mail.from.address'), $company->name),
+            replyTo: \App\Support\MailReplyTo::for($company),
             subject: $this->customTemplate()['subject'] ?? ($subjects[$this->tier] ?? $subjects[1]),
         );
     }

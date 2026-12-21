@@ -30,6 +30,7 @@ class ClientPortalLoginMail extends Mailable implements ShouldQueue
 
         return new Envelope(
             from: new Address(config('mail.from.address'), $company->name),
+            replyTo: \App\Support\MailReplyTo::for($company),
             subject: __('Your sign-in link for :company', ['company' => $company->name]),
         );
     }
