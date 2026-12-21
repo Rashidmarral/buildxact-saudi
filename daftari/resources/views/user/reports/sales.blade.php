@@ -83,6 +83,12 @@
     </div>
 </form>
 
+@if (($foreignCount ?? 0) > 0)
+<div class="mb-4 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900">
+    {{ __('Includes :count foreign-currency documents converted to :currency at their booking rate.', ['count' => $foreignCount, 'currency' => $company->currency]) }}
+</div>
+@endif
+
 <div class="grid sm:grid-cols-6 gap-4 mb-6">
     <div class="bg-white rounded-xl border border-slate-100 p-4"><p class="text-xs text-slate-400">{{ __('Invoices') }}</p><p class="text-xl font-bold text-slate-900 mt-1">{{ $invoiceCount }}</p></div>
     <div class="bg-white rounded-xl border border-slate-100 p-4"><p class="text-xs text-slate-400">{{ __('Line items') }}</p><p class="text-xl font-bold text-slate-900 mt-1">{{ $lineCount }}</p></div>

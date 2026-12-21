@@ -15,10 +15,10 @@ use Tests\TestCase;
  * sales() summed every invoice line's total/VAT across the whole
  * company into one figure, and purchaseSaleSummary() summed Invoice/
  * Bill totals per month the same way — both with no currency check, the
- * same bug class fixed repeatedly this session elsewhere. The sales
- * report still scopes to the company's own base currency; the monthly
- * purchase & sale summary instead converts each foreign document at its
- * own booking rate (see PurchaseSaleSummaryForeignCurrencyTest).
+ * same bug class fixed repeatedly this session elsewhere. Both now
+ * convert each foreign document at its own booking rate instead (see
+ * SalesReportForeignCurrencyTest and
+ * PurchaseSaleSummaryForeignCurrencyTest for the detailed cases).
  */
 class SalesAndPurchaseSaleSummaryMultiCurrencyTest extends TestCase
 {
@@ -38,7 +38,7 @@ class SalesAndPurchaseSaleSummaryMultiCurrencyTest extends TestCase
     {
         $invoice = Invoice::create([
             'company_id' => $company->id, 'client_id' => $client->id, 'invoice_number' => $number,
-            'status' => 'sent', 'issue_date' => now(), 'currency' => $currency, 'exchange_rate' => 1,
+            'status' => 'sent', 'issue_date' => now(), 'currency' => $currency, 'exchange_rate' => $currency === 'USD' ? 3.75 : 1,
             'subtotal' => $total, 'vat_total' => 0, 'total' => $total,
         ]);
         $invoice->items()->create(['description' => 'Line', 'quantity' => 1, 'unit_price' => $total, 'vat_rate' => 0, 'vat_amount' => 0, 'line_total' => $total]);
@@ -46,7 +46,7 @@ class SalesAndPurchaseSaleSummaryMultiCurrencyTest extends TestCase
         return $invoice;
     }
 
-    public function test_sales_report_only_totals_base_currency_invoices(): void
+    public function test_sales_report_converts_foreign_invoices_at_their_booking_rate(): void
     {
         $company = $this->makeCompany();
         $owner = $this->makeOwner($company);
@@ -57,8 +57,9 @@ class SalesAndPurchaseSaleSummaryMultiCurrencyTest extends TestCase
         $response = $this->actingAs($owner)->get(route('app.reports.sales'));
 
         $response->assertOk();
-        $response->assertViewHas('totalSales', 1000.0);
-        $response->assertViewHas('invoiceCount', 1);
+        // 1000 SAR + 500 USD at 3.75 = 2875 SAR, across both invoices.
+        $response->assertViewHas('totalSales', 2875.0);
+        $response->assertViewHas('invoiceCount', 2);
     }
 
     public function test_purchase_sale_summary_converts_foreign_documents_at_their_booking_rate(): void

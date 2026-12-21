@@ -1237,17 +1237,12 @@ class ReportController extends Controller
         $company = Auth::user()->company;
         $period = $this->resolvePeriod($request);
 
-        // Scoped to the company's own base currency — same reasoning as
-        // the Customer/Supplier Balance Summary and Aging reports: this
-        // report sums line totals, discounts, and VAT across every
-        // invoice into one company-wide total, so a foreign-currency
-        // invoice would otherwise blend its raw numbers in. A company's
-        // foreign-currency sales are reviewed on that client's own
-        // Account Statement instead.
+        // Foreign-currency invoices count too: every figure on this report
+        // is converted to the base currency at the invoice's own booking
+        // rate, so the totals are one currency and agree with the ledger.
         $items = collect();
         Invoice::with('items', 'client', 'salesperson')
             ->whereBetween('issue_date', [$period['from'], $period['to']])
-            ->where('currency', $company->currency)
             ->when($request->filled('client_id'), fn ($q) => $q->where('client_id', $request->query('client_id')))
             ->when($request->filled('salesperson_id'), fn ($q) => $q->where('salesperson_id', $request->query('salesperson_id')))
             // Without a status chosen, only issued invoices count: drafts, cancelled
@@ -1257,15 +1252,16 @@ class ReportController extends Controller
             ->when($request->filled('search'), fn ($q) => $q->where('invoice_number', 'like', '%'.$request->query('search').'%'))
             ->orderByDesc('issue_date')
             ->get()
-            ->each(function (Invoice $invoice) use (&$items, $request) {
+            ->each(function (Invoice $invoice) use (&$items, $request, $company) {
                 // An overall invoice discount reduces every line (and its VAT) in
                 // proportion, exactly as the invoice total does.
                 $subtotal = (float) $invoice->subtotal;
                 $keep = $subtotal > 0 ? 1 - ((float) $invoice->discount_total / $subtotal) : 1.0;
+                $rate = ($invoice->currency ?: $company->currency) !== $company->currency ? ((float) $invoice->exchange_rate ?: 1.0) : 1.0;
 
                 foreach ($invoice->items as $line) {
-                    $net = round((float) $line->quantity * (float) $line->unit_price * $keep, 2);
-                    $tax = round((float) $line->vat_amount * $keep, 2);
+                    $net = round((float) $line->quantity * (float) $line->unit_price * $keep * $rate, 2);
+                    $tax = round((float) $line->vat_amount * $keep * $rate, 2);
                     $total = round($net + $tax, 2);
 
                     if ($request->filled('item_id') && $line->item_id != $request->query('item_id')) {
@@ -1301,8 +1297,9 @@ class ReportController extends Controller
         }
 
         if ($request->query('export') === 'excel') {
+            $foreignCount = $items->pluck('invoice')->unique('id')->filter(fn (Invoice $i) => ($i->currency ?: $company->currency) !== $company->currency)->count();
             $bytes = app(SimpleTableExcelExporter::class)->export($company, __('Sales Report'),
-                __('Period: :from to :to', ['from' => $period['from']->format('d M Y'), 'to' => $period['to']->format('d M Y')]),
+                __('Period: :from to :to', ['from' => $period['from']->format('d M Y'), 'to' => $period['to']->format('d M Y')]).$this->foreignDocumentsNote($foreignCount, $company),
                 [__('Date'), __('Invoice'), __('Customer'), __('Description'), __('Total')],
                 $items->map(fn ($r) => [$r->invoice->issue_date->format('Y-m-d'), $r->invoice->invoice_number, $r->invoice->displayClientName(), $r->line->description, (float) $r->total])->all(),
                 [4], 'revenue');
@@ -1313,11 +1310,12 @@ class ReportController extends Controller
         $salesSummary = [
             'invoiceCount' => $items->pluck('invoice.id')->unique()->count(),
             'lineCount' => $items->count(),
-            'discountTotal' => $items->pluck('invoice')->unique('id')->sum('discount_total'),
+            'discountTotal' => round((float) $items->pluck('invoice')->unique('id')->sum(fn (Invoice $i) => (float) $i->discount_total * (($i->currency ?: $company->currency) !== $company->currency ? ((float) $i->exchange_rate ?: 1.0) : 1.0)), 2),
             // After the overall invoice discount, so taxable sales + tax = total sales.
             'taxableSales' => round($items->sum('net'), 2),
             'taxTotal' => round($items->sum('tax'), 2),
             'totalSales' => round($items->sum('total'), 2),
+            'foreignCount' => $items->pluck('invoice')->unique('id')->filter(fn (Invoice $i) => ($i->currency ?: $company->currency) !== $company->currency)->count(),
         ];
 
         if ($request->query('export') === 'pdf') {
