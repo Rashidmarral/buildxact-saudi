@@ -30,7 +30,7 @@
 @if ($salespersonTotals)
     <div class="flex items-center justify-between mb-4 px-1 text-sm">
         <p class="text-slate-500">{{ __('Invoices (filtered)') }}: <span class="font-semibold text-slate-900">{{ $salespersonTotals['count'] }}</span> &middot; {{ __('Total') }}: <span class="font-semibold text-slate-900">{{ \App\Support\Money::format($salespersonTotals['total']) }}</span> &middot; {{ __('VAT') }}: <span class="font-semibold text-slate-900">{{ \App\Support\Money::format($salespersonTotals['vat']) }}</span></p>
-        <p class="text-xs text-slate-400">{{ __('Combine every salesperson\'s VAT for the figure actually filed with ZATCA.') }}</p>
+        <p class="text-xs text-slate-400">{{ __('Combine every salesperson\'s VAT for the figure actually filed with ZATCA.') }}@if ($salespersonTotals['foreignCount'] > 0) {{ __('Includes :count foreign-currency documents converted to :currency at their booking rate.', ['count' => $salespersonTotals['foreignCount'], 'currency' => Auth::user()->company->currency]) }}@endif</p>
     </div>
 @endif
 

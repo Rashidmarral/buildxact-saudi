@@ -1485,7 +1485,7 @@ class FinancialReportService
             ->whereNotNull('project_id')
             ->issued()
             ->whereBetween('issue_date', [$from, $to])
-            ->selectRaw('project_id, SUM(total) as total')
+            ->selectRaw('project_id, SUM(total * CASE WHEN currency IS NULL OR currency = ? THEN 1 ELSE COALESCE(NULLIF(exchange_rate, 0), 1) END) as total', [$company->currency])
             ->groupBy('project_id')
             ->pluck('total', 'project_id');
 
@@ -1499,7 +1499,7 @@ class FinancialReportService
             ->whereNotNull('project_id')
             ->finalized()
             ->whereBetween('bill_date', [$from, $to])
-            ->selectRaw('project_id, SUM(total) as total')
+            ->selectRaw('project_id, SUM(total * CASE WHEN currency IS NULL OR currency = ? THEN 1 ELSE COALESCE(NULLIF(exchange_rate, 0), 1) END) as total', [$company->currency])
             ->groupBy('project_id')
             ->pluck('total', 'project_id');
 

@@ -21,6 +21,10 @@
     </div>
 </div>
 
+@if (($foreignCount ?? 0) > 0)
+<p class="-mt-4 mb-6 text-xs text-slate-500">{{ __('Includes :count foreign-currency documents converted to :currency at their booking rate.', ['count' => $foreignCount, 'currency' => $client->company->currency]) }}</p>
+@endif
+
 <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
     <h2 class="font-semibold text-slate-900">{{ __('Recent invoices') }}</h2>
     <a href="{{ route('portal.invoices') }}" class="text-sm font-semibold text-brand-700 hover:underline">{{ __('View all') }}</a>

@@ -107,7 +107,9 @@ class MachineryAsset extends Model
      */
     public function totalRevenue(): float
     {
-        return (float) $this->invoices()->issued()->sum('total');
+        $base = $this->company?->currency;
+
+        return round((float) $this->invoices()->issued()->get()->sum(fn (Invoice $invoice) => $invoice->totalInBase($base)), 2);
     }
 
     /**

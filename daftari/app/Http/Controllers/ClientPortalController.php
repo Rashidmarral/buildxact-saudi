@@ -70,13 +70,17 @@ class ClientPortalController extends Controller
         $client = $request->attributes->get('portalClient');
         $invoices = $client->invoices()->issued()->get();
 
-        $outstanding = $invoices->sum(fn ($invoice) => max(0, $invoice->balanceDue()));
+        // One currency throughout: a foreign-currency invoice converts at
+        // its own booking rate, so the totals don't add USD to SAR.
+        $base = $client->company->currency;
+        $outstanding = $invoices->sum(fn ($invoice) => max(0, $invoice->balanceDueInBase($base)));
         $recentInvoices = $client->invoices()->whereNotIn('status', ['draft', 'pending_approval'])->latest('issue_date')->latest('id')->take(5)->get();
 
         return view('portal.dashboard', [
             'client' => $client,
             'outstanding' => $outstanding,
-            'totalInvoiced' => $invoices->sum('total'),
+            'totalInvoiced' => round((float) $invoices->sum(fn ($invoice) => $invoice->totalInBase($base)), 2),
+            'foreignCount' => $invoices->filter(fn ($invoice) => $invoice->rateToBase($base) !== 1.0)->count(),
             'openCount' => $invoices->where('status', '!=', 'paid')->count(),
             'recentInvoices' => $recentInvoices,
         ]);

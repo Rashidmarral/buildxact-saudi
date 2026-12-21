@@ -149,6 +149,9 @@
             @endif
         </{{ isset($card['route']) ? 'a' : 'div' }}>
     @endforeach
+    @if (($stats['foreign_documents'] ?? 0) > 0)
+        <p class="col-span-full text-xs text-slate-400">{{ __('Includes :count foreign-currency documents converted to :currency at their booking rate.', ['count' => $stats['foreign_documents'], 'currency' => Auth::user()->company->currency]) }}</p>
+    @endif
 </div>
 
 @if ($cashPosition)

@@ -201,6 +201,34 @@ class Bill extends Model
     }
 
     /**
+     * The multiplier that turns an amount in this document's own currency
+     * into the company's base currency: its booking exchange rate for a
+     * foreign-currency document, 1 for one already in the base currency.
+     * Pass the base currency when it is already known to avoid loading the
+     * company for every document in a list.
+     */
+    public function rateToBase(?string $baseCurrency = null): float
+    {
+        $baseCurrency ??= $this->company?->currency;
+
+        if (! $this->currency || $this->currency === $baseCurrency) {
+            return 1.0;
+        }
+
+        return (float) $this->exchange_rate ?: 1.0;
+    }
+
+    public function totalInBase(?string $baseCurrency = null): float
+    {
+        return round((float) $this->total * $this->rateToBase($baseCurrency), 2);
+    }
+
+    public function balanceDueInBase(?string $baseCurrency = null): float
+    {
+        return round($this->balanceDue() * $this->rateToBase($baseCurrency), 2);
+    }
+
+    /**
      * Same reasoning and formula as Invoice::baseCurrencySubtotal() —
      * see its comment. subtotal/vat_total/total are in this bill's own
      * currency; LedgerPostingService converts through exchange_rate the

@@ -153,7 +153,9 @@ class Project extends Model
      */
     public function revenue(): float
     {
-        return (float) $this->invoices()->issued()->sum('total');
+        $base = $this->company?->currency;
+
+        return round((float) $this->invoices()->issued()->get()->sum(fn (Invoice $invoice) => $invoice->totalInBase($base)), 2);
     }
 
     /**
@@ -167,9 +169,21 @@ class Project extends Model
     public function costs(): float
     {
         return (float) $this->expenses()->sum('amount')
-            + (float) $this->bills()->finalized()->sum('total')
+            + $this->billedCosts()
             + (float) $this->projectCosts()->sum('amount')
             + $this->directPaymentVoucherCosts();
+    }
+
+    /**
+     * Posted supplier bills linked to this project, each converted to the
+     * base currency at its own booking rate so a foreign-currency bill
+     * isn't added to the SAR costs as if it were SAR.
+     */
+    private function billedCosts(): float
+    {
+        $base = $this->company?->currency;
+
+        return (float) $this->bills()->finalized()->get()->sum(fn (Bill $bill) => $bill->totalInBase($base));
     }
 
     /**

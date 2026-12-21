@@ -109,10 +109,14 @@ class InvoiceController extends Controller
         $salespersonTotals = null;
         if ($request->filled('salesperson_id')) {
             $counted = (clone $query)->issued()->get();
+            $base = Auth::user()->company->currency;
+            // In the base currency throughout: a foreign-currency invoice
+            // converts at its own booking rate instead of adding USD to SAR.
             $salespersonTotals = [
                 'count' => $counted->count(),
-                'total' => (float) $counted->sum('total'),
-                'vat' => (float) $counted->sum('vat_total'),
+                'total' => round((float) $counted->sum(fn (Invoice $i) => $i->totalInBase($base)), 2),
+                'vat' => round((float) $counted->sum(fn (Invoice $i) => (float) $i->vat_total * $i->rateToBase($base)), 2),
+                'foreignCount' => $counted->filter(fn (Invoice $i) => $i->rateToBase($base) !== 1.0)->count(),
             ];
         }
 
