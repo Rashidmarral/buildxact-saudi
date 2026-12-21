@@ -142,6 +142,36 @@ class FifoCosting
         return $total;
     }
 
+    /**
+     * What the stock on hand of an item is worth under FIFO: the cost of the
+     * layers still unsold, plus any stock with no layer (opening stock,
+     * adjustments, returns) at the item's purchase price. Per unit, so the
+     * same figure serves every warehouse holding the item.
+     *
+     * @param  \Illuminate\Support\Collection<int, InventoryCostLayer>  $layers  this item's layers with units remaining
+     */
+    public static function unitValue(\Illuminate\Support\Collection $layers, float $totalQuantity, float $purchasePrice): float
+    {
+        if ($totalQuantity <= 0) {
+            return $purchasePrice;
+        }
+
+        $layerQuantity = (float) $layers->sum('quantity_remaining');
+        $layerValue = (float) $layers->sum(fn ($l) => (float) $l->quantity_remaining * (float) $l->unit_cost);
+
+        if ($layerQuantity <= 0) {
+            return $purchasePrice;
+        }
+
+        // More units in the layers than on the shelf (stock was written down
+        // without selling): spread what the layers are worth over what is left.
+        if ($layerQuantity >= $totalQuantity) {
+            return $layerValue / $layerQuantity;
+        }
+
+        return ($layerValue + ($totalQuantity - $layerQuantity) * $purchasePrice) / $totalQuantity;
+    }
+
     private function syncItemCost(int $itemId): void
     {
         $oldest = InventoryCostLayer::withoutGlobalScopes()->where('item_id', $itemId)->where('quantity_remaining', '>', 0)

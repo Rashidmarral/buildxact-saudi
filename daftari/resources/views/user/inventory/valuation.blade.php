@@ -101,9 +101,28 @@
                 <td class="px-6 py-3" colspan="5">{{ __('Grand total') }}</td>
                 <td class="px-6 py-3 text-right">{{ \App\Support\Money::format($grandTotal) }}</td>
             </tr>
+            @if ($glBalance !== null)
+                <tr class="text-slate-600">
+                    <td class="px-6 py-3" colspan="5">{{ __('Inventory account in the books on :date', ['date' => now()->toDateString()]) }}</td>
+                    <td class="px-6 py-3 text-right">{{ \App\Support\Money::format($glBalance) }}</td>
+                </tr>
+                <tr class="text-slate-600">
+                    <td class="px-6 py-3" colspan="5">{{ __('Difference') }}</td>
+                    <td class="px-6 py-3 text-right {{ abs($grandTotal - $glBalance) > 0.5 ? 'text-amber-700 font-semibold' : '' }}">{{ \App\Support\Money::format(round($grandTotal - $glBalance, 2)) }}</td>
+                </tr>
+            @endif
         </tbody>
     </table>
 </div>
-<p class="text-xs text-slate-400 mt-3">{{ __('Average cost is the purchase price set on each item — link items to their real cost to keep this report accurate.') }}</p>
+@if ($glBalance !== null && abs($grandTotal - $glBalance) > 0.5)
+    <div class="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{{ __('The stock list is valued at each item\'s cost, while the books carry what was actually paid. A difference usually means purchases were made above or below an item\'s standard cost, or stock moved without a bill, invoice or adjustment.') }}</div>
+@endif
+<p class="text-xs text-slate-400 mt-3">
+    @if ($fifo ?? false)
+        {{ __('Under FIFO, the cost shown is what each item\'s unsold purchase layers cost, averaged over the units on hand.') }}
+    @else
+        {{ __('Average cost is the purchase price set on each item — link items to their real cost to keep this report accurate.') }}
+    @endif
+</p>
 @endisset
 @endsection

@@ -230,21 +230,43 @@ class InventoryController extends Controller
             return $this->valuationAsOf($request, $snapshots);
         }
 
-        $stocks = ItemStock::with('item', 'warehouse')
+        $company = Auth::user()->company;
+
+        $stockRows = ItemStock::with('item', 'warehouse')
             ->whereHas('item', fn ($q) => $q->where('track_inventory', true))
-            ->get()
+            ->get();
+
+        // Under FIFO an item's stock is worth what its unsold cost layers
+        // cost, not its oldest layer's price times every unit. Worked out
+        // once per item and applied to each warehouse's share of it.
+        $unitCost = fn ($stock) => (float) ($stock->item->purchase_price ?? 0);
+        if (\App\Services\Inventory\FifoCosting::enabled($company)) {
+            $layersByItem = \App\Models\InventoryCostLayer::where('quantity_remaining', '>', 0)->get()->groupBy('item_id');
+            $quantityByItem = $stockRows->groupBy('item_id')->map(fn ($g) => (float) $g->sum('quantity'));
+            $unitCost = fn ($stock) => \App\Services\Inventory\FifoCosting::unitValue(
+                $layersByItem->get($stock->item_id, collect()),
+                (float) $quantityByItem->get($stock->item_id, 0),
+                (float) ($stock->item->purchase_price ?? 0),
+            );
+        }
+
+        $stocks = $stockRows
             ->sortBy(fn ($stock) => $stock->item->name)
             ->map(fn ($stock) => [
                 'item' => $stock->item,
                 'warehouse' => $stock->warehouse,
                 'quantity' => (float) $stock->quantity,
-                'avg_cost' => (float) ($stock->item->purchase_price ?? 0),
-                'total_value' => (float) $stock->quantity * (float) ($stock->item->purchase_price ?? 0),
+                'avg_cost' => round($unitCost($stock), 4),
+                'total_value' => round((float) $stock->quantity * $unitCost($stock), 2),
             ]);
 
         return view('user.inventory.valuation', [
             'rows' => $stocks,
-            'grandTotal' => $stocks->sum('total_value'),
+            'grandTotal' => round((float) $stocks->sum('total_value'), 2),
+            // What the books carry in the Inventory account today, so a
+            // difference from the stock list is visible rather than silent.
+            'glBalance' => $snapshots->glBalance($company, now()->startOfDay()),
+            'fifo' => \App\Services\Inventory\FifoCosting::enabled($company),
         ]);
     }
 

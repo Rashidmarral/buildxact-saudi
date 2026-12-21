@@ -10108,5 +10108,7 @@
     "Includes a letter and a number": "تحتوي على حرف ورقم",
     "This password has appeared in a known data breach. Choose a different one.": "ظهرت كلمة المرور هذه في تسريب بيانات معروف. اختر كلمة مرور مختلفة.",
     "When a customer replies to an invoice, quotation or statement you email from Daftari, the reply goes to this address.": "عندما يردّ العميل على فاتورة أو عرض سعر أو كشف حساب ترسله من دفتري، يصل الرد إلى هذا العنوان.",
-    "Includes :count foreign-currency documents converted to :currency at their booking rate.": "تشمل :count مستندات بعملات أجنبية محوّلة إلى :currency بسعر الصرف المسجّل عند إصدارها."
+    "Includes :count foreign-currency documents converted to :currency at their booking rate.": "تشمل :count مستندات بعملات أجنبية محوّلة إلى :currency بسعر الصرف المسجّل عند إصدارها.",
+    "The stock list is valued at each item's cost, while the books carry what was actually paid. A difference usually means purchases were made above or below an item's standard cost, or stock moved without a bill, invoice or adjustment.": "قائمة المخزون مقوّمة بتكلفة كل صنف، بينما تحمل الدفاتر ما دُفع فعلاً. يعني الفرق عادةً أن المشتريات تمت بسعر أعلى أو أقل من التكلفة المعيارية للصنف، أو أن المخزون تحرّك دون فاتورة شراء أو بيع أو تسوية.",
+    "Under FIFO, the cost shown is what each item's unsold purchase layers cost, averaged over the units on hand.": "في طريقة الوارد أولاً صادر أولاً، التكلفة المعروضة هي تكلفة طبقات الشراء غير المباعة لكل صنف، موزعة على الوحدات الموجودة."
 }
