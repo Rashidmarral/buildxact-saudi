@@ -180,6 +180,21 @@ class Bill extends Model
         return (float) $this->purchaseReturns()->where('status', 'issued')->sum('total');
     }
 
+    /**
+     * Issued subcontractor deductions against this bill — materials the
+     * company supplied to the subcontractor, credited against what he is
+     * owed. Like a purchase return it debits Accounts Payable the moment it
+     * is issued (LedgerPostingService::postSubcontractorDeduction()).
+     */
+    public function deductedTotal(): float
+    {
+        if ($this->relationLoaded('subcontractorDeductions')) {
+            return (float) $this->subcontractorDeductions->where('status', 'issued')->sum('amount');
+        }
+
+        return (float) $this->subcontractorDeductions()->where('status', 'issued')->sum('amount');
+    }
+
     public function remainingReturnableTotal(): float
     {
         return round((float) $this->total - $this->returnedTotal(), 2);
@@ -199,7 +214,7 @@ class Bill extends Model
 
     /**
      * What is still owed to the supplier: the bill, less what was paid and
-     * less issued purchase returns — a return debits Accounts Payable the
+     * less issued purchase returns and subcontractor deductions — a return debits Accounts Payable the
      * moment it is issued (see LedgerPostingService::postPurchaseReturn()), so
      * the amount owed on the bill drops with it, as Invoice::balanceDue() does
      * for credit notes. Without this the bill, the payables aging and the
@@ -208,7 +223,7 @@ class Bill extends Model
      */
     public function balanceDue(): float
     {
-        return round((float) $this->total - (float) $this->amount_paid - $this->returnedTotal(), 2);
+        return round((float) $this->total - (float) $this->amount_paid - $this->returnedTotal() - $this->deductedTotal(), 2);
     }
 
     public function isFullyPaid(): bool
@@ -281,7 +296,7 @@ class Bill extends Model
         }
 
         return match (true) {
-            (float) $this->amount_paid <= 0.004 && ($this->returnedTotal() <= 0.004 || $this->balanceDue() > 0.004) => 'unpaid',
+            (float) $this->amount_paid <= 0.004 && ($this->returnedTotal() + $this->deductedTotal() <= 0.004 || $this->balanceDue() > 0.004) => 'unpaid',
             $this->isFullyPaid() => 'paid',
             default => 'partially_paid',
         };

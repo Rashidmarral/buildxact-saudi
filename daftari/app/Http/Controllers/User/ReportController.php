@@ -2435,7 +2435,7 @@ class ReportController extends Controller
         $period = $this->resolvePeriod($request);
 
         $rows = $this->partyRows(
-            Bill::with('supplier', 'purchaseReturns')->finalized()->get(),
+            Bill::with('supplier', 'purchaseReturns', 'subcontractorDeductions')->finalized()->get(),
             BillPayment::class, 'bill_id', 'supplier',
             $period, $company,
         );
@@ -2863,7 +2863,7 @@ class ReportController extends Controller
     {
         $company = Auth::user()->company;
 
-        $rows = Bill::with('supplier', 'purchaseReturns')
+        $rows = Bill::with('supplier', 'purchaseReturns', 'subcontractorDeductions')
             ->finalized()
             ->whereHas('supplier')
             ->get()
@@ -2925,7 +2925,7 @@ class ReportController extends Controller
     {
         $company = Auth::user()->company;
 
-        return Bill::with('supplier', 'purchaseReturns')
+        return Bill::with('supplier', 'purchaseReturns', 'subcontractorDeductions')
             ->finalized()
             ->whereHas('supplier')
             ->get()

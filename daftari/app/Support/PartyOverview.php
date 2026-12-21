@@ -55,7 +55,7 @@ class PartyOverview
     /** @return array<string,mixed> */
     public static function forSupplier(Supplier $supplier): array
     {
-        $bills = Bill::query()->with('purchaseReturns')->where('supplier_id', $supplier->id)
+        $bills = Bill::query()->with('purchaseReturns', 'subcontractorDeductions')->where('supplier_id', $supplier->id)
             ->where('status', 'posted')->orderByDesc('bill_date')->orderByDesc('id')->get();
 
         $open = $bills->filter(fn (Bill $b) => $b->balanceDue() > 0.004);
