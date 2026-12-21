@@ -128,6 +128,13 @@
             <textarea name="notes" rows="2" class="w-full rounded-lg border border-slate-200 text-sm">{{ old('notes') }}</textarea>
         </div>
 
+        @if (auth()->user()->hasPermission('settings'))
+            <label class="flex items-start gap-2 text-sm text-slate-600">
+                <input type="checkbox" name="lock_books" value="1" class="mt-0.5 rounded border-slate-300" @checked(old('lock_books'))>
+                <span>{{ __('Lock the books through the end of this period') }}<span class="block text-xs text-slate-400">{{ __('Stops anything from being dated inside the return you are recording. You can move the lock date later in Settings.') }}</span></span>
+            </label>
+        @endif
+
         <button type="submit" class="rounded-lg bg-brand-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Record this period') }}</button>
     </form>
 </div>

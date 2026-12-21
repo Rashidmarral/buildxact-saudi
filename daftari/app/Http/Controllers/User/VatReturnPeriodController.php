@@ -163,6 +163,7 @@ class VatReturnPeriodController extends Controller
             'credit_brought_forward' => ['required', 'numeric', 'min:0'],
             'cash_credit_available' => ['nullable', 'numeric', 'min:0'],
             'notes' => ['nullable', 'string', 'max:2000'],
+            'lock_books' => ['nullable', 'boolean'],
         ]);
 
         $company = Auth::user()->company;
@@ -217,7 +218,19 @@ class VatReturnPeriodController extends Controller
 
         AuditLog::record('vat_return_period.record', $period, __('Recorded VAT return period :from to :to', ['from' => $period->period_start->format('Y-m-d'), 'to' => $period->period_end->format('Y-m-d')]));
 
-        return redirect()->route('app.reports.vat-returns.show', $period)->with('status', __('VAT return period recorded.'));
+        $status = __('VAT return period recorded.');
+
+        // Offered at filing time: close the books through the period end so
+        // nothing can be dated inside what was just submitted. Only someone
+        // who may change the lock date, and never backwards.
+        if ($request->boolean('lock_books') && Auth::user()->hasPermission('settings')
+            && (! $company->accounting_lock_date || $company->accounting_lock_date->lt($periodEnd->copy()->startOfDay()))) {
+            $company->update(['accounting_lock_date' => $periodEnd->toDateString()]);
+            AuditLog::record('vat_return_period.lock_books', $period, __('Locked the books through :date when filing the VAT return', ['date' => $periodEnd->format('Y-m-d')]));
+            $status .= ' '.__('The books are now locked through :date.', ['date' => $periodEnd->format('Y-m-d')]);
+        }
+
+        return redirect()->route('app.reports.vat-returns.show', $period)->with('status', $status);
     }
 
     public function show(VatReturnPeriod $vatReturn)

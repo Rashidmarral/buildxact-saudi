@@ -10118,5 +10118,15 @@
     "This bill has issued purchase returns. Void them first, then void the bill.": "هذه الفاتورة لها مرتجعات مشتريات صادرة. قم بإلغائها أولاً ثم ألغِ الفاتورة.",
     "This invoice has issued credit notes. Void them first, then cancel the invoice.": "هذه الفاتورة لها إشعارات دائنة صادرة. قم بإلغائها أولاً ثم ألغِ الفاتورة.",
     "This payment of :total is more than the :balance still due on bill :number. Lower the amount, or record the extra as a supplier advance.": "هذه الدفعة البالغة :total أكبر من المتبقي :balance على الفاتورة :number. خفّض المبلغ، أو سجّل الزيادة كدفعة مقدمة للمورد.",
-    "This receipt of :total is more than the :balance still due on invoice :number. Lower the amount, or record the extra as a customer deposit.": "هذا السند بمبلغ :total أكبر من المتبقي :balance على الفاتورة :number. خفّض المبلغ، أو سجّل الزيادة كدفعة مقدمة من العميل."
+    "This receipt of :total is more than the :balance still due on invoice :number. Lower the amount, or record the extra as a customer deposit.": "هذا السند بمبلغ :total أكبر من المتبقي :balance على الفاتورة :number. خفّض المبلغ، أو سجّل الزيادة كدفعة مقدمة من العميل.",
+    "Documents dated in a filed VAT period": "المستندات المؤرخة ضمن فترة ضريبة قيمة مضافة تم تقديمها",
+    "Warn me, but allow it": "نبّهني مع السماح بها",
+    "Block it": "امنعها",
+    "Do nothing": "لا تفعل شيئًا",
+    "Once a VAT return period is recorded as filed, an invoice, bill, expense or journal with VAT that is dated inside it would change a return you already submitted. Choose whether to be warned or to block it; any correction then belongs in the current period.": "بعد تسجيل فترة إقرار ضريبة القيمة المضافة كمقدَّمة، فإن أي فاتورة أو فاتورة مشتريات أو مصروف أو قيد يومية يتضمن ضريبة ويؤرَّخ ضمنها سيغيّر إقرارًا قدّمته بالفعل. اختر التنبيه أو المنع؛ وأي تصحيح يكون في الفترة الحالية.",
+    "This is dated :date, inside the VAT return period :from to :to that was already filed. Posting it changes a return you submitted — date it in the current period instead, or record a correction there.": "هذا المستند مؤرَّخ :date ضمن فترة إقرار ضريبة القيمة المضافة من :from إلى :to التي تم تقديمها بالفعل. ترحيله يغيّر إقرارًا قدّمته — أرِّخه في الفترة الحالية أو سجّل تصحيحًا فيها.",
+    "The books are now locked through :date.": "تم إقفال الدفاتر الآن حتى :date.",
+    "Locked the books through :date when filing the VAT return": "تم إقفال الدفاتر حتى :date عند تقديم إقرار ضريبة القيمة المضافة",
+    "Lock the books through the end of this period": "أقفل الدفاتر حتى نهاية هذه الفترة",
+    "Stops anything from being dated inside the return you are recording. You can move the lock date later in Settings.": "يمنع تأريخ أي شيء ضمن الإقرار الذي تسجّله. يمكنك تغيير تاريخ الإقفال لاحقًا من الإعدادات."
 }

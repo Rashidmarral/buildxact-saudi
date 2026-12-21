@@ -340,6 +340,15 @@
                     <p class="text-xs text-slate-400">{{ __('When a bill pays more or less for stock than the item\'s standard cost, the stock goes into Inventory at standard cost and the difference is posted to the Purchase Price Variance account, so the Inventory account keeps agreeing with the stock valuation. It applies only to bills posted from now on, only with the standard cost method, and items with no standard cost set are booked at what was paid.') }}</p>
                 </div>
                 <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-2">
+                    <label class="block text-sm font-medium text-slate-700">{{ __('Documents dated in a filed VAT period') }}</label>
+                    <select name="vat_filed_period_policy" class="rounded-lg border border-slate-200">
+                        <option value="warn" @selected(old('vat_filed_period_policy', $company->vat_filed_period_policy ?? 'warn') === 'warn')>{{ __('Warn me, but allow it') }}</option>
+                        <option value="block" @selected(old('vat_filed_period_policy', $company->vat_filed_period_policy ?? 'warn') === 'block')>{{ __('Block it') }}</option>
+                        <option value="off" @selected(old('vat_filed_period_policy', $company->vat_filed_period_policy ?? 'warn') === 'off')>{{ __('Do nothing') }}</option>
+                    </select>
+                    <p class="text-xs text-slate-400">{{ __('Once a VAT return period is recorded as filed, an invoice, bill, expense or journal with VAT that is dated inside it would change a return you already submitted. Choose whether to be warned or to block it; any correction then belongs in the current period.') }}</p>
+                </div>
+                <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-2">
                     <label class="block text-sm font-medium text-slate-700">{{ __('Overtime pay multiplier') }}</label>
                     <input type="number" step="0.05" min="1" max="5" name="overtime_multiplier" value="{{ old('overtime_multiplier', $company->overtime_multiplier ?? 1.5) }}" class="w-32 rounded-lg border border-slate-200">
                     <p class="text-xs text-slate-400">{{ __('Overtime is paid at the employee\'s hourly basic rate (basic salary ÷ 30 days ÷ 8 hours) times this multiplier. Saudi labour law sets 1.5 (150%).') }}</p>

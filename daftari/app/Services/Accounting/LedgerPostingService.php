@@ -5,6 +5,7 @@ namespace App\Services\Accounting;
 use App\Exceptions\PeriodLockedException;
 use App\Models\Account;
 use App\Models\AccountMapping;
+use App\Models\AccountMappingBranchOverride;
 use App\Models\AuditLog;
 use App\Models\BankAccount;
 use App\Models\BankTransfer;
@@ -75,6 +76,8 @@ class LedgerPostingService
         $this->guardAgainstStaffLock($company, $date);
 
         $this->guardAgainstPartyLock($sourceType, $sourceId, $date);
+
+        $this->guardAgainstFiledVatPeriod($company, $sourceType, $date, $lines);
 
         $totalDebit = round(array_sum(array_map(fn ($l) => (float) ($l['debit'] ?? 0), $lines)), 2);
         $totalCredit = round(array_sum(array_map(fn ($l) => (float) ($l['credit'] ?? 0), $lines)), 2);
@@ -149,6 +152,8 @@ class LedgerPostingService
         }
 
         $this->guardAgainstStaffLock($company, $date);
+
+        $this->guardAgainstFiledVatPeriod($company, 'manual', $date, $lines);
 
         if ($autoReverseOn && Carbon::parse($autoReverseOn)->startOfDay()->lte(Carbon::parse($date)->startOfDay())) {
             throw new InvalidArgumentException(__('The auto-reverse date must be after the entry date.'));
@@ -393,6 +398,85 @@ class LedgerPostingService
     private function account(Company $company, string $key, ?int $branchId = null): ?Account
     {
         return AccountMapping::resolve($company->id, $key, $branchId);
+    }
+
+    /**
+     * A VAT return period recorded as filed has already been submitted to
+     * ZATCA. A document with VAT dated inside it would silently change the
+     * figures that return was built from, so the company chooses what
+     * happens (vat_filed_period_policy): 'warn' (default) posts it and
+     * shows a warning, 'block' refuses it, 'off' does nothing.
+     *
+     * Only an entry that actually moves a VAT account is affected — an
+     * ordinary payment or a no-VAT sale dated in the same period is not.
+     * The entries the VAT return itself creates (netting, SADAD payment)
+     * are exempt, and so is a void: a reversal is dated today, so the
+     * correction lands in the current period and the filed return stays as
+     * it was submitted.
+     */
+    private function guardAgainstFiledVatPeriod(Company $company, string $sourceType, \DateTimeInterface $date, array $lines): void
+    {
+        $policy = $company->vat_filed_period_policy ?? 'warn';
+
+        if ($policy === 'off' || str_starts_with($sourceType, 'vat_return')) {
+            return;
+        }
+
+        $day = Carbon::parse($date)->toDateString();
+
+        $filed = VatReturnPeriod::withoutGlobalScope('company')
+            ->where('company_id', $company->id)
+            ->whereDate('period_start', '<=', $day)
+            ->whereDate('period_end', '>=', $day)
+            ->first();
+
+        if (! $filed) {
+            return;
+        }
+
+        $vatAccountIds = $this->vatAccountIds($company);
+
+        $touchesVat = collect($lines)->contains(fn ($l) => in_array((int) $l['account_id'], $vatAccountIds, true)
+            && (abs((float) ($l['debit'] ?? 0)) > self::TOLERANCE || abs((float) ($l['credit'] ?? 0)) > self::TOLERANCE));
+
+        if (! $touchesVat) {
+            return;
+        }
+
+        $message = __('This is dated :date, inside the VAT return period :from to :to that was already filed. Posting it changes a return you submitted — date it in the current period instead, or record a correction there.', [
+            'date' => $day,
+            'from' => $filed->period_start->format('Y-m-d'),
+            'to' => $filed->period_end->format('Y-m-d'),
+        ]);
+
+        if ($policy === 'block') {
+            throw new PeriodLockedException($message);
+        }
+
+        if (request()->hasSession()) {
+            request()->session()->flash('warning', $message);
+        }
+    }
+
+    /**
+     * @return array<int, int> the company's VAT input and output account ids,
+     *                         including any branch-specific overrides.
+     */
+    private function vatAccountIds(Company $company): array
+    {
+        $keys = ['VAT_INPUT', 'VAT_INPUT_IMPORTS', 'VAT_OUTPUT', 'VAT_OUTPUT_RCM'];
+
+        $ids = AccountMapping::withoutGlobalScope('company')
+            ->where('company_id', $company->id)
+            ->whereIn('key', $keys)
+            ->pluck('account_id');
+
+        $overrides = AccountMappingBranchOverride::withoutGlobalScope('company')
+            ->where('company_id', $company->id)
+            ->whereIn('key', $keys)
+            ->pluck('account_id');
+
+        return $ids->merge($overrides)->filter()->map(fn ($id) => (int) $id)->unique()->values()->all();
     }
 
     /**
