@@ -10116,5 +10116,6 @@
     "When a bill pays more or less for stock than the item's standard cost, the stock goes into Inventory at standard cost and the difference is posted to the Purchase Price Variance account, so the Inventory account keeps agreeing with the stock valuation. It applies only to bills posted from now on, only with the standard cost method, and items with no standard cost set are booked at what was paid.": "عندما تدفع الفاتورة مبلغاً أعلى أو أقل من التكلفة المعيارية للصنف، يدخل المخزون بالتكلفة المعيارية ويُرحَّل الفرق إلى حساب فروقات أسعار الشراء، فيبقى حساب المخزون متفقاً مع تقييم المخزون. يسري ذلك على الفواتير المرحّلة من الآن فقط، ومع طريقة التكلفة المعيارية فقط، وتُسجَّل الأصناف التي ليس لها تكلفة معيارية بما دُفع فيها.",
     "Goods returned to supplier": "بضاعة مرتجعة إلى المورد",
     "This bill has issued purchase returns. Void them first, then void the bill.": "هذه الفاتورة لها مرتجعات مشتريات صادرة. قم بإلغائها أولاً ثم ألغِ الفاتورة.",
-    "This invoice has issued credit notes. Void them first, then cancel the invoice.": "هذه الفاتورة لها إشعارات دائنة صادرة. قم بإلغائها أولاً ثم ألغِ الفاتورة."
+    "This invoice has issued credit notes. Void them first, then cancel the invoice.": "هذه الفاتورة لها إشعارات دائنة صادرة. قم بإلغائها أولاً ثم ألغِ الفاتورة.",
+    "This payment of :total is more than the :balance still due on bill :number. Lower the amount, or record the extra as a supplier advance.": "هذه الدفعة البالغة :total أكبر من المتبقي :balance على الفاتورة :number. خفّض المبلغ، أو سجّل الزيادة كدفعة مقدمة للمورد."
 }

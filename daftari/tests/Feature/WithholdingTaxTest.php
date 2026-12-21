@@ -120,6 +120,24 @@ class WithholdingTaxTest extends TestCase
         $this->assertSame(50.0, (float) $entry->lines()->where('account_id', $whtPayable->id)->sum('credit'));
     }
 
+    public function test_the_withholding_a_voucher_deducts_counts_toward_the_bill_balance(): void
+    {
+        $owner = $this->makeOwner();
+        [$supplier, $bill] = $this->nonResidentBillWithWht($owner);   // 1000 owed, 50 of it withheld on the first payment
+        $bank = BankAccount::create(['company_id' => $owner->company_id, 'name' => 'Main Bank', 'type' => 'bank', 'is_active' => true]);
+        $payload = fn (float $amount) => [
+            'bank_account_id' => $bank->id, 'party_type' => 'supplier', 'supplier_id' => $supplier->id,
+            'bill_id' => $bill->id, 'date' => now()->toDateString(), 'payee_name' => $supplier->name,
+            'amount' => $amount, 'method' => 'bank_transfer',
+        ];
+
+        $this->actingAs($owner)->post(route('app.payment-vouchers.store'), $payload(951))->assertSessionHasErrors('amount');   // 951 + 50 withheld > 1000
+        $this->assertSame(0.0, (float) $bill->fresh()->amount_paid);
+
+        $this->actingAs($owner)->post(route('app.payment-vouchers.store'), $payload(950))->assertSessionDoesntHaveErrors();
+        $this->assertSame(1000.0, (float) $bill->fresh()->amount_paid);
+    }
+
     public function test_a_second_voucher_on_the_same_bill_never_withholds_again(): void
     {
         $owner = $this->makeOwner();
@@ -129,7 +147,7 @@ class WithholdingTaxTest extends TestCase
         $this->actingAs($owner)->post(route('app.payment-vouchers.store'), [
             'bank_account_id' => $bank->id, 'party_type' => 'supplier', 'supplier_id' => $supplier->id,
             'bill_id' => $bill->id, 'date' => now()->toDateString(), 'payee_name' => $supplier->name,
-            'amount' => 950, 'method' => 'bank_transfer',
+            'amount' => 400, 'method' => 'bank_transfer',   // withholds 50, so 450 of the 1000 is settled
         ]);
 
         $this->actingAs($owner)->post(route('app.payment-vouchers.store'), [
@@ -139,7 +157,9 @@ class WithholdingTaxTest extends TestCase
         ]);
 
         $second = PaymentVoucher::latest('id')->first();
+        $this->assertSame(10.0, (float) $second->amount);
         $this->assertSame(0.0, (float) $second->wht_amount);
+        $this->assertSame(460.0, (float) $bill->fresh()->amount_paid);
     }
 
     public function test_voiding_the_withholding_voucher_reopens_the_bill_for_withholding(): void

@@ -26,6 +26,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class PaymentVoucherController extends Controller
 {
@@ -240,6 +241,10 @@ class PaymentVoucherController extends Controller
         // through creating the voucher row.
         $requiresApproval = $company->paymentVoucherRequiresApproval((float) $data['amount']);
 
+        if (! empty($data['bill_id'])) {
+            $this->assertWithinBillBalance(Bill::findOrFail($data['bill_id']), (float) $data['amount']);
+        }
+
         $voucher = DB::transaction(function () use ($data, $ledger, $company, $requiresApproval, $settlesOpening, $isAdvance, $isRefund) {
             $voucher = PaymentVoucher::create([
                 'bank_account_id' => $data['bank_account_id'],
@@ -294,6 +299,33 @@ class PaymentVoucherController extends Controller
     }
 
     /**
+     * A payment voucher can no longer settle a bill for more than is still
+     * owed on it. Bills had no such cap (invoice payments always did), so a
+     * mistyped amount or a second payment on an already settled bill went
+     * straight through and left the supplier owing money back. Withholding tax
+     * that this payment will deduct counts toward the bill too, since it is
+     * added to the bill's paid amount alongside the cash. Balance due already
+     * reflects issued purchase returns. A genuine overpayment is a supplier
+     * advance, which has its own switch on the voucher.
+     *
+     * @throws ValidationException
+     */
+    private function assertWithinBillBalance(Bill $bill, float $amount): void
+    {
+        $whtNow = (float) $bill->wht_amount > 0 && ! $bill->wht_withheld ? (float) $bill->wht_amount : 0.0;
+        $total = round($amount + $whtNow, 2);
+        $balance = $bill->balanceDue();
+
+        if ($total > $balance + 0.01) {
+            throw ValidationException::withMessages(['amount' => __('This payment of :total is more than the :balance still due on bill :number. Lower the amount, or record the extra as a supplier advance.', [
+                'total' => \App\Support\Money::format($total),
+                'balance' => \App\Support\Money::format(max(0.0, $balance)),
+                'number' => $bill->bill_number,
+            ])]);
+        }
+    }
+
+    /**
      * The side effects that used to happen unconditionally inside
      * store() — WHT withholding, the linked bill's own BillPayment, and
      * the GL posting itself. Shared with approvePending() so a
@@ -304,6 +336,8 @@ class PaymentVoucherController extends Controller
     {
         if ($voucher->bill_id && ! $voucher->bill_payment_id) {
             $bill = Bill::findOrFail($voucher->bill_id);
+
+            $this->assertWithinBillBalance($bill, (float) $voucher->amount);
 
             // Withholding is applied once, on the first voucher paid
             // against a WHT-bearing bill — the tax due on the full bill
@@ -523,6 +557,8 @@ class PaymentVoucherController extends Controller
 
             if (! empty($data['bill_id'])) {
                 $bill = Bill::findOrFail($data['bill_id']);
+
+                $this->assertWithinBillBalance($bill, (float) $data['amount']);
 
                 if ((float) $bill->wht_amount > 0 && ! $bill->wht_withheld) {
                     $whtAmount = (float) $bill->wht_amount;
