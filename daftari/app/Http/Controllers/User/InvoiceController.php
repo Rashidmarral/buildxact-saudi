@@ -75,7 +75,7 @@ class InvoiceController extends Controller
         // issued several extra queries per row. Eager-loading them here
         // lets Invoice's own total methods sum the already-loaded
         // collections instead.
-        $query = Invoice::with('client', 'salesperson', 'creditNotes', 'advanceCreditApplications', 'prepaymentInvoiceApplications', 'appliesPrepaymentInvoice')
+        $query = Invoice::with('client', 'salesperson', 'creditNotes', 'debitNotes', 'advanceCreditApplications', 'prepaymentInvoiceApplications', 'appliesPrepaymentInvoice')
             // "Unpaid" isn't its own stored status (see
             // invoices.partials.status-badge) — it's a sent invoice with
             // nothing paid against it yet, so filtering by it means the
@@ -138,7 +138,7 @@ class InvoiceController extends Controller
     public function bulkExport(Request $request)
     {
         $ids = $this->validatedBulkIds($request);
-        $invoices = Invoice::with('client', 'creditNotes', 'advanceCreditApplications', 'prepaymentInvoiceApplications', 'appliesPrepaymentInvoice')->whereIn('id', $ids)->orderByDesc('issue_date')->orderByDesc('id')->lazy();
+        $invoices = Invoice::with('client', 'creditNotes', 'debitNotes', 'advanceCreditApplications', 'prepaymentInvoiceApplications', 'appliesPrepaymentInvoice')->whereIn('id', $ids)->orderByDesc('issue_date')->orderByDesc('id')->lazy();
 
         return $this->csvResponse('invoices-selected.csv', $this->csvHeader(), $invoices->map(fn ($invoice) => $this->csvRow($invoice)));
     }

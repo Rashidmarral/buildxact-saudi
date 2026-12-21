@@ -648,7 +648,7 @@ class Invoice extends Model
      */
     public function balanceDue(): float
     {
-        return round((float) $this->total - (float) $this->amount_paid - $this->creditedTotal() - $this->writtenOffTotal() - $this->depositAppliedTotal() - $this->advanceCreditAppliedTotal() - $this->prepaymentAppliedTotal(), 2);
+        return round((float) $this->total + $this->debitedTotal() - (float) $this->amount_paid - $this->creditedTotal() - $this->writtenOffTotal() - $this->depositAppliedTotal() - $this->advanceCreditAppliedTotal() - $this->prepaymentAppliedTotal(), 2);
     }
 
     public function isFullyPaid(): bool

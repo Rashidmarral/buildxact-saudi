@@ -2783,7 +2783,7 @@ class ReportController extends Controller
     {
         $company = Auth::user()->company;
 
-        $rows = Invoice::with('client')
+        $rows = Invoice::with('client', 'creditNotes', 'debitNotes')
             ->when($salespersonId, fn ($q) => $q->where('salesperson_id', $salespersonId))
             ->issued()
             ->whereHas('client')
@@ -2895,7 +2895,7 @@ class ReportController extends Controller
     {
         $company = Auth::user()->company;
 
-        return Invoice::with('client')
+        return Invoice::with('client', 'creditNotes', 'debitNotes')
             ->issued()
             ->whereHas('client')
             ->get()

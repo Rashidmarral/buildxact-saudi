@@ -149,6 +149,13 @@ class DebitNoteController extends Controller
             // transaction means a failure here rolls back the note too.
             app(LedgerPostingService::class)->postDebitNote($debitNote);
 
+            // The extra charge is owed on this invoice (Invoice::balanceDue()
+            // includes it), so a settled invoice is open again — otherwise it
+            // keeps saying "paid" and never ages into overdue or dunning.
+            if ($invoice->status === 'paid') {
+                $invoice->update(['status' => 'partially_paid']);
+            }
+
             return $debitNote;
         });
 
@@ -271,6 +278,12 @@ class DebitNoteController extends Controller
         DB::transaction(function () use ($debitNote, $ledger) {
             $ledger->reverse($debitNote->company, 'debit_note', $debitNote->id, __('Debit note :number voided', ['number' => $debitNote->debit_note_number]));
             $debitNote->update(['status' => 'void']);
+
+            // Voiding the extra charge may leave the invoice fully settled again.
+            $invoice = Invoice::find($debitNote->invoice_id);
+            if ($invoice && $invoice->status === 'partially_paid' && (float) $invoice->amount_paid > 0.004 && $invoice->balanceDue() <= 0.004) {
+                $invoice->update(['status' => 'paid']);
+            }
         });
 
         AuditLog::record('debit_note.void', $debitNote, \App\Support\VoidReason::describe(__('Voided debit note :number', ['number' => $debitNote->debit_note_number]), $reason), null, null, $reason ? ['reason' => $reason] : null);
