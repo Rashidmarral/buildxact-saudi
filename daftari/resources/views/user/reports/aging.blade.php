@@ -18,6 +18,12 @@
     <a href="{{ route('app.reports.aging', ['type' => 'payables']) }}" class="px-3 py-2 border-b-2 {{ $type === 'payables' ? 'border-brand-600 text-brand-700 font-semibold' : 'border-transparent text-slate-500 hover:text-slate-700' }}">{{ __('Payables (you owe suppliers)') }}</a>
 </div>
 
+@if (($foreignCount ?? 0) > 0)
+<div class="mb-4 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900">
+    {{ __('Includes :count foreign-currency documents converted to :currency at their booking rate.', ['count' => $foreignCount, 'currency' => $company->currency]) }}
+</div>
+@endif
+
 @if ($salespersons->isNotEmpty())
 <form method="GET" class="mb-4 flex items-center gap-2 text-sm">
     <input type="hidden" name="type" value="{{ $type }}">

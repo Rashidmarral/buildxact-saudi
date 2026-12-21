@@ -17,6 +17,10 @@
 ])
 @include('documents.print.partials.report.footer-banner', ['template' => $template ?? null])
 
+@if ($rows->where('foreign', true)->isNotEmpty())
+<p style="margin-top: 12px; font-size: 11px; color: #475569;">{{ __('Includes :count foreign-currency documents converted to :currency at their booking rate.', ['count' => $rows->where('foreign', true)->count(), 'currency' => $company->currency]) }}</p>
+@endif
+
 <table class="data-table" style="margin-top: 16px;">
     <thead>
         <tr>
@@ -26,6 +30,7 @@
             <th>{{ $type === 'receivables' ? __('Customer') : __('Supplier') }}</th>
             <th>{{ __('Due Date') }}</th>
             <th class="num">{{ __('Due') }}</th>
+            <th class="num">{{ __('Original amount') }}</th>
         </tr>
     </thead>
     <tbody>
@@ -37,11 +42,13 @@
                 <td>{{ $row['party'] }}</td>
                 <td>{{ $row['dueDate']->format('Y-m-d') }}</td>
                 <td class="num">{{ number_format($row['due'], 2) }}</td>
+                <td class="num">@if ($row['foreign']){{ $row['currency'] }} {{ number_format($row['originalDue'], 2) }}@endif</td>
             </tr>
         @endforeach
         <tr class="total-row">
             <td colspan="5">{{ __('TOTAL') }}</td>
             <td class="num">{{ number_format($totalDue, 2) }}</td>
+            <td></td>
         </tr>
     </tbody>
 </table>

@@ -37,6 +37,9 @@ class AgingExcelExporter
         $sheet->setTitle($title);
 
         $subtitle = __('As of :date', ['date' => now()->format('d M Y')]);
+        if (($foreignCount = (int) $rows->sum('foreignCount')) > 0) {
+            $subtitle .= ' — '.__('Includes :count foreign-currency documents converted to :currency at their booking rate.', ['count' => $foreignCount, 'currency' => $company->currency]);
+        }
         $columns = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
         $row = $this->writeDocumentHeader($sheet, $company, $title, $subtitle, $columns);
         $headerRow = $row;
@@ -96,14 +99,17 @@ class AgingExcelExporter
         $sheet->setTitle($type === 'receivables' ? __('Aged Receivables Detail') : __('Aged Payables Detail'));
 
         $subtitle = __('As of :date', ['date' => now()->format('d M Y')]);
-        $columns = ['A', 'B', 'C', 'D', 'E', 'F'];
+        if (($foreignCount = $rows->where('foreign', true)->count()) > 0) {
+            $subtitle .= ' — '.__('Includes :count foreign-currency documents converted to :currency at their booking rate.', ['count' => $foreignCount, 'currency' => $company->currency]);
+        }
+        $columns = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
         $row = $this->writeDocumentHeader($sheet, $company, $title, $subtitle, $columns);
         $headerRow = $row;
 
         $referenceLabel = $type === 'receivables' ? __('Invoice No.') : __('Reference No');
         $partyLabel = $type === 'receivables' ? __('Customer') : __('Supplier');
-        $sheet->fromArray([__('Date'), __('Transaction Type'), $referenceLabel, $partyLabel, __('Due Date'), __('Due')], null, 'A'.$row);
-        $this->styleColumnHeaderRow($sheet, $row, 'A', 'F');
+        $sheet->fromArray([__('Date'), __('Transaction Type'), $referenceLabel, $partyLabel, __('Due Date'), __('Due'), __('Currency'), __('Original amount')], null, 'A'.$row);
+        $this->styleColumnHeaderRow($sheet, $row, 'A', 'H');
         $row++;
 
         $startRow = $row;
@@ -115,6 +121,9 @@ class AgingExcelExporter
             $sheet->setCellValue('D'.$row, $r['party']);
             $sheet->setCellValue('E'.$row, $r['dueDate']->format('Y-m-d'));
             $sheet->setCellValue('F'.$row, (float) $r['due']);
+            $sheet->setCellValue('G'.$row, $r['currency']);
+            $sheet->setCellValue('H'.$row, (float) $r['originalDue']);
+            $sheet->getStyle('H'.$row)->getNumberFormat()->setFormatCode(self::NUMBER_FORMAT);
             $sheet->getStyle('A'.$row)->getNumberFormat()->setFormatCode('yyyy-mm-dd');
             $sheet->getStyle('E'.$row)->getNumberFormat()->setFormatCode('yyyy-mm-dd');
             $sheet->getStyle('F'.$row)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
@@ -123,7 +132,7 @@ class AgingExcelExporter
             if ($r['dueDate']->isPast()) {
                 $sheet->getStyle('F'.$row)->getFont()->getColor()->setRGB(self::RISK_RED);
             }
-            $sheet->getStyle('A'.$row.':F'.$row)->getBorders()->getBottom()->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_HAIR)->getColor()->setRGB('E2E8F0');
+            $sheet->getStyle('A'.$row.':H'.$row)->getBorders()->getBottom()->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_HAIR)->getColor()->setRGB('E2E8F0');
             $row++;
         }
 
@@ -132,9 +141,9 @@ class AgingExcelExporter
         $sheet->setCellValue('A'.$row, __('Total'));
         $sheet->mergeCells('A'.$row.':E'.$row);
         $sheet->setCellValue('F'.$row, $endRow >= $startRow ? "=SUM(F{$startRow}:F{$endRow})" : 0);
-        $this->styleGrandTotalRow($sheet, $row, 'A', 'F');
+        $this->styleGrandTotalRow($sheet, $row, 'A', 'H');
 
-        $this->finishSheet($sheet, $headerRow, ['A' => 12, 'B' => 18, 'C' => 16, 'D' => 24, 'E' => 12, 'F' => 15]);
+        $this->finishSheet($sheet, $headerRow, ['A' => 12, 'B' => 18, 'C' => 16, 'D' => 24, 'E' => 12, 'F' => 15, 'G' => 10, 'H' => 16]);
 
         return $this->output($spreadsheet);
     }

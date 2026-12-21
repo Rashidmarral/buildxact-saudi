@@ -27,6 +27,10 @@
     ['label_en' => __('90+ days overdue'), 'label_ar' => 'متأخر أكثر من 90 يوماً', 'value' => \App\Support\Money::format($totals['days_over_90']), 'variant' => 'bad'],
 ]])
 
+@if (($foreignCount ?? 0) > 0)
+<p style="margin-top: 12px; font-size: 11px; color: #475569;">{{ __('Includes :count foreign-currency documents converted to :currency at their booking rate.', ['count' => $foreignCount, 'currency' => $company->currency]) }}</p>
+@endif
+
 <table class="data-table" style="margin-top: 16px;">
     <thead>
         <tr>

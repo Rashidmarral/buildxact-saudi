@@ -2579,6 +2579,8 @@ class ReportController extends Controller
         $salespersonId = $type === 'receivables' && $request->filled('salesperson_id') ? (int) $request->query('salesperson_id') : null;
         $rows = $type === 'receivables' ? $this->agedReceivablesRows($salespersonId) : $this->agedPayablesRows();
 
+        $foreignCount = (int) $rows->sum('foreignCount');
+
         $totals = ['current' => 0.0, 'days_1_30' => 0.0, 'days_31_60' => 0.0, 'days_61_90' => 0.0, 'days_over_90' => 0.0, 'total' => 0.0];
         foreach ($rows as $row) {
             foreach ($totals as $bucket => $sum) {
@@ -2612,7 +2614,7 @@ class ReportController extends Controller
 
         if ($request->query('export') === 'pdf') {
             $pdf = app(MpdfRenderer::class)->render('user.reports.pdf.aging', [
-                'company' => $company, 'type' => $type, 'rows' => $rows, 'totals' => $totals,
+                'company' => $company, 'type' => $type, 'rows' => $rows, 'totals' => $totals, 'foreignCount' => $foreignCount,
                 'template' => $company->defaultTemplateFor('aging_report'),
             ]);
 
@@ -2624,6 +2626,7 @@ class ReportController extends Controller
             'type' => $type,
             'rows' => $rows,
             'totals' => $totals,
+            'foreignCount' => $foreignCount,
             'salespersons' => $type === 'receivables' ? \App\Models\Salesperson::orderBy('name')->get(['id', 'name']) : collect(),
             'salespersonId' => $salespersonId,
         ]);
@@ -2644,12 +2647,13 @@ class ReportController extends Controller
 
         if ($request->query('export') === 'csv') {
             $header = $type === 'receivables'
-                ? [__('Date'), __('Transaction Type'), __('Invoice No.'), __('Customer'), __('Due Date'), __('Due')]
-                : [__('Date'), __('Transaction Type'), __('Reference No'), __('Supplier'), __('Due Date'), __('Due')];
+                ? [__('Date'), __('Transaction Type'), __('Invoice No.'), __('Customer'), __('Due Date'), __('Due'), __('Currency'), __('Original amount')]
+                : [__('Date'), __('Transaction Type'), __('Reference No'), __('Supplier'), __('Due Date'), __('Due'), __('Currency'), __('Original amount')];
 
             $csvRows = $rows->map(fn (array $r) => [
                 $r['date']->format('Y-m-d'), $r['transactionType'], $r['reference'], $r['party'],
                 $r['dueDate']->format('Y-m-d'), number_format($r['due'], 2, '.', ''),
+                $r['currency'], number_format($r['originalDue'], 2, '.', ''),
             ]);
 
             return $this->csvResponse('aged-'.$type.'-details.csv', $header, $csvRows);
@@ -2772,15 +2776,15 @@ class ReportController extends Controller
         $rows = Invoice::with('client')
             ->when($salespersonId, fn ($q) => $q->where('salesperson_id', $salespersonId))
             ->issued()
-            ->where('currency', $company->currency)
             ->whereHas('client')
             ->get()
             ->filter(fn (Invoice $invoice) => $invoice->balanceDue() > 0.004)
             ->groupBy('client_id')
             ->map(fn ($invoices) => [
                 'party' => $invoices->first()->client,
-                'buckets' => $this->bucketBalances($invoices, fn (Invoice $i) => $i->due_date ?? $i->issue_date, fn (Invoice $i) => $i->balanceDue()),
-                'total' => (float) $invoices->sum(fn (Invoice $i) => $i->balanceDue()),
+                'buckets' => $this->bucketBalances($invoices, fn (Invoice $i) => $i->due_date ?? $i->issue_date, fn (Invoice $i) => $this->baseBalance($i, $company)),
+                'total' => (float) $invoices->sum(fn (Invoice $i) => $this->baseBalance($i, $company)),
+                'foreignCount' => $invoices->filter(fn (Invoice $i) => ($i->currency ?: $company->currency) !== $company->currency)->count(),
             ]);
 
         // Opening balances and deposits belong to the customer, not to a salesperson.
@@ -2832,6 +2836,7 @@ class ReportController extends Controller
                 'party' => $party,
                 'buckets' => $existing ? array_map(fn ($k) => $existing['buckets'][$k] + $buckets[$k], array_combine(array_keys($buckets), array_keys($buckets))) : $buckets,
                 'total' => ($existing['total'] ?? 0.0) + $amount,
+                'foreignCount' => $existing['foreignCount'] ?? 0,
             ]);
         }
 
@@ -2850,15 +2855,15 @@ class ReportController extends Controller
 
         $rows = Bill::with('supplier')
             ->finalized()
-            ->where('currency', $company->currency)
             ->whereHas('supplier')
             ->get()
             ->filter(fn (Bill $bill) => $bill->balanceDue() > 0.004)
             ->groupBy('supplier_id')
             ->map(fn ($bills) => [
                 'party' => $bills->first()->supplier,
-                'buckets' => $this->bucketBalances($bills, fn (Bill $b) => $b->due_date ?? $b->bill_date, fn (Bill $b) => $b->balanceDue()),
-                'total' => (float) $bills->sum(fn (Bill $b) => $b->balanceDue()),
+                'buckets' => $this->bucketBalances($bills, fn (Bill $b) => $b->due_date ?? $b->bill_date, fn (Bill $b) => $this->baseBalance($b, $company)),
+                'total' => (float) $bills->sum(fn (Bill $b) => $this->baseBalance($b, $company)),
+                'foreignCount' => $bills->filter(fn (Bill $b) => ($b->currency ?: $company->currency) !== $company->currency)->count(),
             ]);
 
         $advanceSupplierIds = \App\Models\PaymentVoucher::where('is_supplier_advance', true)->whereIn('status', ['issued', 'pending_approval'])->pluck('supplier_id');
@@ -2882,7 +2887,6 @@ class ReportController extends Controller
 
         return Invoice::with('client')
             ->issued()
-            ->where('currency', $company->currency)
             ->whereHas('client')
             ->get()
             ->filter(fn (Invoice $invoice) => $invoice->balanceDue() > 0.004)
@@ -2892,7 +2896,10 @@ class ReportController extends Controller
                 'reference' => $i->invoice_number,
                 'party' => $i->displayClientName(),
                 'dueDate' => $i->due_date ?? $i->issue_date,
-                'due' => (float) $i->balanceDue(),
+                'due' => $this->baseBalance($i, $company),
+                'currency' => $i->currency ?: $company->currency,
+                'originalDue' => (float) $i->balanceDue(),
+                'foreign' => ($i->currency ?: $company->currency) !== $company->currency,
             ])
             ->sortBy('dueDate')
             ->values();
@@ -2910,7 +2917,6 @@ class ReportController extends Controller
 
         return Bill::with('supplier')
             ->finalized()
-            ->where('currency', $company->currency)
             ->whereHas('supplier')
             ->get()
             ->filter(fn (Bill $bill) => $bill->balanceDue() > 0.004)
@@ -2920,10 +2926,30 @@ class ReportController extends Controller
                 'reference' => $b->bill_number,
                 'party' => $b->supplier->name,
                 'dueDate' => $b->due_date ?? $b->bill_date,
-                'due' => (float) $b->balanceDue(),
+                'due' => $this->baseBalance($b, $company),
+                'currency' => $b->currency ?: $company->currency,
+                'originalDue' => (float) $b->balanceDue(),
+                'foreign' => ($b->currency ?: $company->currency) !== $company->currency,
             ])
             ->sortBy('dueDate')
             ->values();
+    }
+
+    /**
+     * An open invoice/bill's balance in the company's base currency: a
+     * foreign-currency document is converted at the exchange rate it was
+     * booked at, the same rate the ledger posted it with, so the aging
+     * total agrees with the receivable/payable control accounts.
+     */
+    private function baseBalance(Invoice|Bill $document, Company $company): float
+    {
+        $balance = (float) $document->balanceDue();
+
+        if (($document->currency ?: $company->currency) === $company->currency) {
+            return round($balance, 2);
+        }
+
+        return round($balance * ((float) $document->exchange_rate ?: 1.0), 2);
     }
 
     /**

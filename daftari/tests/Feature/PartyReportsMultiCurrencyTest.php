@@ -18,9 +18,12 @@ use Tests\TestCase;
  * alone, with no currency check — a party billed in more than one
  * currency previously got one row/bucket blending both currencies'
  * raw totals into a meaningless number, and the report-wide grand
- * totals blended every party's already-blended number again. Both
- * reports now scope to the company's own base currency, same as
- * receivablesPayablesByContact() already does.
+ * totals blended every party's already-blended number again. The
+ * Customers/Suppliers reports scope to the company's own base currency,
+ * same as receivablesPayablesByContact() does. The aging reports instead
+ * include foreign-currency documents, each converted to the base
+ * currency at its own booking rate, so their totals agree with the
+ * receivable/payable control accounts (see AgingForeignCurrencyTest).
  */
 class PartyReportsMultiCurrencyTest extends TestCase
 {
@@ -34,21 +37,21 @@ class PartyReportsMultiCurrencyTest extends TestCase
         return [$company, $owner];
     }
 
-    private function makeInvoice(Company $company, Client $client, string $number, float $total, string $currency): Invoice
+    private function makeInvoice(Company $company, Client $client, string $number, float $total, string $currency, float $rate = 1): Invoice
     {
         return Invoice::create([
             'company_id' => $company->id, 'client_id' => $client->id, 'invoice_number' => $number,
             'status' => 'sent', 'issue_date' => now()->subDays(5), 'due_date' => now()->addDays(30),
-            'currency' => $currency, 'exchange_rate' => 1, 'subtotal' => $total, 'vat_total' => 0, 'total' => $total,
+            'currency' => $currency, 'exchange_rate' => $rate, 'subtotal' => $total, 'vat_total' => 0, 'total' => $total,
         ]);
     }
 
-    private function makeBill(Company $company, Supplier $supplier, string $number, float $total, string $currency): Bill
+    private function makeBill(Company $company, Supplier $supplier, string $number, float $total, string $currency, float $rate = 1): Bill
     {
         return Bill::create([
             'company_id' => $company->id, 'supplier_id' => $supplier->id, 'bill_number' => $number,
             'status' => 'posted', 'bill_date' => now()->subDays(5), 'due_date' => now()->addDays(30),
-            'currency' => $currency, 'exchange_rate' => 1, 'subtotal' => $total, 'vat_total' => 0, 'total' => $total,
+            'currency' => $currency, 'exchange_rate' => $rate, 'subtotal' => $total, 'vat_total' => 0, 'total' => $total,
         ]);
     }
 
@@ -83,34 +86,39 @@ class PartyReportsMultiCurrencyTest extends TestCase
         $this->assertSame(2000.0, $rows->first()['invoiced']);
     }
 
-    public function test_aging_report_only_buckets_base_currency_invoices_for_a_multi_currency_client(): void
+    public function test_aging_report_converts_foreign_invoices_for_a_multi_currency_client(): void
     {
         [$company, $owner] = $this->makeOwner();
         $client = Client::create(['company_id' => $company->id, 'name' => 'Multi Currency Client']);
         $this->makeInvoice($company, $client, 'INV-SAR-1', 1000, 'SAR');
-        $this->makeInvoice($company, $client, 'INV-USD-1', 500, 'USD');
+        $this->makeInvoice($company, $client, 'INV-USD-1', 500, 'USD', 3.75);
 
         $response = $this->actingAs($owner)->get(route('app.reports.aging', ['type' => 'receivables']));
 
         $response->assertOk();
         $rows = $response->viewData('rows');
         $this->assertCount(1, $rows);
-        $this->assertSame(1000.0, $rows->first()['total']);
+        // 1000 SAR + 500 USD booked at 3.75 = 2875 SAR, one party row.
+        $this->assertSame(2875.0, $rows->first()['total']);
+        $this->assertSame(1, $rows->first()['foreignCount']);
     }
 
-    public function test_aging_details_report_only_lists_base_currency_bills_for_a_multi_currency_supplier(): void
+    public function test_aging_details_report_lists_foreign_bills_converted_for_a_multi_currency_supplier(): void
     {
         [$company, $owner] = $this->makeOwner();
         $supplier = Supplier::create(['company_id' => $company->id, 'name' => 'Multi Currency Supplier']);
         $this->makeBill($company, $supplier, 'BILL-SAR-1', 2000, 'SAR');
-        $this->makeBill($company, $supplier, 'BILL-EUR-1', 300, 'EUR');
+        $this->makeBill($company, $supplier, 'BILL-EUR-1', 300, 'EUR', 4.0);
 
         $response = $this->actingAs($owner)->get(route('app.reports.aging-details', ['type' => 'payables']));
 
         $response->assertOk();
         $rows = $response->viewData('rows');
-        $this->assertCount(1, $rows);
-        $this->assertSame('BILL-SAR-1', $rows->first()['reference']);
-        $this->assertSame(2000.0, $response->viewData('totalDue'));
+        $this->assertCount(2, $rows);
+        $eur = $rows->firstWhere('reference', 'BILL-EUR-1');
+        $this->assertSame(1200.0, $eur['due']);
+        $this->assertSame(300.0, $eur['originalDue']);
+        $this->assertSame('EUR', $eur['currency']);
+        $this->assertSame(3200.0, $response->viewData('totalDue'));
     }
 }
