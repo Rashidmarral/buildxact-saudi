@@ -10128,5 +10128,6 @@
     "The books are now locked through :date.": "تم إقفال الدفاتر الآن حتى :date.",
     "Locked the books through :date when filing the VAT return": "تم إقفال الدفاتر حتى :date عند تقديم إقرار ضريبة القيمة المضافة",
     "Lock the books through the end of this period": "أقفل الدفاتر حتى نهاية هذه الفترة",
-    "Stops anything from being dated inside the return you are recording. You can move the lock date later in Settings.": "يمنع تأريخ أي شيء ضمن الإقرار الذي تسجّله. يمكنك تغيير تاريخ الإقفال لاحقًا من الإعدادات."
+    "Stops anything from being dated inside the return you are recording. You can move the lock date later in Settings.": "يمنع تأريخ أي شيء ضمن الإقرار الذي تسجّله. يمكنك تغيير تاريخ الإقفال لاحقًا من الإعدادات.",
+    "This payment of :total is more than the :balance still due on expense :ref. Lower the amount, or pick the expense it really belongs to.": "هذه الدفعة :total أكبر من الرصيد المتبقي :balance على المصروف :ref. خفّض المبلغ أو اختر المصروف الذي تعود إليه فعلًا."
 }

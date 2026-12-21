@@ -245,6 +245,10 @@ class PaymentVoucherController extends Controller
             $this->assertWithinBillBalance(Bill::findOrFail($data['bill_id']), (float) $data['amount']);
         }
 
+        if (! empty($data['expense_id'])) {
+            $this->assertWithinExpenseBalance(Expense::findOrFail($data['expense_id']), (float) $data['amount']);
+        }
+
         $voucher = DB::transaction(function () use ($data, $ledger, $company, $requiresApproval, $settlesOpening, $isAdvance, $isRefund) {
             $voucher = PaymentVoucher::create([
                 'bank_account_id' => $data['bank_account_id'],
@@ -326,6 +330,26 @@ class PaymentVoucherController extends Controller
     }
 
     /**
+     * A voucher settling an accrued expense can't pay more than is still
+     * owed on it, and a second voucher can't be raised once it is settled
+     * — either would leave Accounts Payable with a phantom debit balance.
+     * $ignoreVoucherId is the voucher being checked, which is already in
+     * the table when this runs after it was created or while it is edited.
+     */
+    private function assertWithinExpenseBalance(Expense $expense, float $amount, ?int $ignoreVoucherId = null): void
+    {
+        $balance = $expense->remainingToPay($ignoreVoucherId);
+
+        if (round($amount, 2) > $balance + 0.01) {
+            throw ValidationException::withMessages(['amount' => __('This payment of :total is more than the :balance still due on expense :ref. Lower the amount, or pick the expense it really belongs to.', [
+                'total' => \App\Support\Money::format($amount),
+                'balance' => \App\Support\Money::format(max(0.0, $balance)),
+                'ref' => $expense->vendor_name ?: '#'.$expense->id,
+            ])]);
+        }
+    }
+
+    /**
      * The side effects that used to happen unconditionally inside
      * store() — WHT withholding, the linked bill's own BillPayment, and
      * the GL posting itself. Shared with approvePending() so a
@@ -334,6 +358,10 @@ class PaymentVoucherController extends Controller
      */
     public function settleBillAndPost(PaymentVoucher $voucher, LedgerPostingService $ledger): void
     {
+        if ($voucher->expense_id) {
+            $this->assertWithinExpenseBalance(Expense::findOrFail($voucher->expense_id), (float) $voucher->amount, $voucher->id);
+        }
+
         if ($voucher->bill_id && ! $voucher->bill_payment_id) {
             $bill = Bill::findOrFail($voucher->bill_id);
 
@@ -554,6 +582,10 @@ class PaymentVoucherController extends Controller
 
             $billPaymentId = null;
             $whtAmount = 0.0;
+
+            if (! empty($data['expense_id'])) {
+                $this->assertWithinExpenseBalance(Expense::findOrFail($data['expense_id']), (float) $data['amount'], $paymentVoucher->id);
+            }
 
             if (! empty($data['bill_id'])) {
                 $bill = Bill::findOrFail($data['bill_id']);

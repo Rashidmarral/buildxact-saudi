@@ -136,6 +136,23 @@ class Expense extends Model
         return $this->paymentVouchers()->exists();
     }
 
+    /**
+     * What is still owed on this accrued expense: the full amount credited
+     * to Accounts Payable when it was recorded (net plus VAT) less every
+     * payment voucher already raised against it. Voided and rejected
+     * vouchers no longer count; ones still awaiting approval do, so two
+     * pending vouchers can't both claim the same balance.
+     */
+    public function remainingToPay(?int $ignoreVoucherId = null): float
+    {
+        $paid = (float) $this->paymentVouchers()
+            ->whereNotIn('status', ['void', 'rejected'])
+            ->when($ignoreVoucherId, fn ($q) => $q->where('id', '!=', $ignoreVoucherId))
+            ->sum('amount');
+
+        return round((float) $this->amount + (float) $this->vat_amount - $paid, 2);
+    }
+
     public static function taxRateFor(string $taxCategory): float
     {
         return $taxCategory === 'standard_15' ? 15.0 : 0.0;
