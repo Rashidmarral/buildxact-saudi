@@ -74,7 +74,7 @@ class Account extends Model
             // (a catch-all credit, and realized FX gains) is its own
             // category, separate from core sales revenue.
             in_array($code, ['4200', '9100'], true) => 'Other Income',
-            in_array($code, ['5000'], true) => 'Cost of Goods Sold',
+            in_array($code, ['5000', '5210'], true) => 'Cost of Goods Sold',
             in_array($code, ['5100', '5150', '5180', '5200', '5300', '5350', '5360', '5370', '5900', '5950', '9000', '9200', '9300'], true) => 'Operating Expenses',
             default => null,
         };
@@ -181,6 +181,7 @@ class Account extends Model
             ['code' => '5100', 'name' => 'Operating Expenses', 'name_ar' => 'مصاريف تشغيلية', 'type' => 'expense', 'normal_balance' => 'debit'],
             ['code' => '5150', 'name' => 'Depreciation Expense', 'name_ar' => 'مصروف الإهلاك', 'type' => 'expense', 'normal_balance' => 'debit'],
             ['code' => '5180', 'name' => 'Bank & Card Processing Fees', 'name_ar' => 'رسوم بنكية ومعالجة البطاقات', 'type' => 'expense', 'normal_balance' => 'debit'],
+            ['code' => '5210', 'name' => 'Purchase Price Variance', 'name_ar' => 'فروقات أسعار الشراء', 'type' => 'expense', 'normal_balance' => 'debit'],
             ['code' => '5200', 'name' => 'Inventory Adjustment', 'name_ar' => 'تسوية المخزون', 'type' => 'expense', 'normal_balance' => 'debit'],
             ['code' => '5300', 'name' => 'Zakat / Income Tax', 'name_ar' => 'الزكاة / ضريبة الدخل', 'type' => 'expense', 'normal_balance' => 'debit'],
             ['code' => '5350', 'name' => 'Salaries & Wages Expense', 'name_ar' => 'مصروف الرواتب والأجور', 'type' => 'expense', 'normal_balance' => 'debit'],

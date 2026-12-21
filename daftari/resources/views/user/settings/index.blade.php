@@ -335,6 +335,11 @@
                     <p class="text-xs text-slate-400">{{ __('With weighted average, each posted bill that receives stock blends its cost into the item\'s purchase price using the quantity already on hand, so cost of goods sold and stock value follow real purchase prices. It applies to bills posted from now on; it does not restate past sales.') }} {{ __('With FIFO, each invoice uses up the oldest purchase layers first and cost of goods sold is what those units actually cost. Stock without a purchase layer (opening stock, adjustments, returns, stock from before you switched) is costed at the item\'s purchase price, which FIFO keeps at the oldest layer on hand.') }}</p>
                 </div>
                 <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-2">
+                    <input type="hidden" name="inventory_ppv_enabled" value="0">
+                    <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="inventory_ppv_enabled" value="1" class="rounded border-slate-300" @checked(old('inventory_ppv_enabled', $company->inventory_ppv_enabled))> {{ __('Record purchase price variances (standard cost only)') }}</label>
+                    <p class="text-xs text-slate-400">{{ __('When a bill pays more or less for stock than the item\'s standard cost, the stock goes into Inventory at standard cost and the difference is posted to the Purchase Price Variance account, so the Inventory account keeps agreeing with the stock valuation. It applies only to bills posted from now on, only with the standard cost method, and items with no standard cost set are booked at what was paid.') }}</p>
+                </div>
+                <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-2">
                     <label class="block text-sm font-medium text-slate-700">{{ __('Overtime pay multiplier') }}</label>
                     <input type="number" step="0.05" min="1" max="5" name="overtime_multiplier" value="{{ old('overtime_multiplier', $company->overtime_multiplier ?? 1.5) }}" class="w-32 rounded-lg border border-slate-200">
                     <p class="text-xs text-slate-400">{{ __('Overtime is paid at the employee\'s hourly basic rate (basic salary ÷ 30 days ÷ 8 hours) times this multiplier. Saudi labour law sets 1.5 (150%).') }}</p>

@@ -47,6 +47,7 @@ class AccountMapping extends Model
             'FX_GAINS' => ['label' => 'FX gains', 'default_code' => '9100'],
             'FX_LOSSES' => ['label' => 'FX losses', 'default_code' => '9200'],
             'INVENTORY_ADJUSTMENT' => ['label' => 'Inventory adjustment', 'default_code' => '5200'],
+            'PURCHASE_PRICE_VARIANCE' => ['label' => 'Purchase price variance (standard costing)', 'default_code' => '5210'],
             'INVENTORY_ASSET' => ['label' => 'Inventory asset', 'default_code' => '1400'],
             'INTERNAL_COST_RECOVERY' => ['label' => 'Internal cost recovery (project cost allocation)', 'default_code' => '5950'],
             'DEFAULT_OPERATING_EXPENSES' => ['label' => 'Default operating expenses', 'default_code' => '5100'],

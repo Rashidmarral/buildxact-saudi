@@ -1021,6 +1021,18 @@ class LedgerPostingService
         $inventoryAsset = null;
         $explicitBucketSubtotals = [];
 
+        // Standard costing with variances switched on: stock goes into
+        // Inventory at the item's standard cost and what was paid above or
+        // below that goes to Purchase Price Variance, so the Inventory
+        // account keeps agreeing with the stock valuation. $standardValue
+        // sums each tracked line's standard cost; a line whose item has no
+        // standard cost is taken at what was paid for it (no variance).
+        $recordVariance = $company->inventory_ppv_enabled
+            && ($company->inventory_costing_method ?? 'standard') === 'standard'
+            && $lineSubtotal > 0.004;
+        $varianceAccount = $recordVariance ? $this->account($company, 'PURCHASE_PRICE_VARIANCE', $branchId) : null;
+        $standardValue = 0.0;
+
         foreach ($bill->items as $line) {
             $lineAmount = (float) $line->quantity * (float) $line->unit_price;
 
@@ -1030,6 +1042,13 @@ class LedgerPostingService
                     $this->requireAccounts(['INVENTORY_ASSET' => $inventoryAsset], 'bill (inventory capitalization)');
                 }
                 $explicitBucketSubtotals[$inventoryAsset->id] = ($explicitBucketSubtotals[$inventoryAsset->id] ?? 0) + $lineAmount;
+
+                if ($varianceAccount) {
+                    $standardCost = (float) ($line->item->purchase_price ?? 0);
+                    $standardValue += $standardCost > 0
+                        ? $line->item->baseQuantityFor((float) $line->quantity, $line->unit_id) * $standardCost
+                        : $net * $lineAmount / $lineSubtotal;
+                }
             } elseif ($line->account_id) {
                 $explicitBucketSubtotals[$line->account_id] = ($explicitBucketSubtotals[$line->account_id] ?? 0) + $lineAmount;
             }
@@ -1042,6 +1061,22 @@ class LedgerPostingService
             $share = $lineSubtotal > 0.005 ? min($bucketSubtotal / $lineSubtotal, 1.0) : 0.0;
             $amount = round($net * $share, 2);
             $allocated += $amount;
+
+            if ($varianceAccount && $inventoryAsset && $accountId === $inventoryAsset->id && $amount > 0.004) {
+                $atStandard = round($standardValue, 2);
+                $variance = round($amount - $atStandard, 2);
+                if ($atStandard > 0.004) {
+                    $lines[] = ['account_id' => $accountId, 'debit' => $atStandard];
+                }
+
+                if (abs($variance) > 0.004) {
+                    $lines[] = $variance > 0
+                        ? ['account_id' => $varianceAccount->id, 'debit' => $variance, 'memo' => __('Purchase price variance')]
+                        : ['account_id' => $varianceAccount->id, 'credit' => abs($variance), 'memo' => __('Purchase price variance')];
+                }
+
+                continue;
+            }
 
             if ($amount > 0.004) {
                 $lines[] = ['account_id' => $accountId, 'debit' => $amount];
