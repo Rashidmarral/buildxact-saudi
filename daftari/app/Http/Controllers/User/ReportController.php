@@ -1353,21 +1353,26 @@ class ReportController extends Controller
         $company = Auth::user()->company;
         $period = $this->resolvePeriod($request);
 
-        // Scoped to the company's own base currency — same reasoning as
-        // sales() above: this report sums sales/purchase totals across
-        // every invoice and bill into one company-wide figure per month,
-        // so a foreign-currency document would otherwise blend its raw
-        // numbers in regardless of which side of the business it came
-        // from.
+        // Foreign-currency documents count too, each converted to the base
+        // currency at its own booking rate, so a month's figure is one
+        // currency and agrees with the ledger.
+        $toBase = function ($doc) use ($company): float {
+            $foreign = ($doc->currency ?: $company->currency) !== $company->currency;
+
+            return round((float) $doc->total * ($foreign ? ((float) $doc->exchange_rate ?: 1.0) : 1.0), 2);
+        };
+
         $sales = Invoice::whereBetween('issue_date', [$period['from'], $period['to']])
             ->issued()
-            ->where('currency', $company->currency)
-            ->get(['issue_date', 'total']);
+            ->get(['issue_date', 'total', 'currency', 'exchange_rate'])
+            ->each(fn (Invoice $i) => $i->setAttribute('base_total', $toBase($i)));
 
         $purchases = Bill::whereBetween('bill_date', [$period['from'], $period['to']])
             ->where('status', 'posted')
-            ->where('currency', $company->currency)
-            ->get(['bill_date', 'total']);
+            ->get(['bill_date', 'total', 'currency', 'exchange_rate'])
+            ->each(fn (Bill $b) => $b->setAttribute('base_total', $toBase($b)));
+
+        $foreignCount = $sales->concat($purchases)->filter(fn ($d) => ($d->currency ?: $company->currency) !== $company->currency)->count();
 
         $months = collect();
         for ($cursor = $period['from']->copy()->startOfMonth(); $cursor->lte($period['to']); $cursor->addMonth()) {
@@ -1375,8 +1380,8 @@ class ReportController extends Controller
         }
 
         $rows = $months->map(function (Carbon $month) use ($sales, $purchases) {
-            $salesTotal = $sales->filter(fn ($i) => $i->issue_date->isSameMonth($month) && $i->issue_date->isSameYear($month))->sum('total');
-            $purchasesTotal = $purchases->filter(fn ($b) => $b->bill_date->isSameMonth($month) && $b->bill_date->isSameYear($month))->sum('total');
+            $salesTotal = $sales->filter(fn ($i) => $i->issue_date->isSameMonth($month) && $i->issue_date->isSameYear($month))->sum('base_total');
+            $purchasesTotal = $purchases->filter(fn ($b) => $b->bill_date->isSameMonth($month) && $b->bill_date->isSameYear($month))->sum('base_total');
 
             return [
                 'month' => $month,
@@ -1387,10 +1392,11 @@ class ReportController extends Controller
         });
 
         $summary = [
-            'salesTotal' => $sales->sum('total'),
+            'salesTotal' => round((float) $sales->sum('base_total'), 2),
             'salesCount' => $sales->count(),
-            'purchasesTotal' => $purchases->sum('total'),
+            'purchasesTotal' => round((float) $purchases->sum('base_total'), 2),
             'purchasesCount' => $purchases->count(),
+            'foreignCount' => $foreignCount,
         ];
         $summary['net'] = $summary['salesTotal'] - $summary['purchasesTotal'];
 
@@ -1405,7 +1411,7 @@ class ReportController extends Controller
                 fn (int $row) => "=B{$row}-C{$row}",
             ])->all();
             $bytes = app(SimpleTableExcelExporter::class)->export($company, __('Purchase & Sale Summary'),
-                __('Period: :from to :to', ['from' => $period['from']->format('d M Y'), 'to' => $period['to']->format('d M Y')]),
+                __('Period: :from to :to', ['from' => $period['from']->format('d M Y'), 'to' => $period['to']->format('d M Y')]).$this->foreignDocumentsNote($foreignCount, $company),
                 [__('Month'), __('Sales'), __('Purchases'), __('Net')], $excelRows, [1, 2, 3]);
 
             return $this->xlsxResponse($bytes, 'purchase-sale-summary.xlsx');

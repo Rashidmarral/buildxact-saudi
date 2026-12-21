@@ -32,6 +32,12 @@
     </div>
 </div>
 
+@if (($foreignCount ?? 0) > 0)
+<div class="mb-4 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900">
+    {{ __('Includes :count foreign-currency documents converted to :currency at their booking rate.', ['count' => $foreignCount, 'currency' => $company->currency]) }}
+</div>
+@endif
+
 <div class="bg-white rounded-xl border border-slate-100">
     @if ($rows->isEmpty())
         <p class="px-6 py-8 text-sm text-slate-500">{{ __('No sales or purchases in this period.') }}</p>

@@ -15,8 +15,10 @@ use Tests\TestCase;
  * sales() summed every invoice line's total/VAT across the whole
  * company into one figure, and purchaseSaleSummary() summed Invoice/
  * Bill totals per month the same way — both with no currency check, the
- * same bug class fixed repeatedly this session elsewhere. Both now
- * scope to the company's own base currency.
+ * same bug class fixed repeatedly this session elsewhere. The sales
+ * report still scopes to the company's own base currency; the monthly
+ * purchase & sale summary instead converts each foreign document at its
+ * own booking rate (see PurchaseSaleSummaryForeignCurrencyTest).
  */
 class SalesAndPurchaseSaleSummaryMultiCurrencyTest extends TestCase
 {
@@ -59,7 +61,7 @@ class SalesAndPurchaseSaleSummaryMultiCurrencyTest extends TestCase
         $response->assertViewHas('invoiceCount', 1);
     }
 
-    public function test_purchase_sale_summary_only_totals_base_currency_documents(): void
+    public function test_purchase_sale_summary_converts_foreign_documents_at_their_booking_rate(): void
     {
         $company = $this->makeCompany();
         $owner = $this->makeOwner($company);
@@ -73,7 +75,7 @@ class SalesAndPurchaseSaleSummaryMultiCurrencyTest extends TestCase
         ]);
         Invoice::create([
             'company_id' => $company->id, 'client_id' => $client->id, 'invoice_number' => 'INV-USD-1',
-            'status' => 'sent', 'issue_date' => now(), 'currency' => 'USD', 'exchange_rate' => 1,
+            'status' => 'sent', 'issue_date' => now(), 'currency' => 'USD', 'exchange_rate' => 3.75,
             'subtotal' => 500, 'vat_total' => 0, 'total' => 500,
         ]);
         Bill::create([
@@ -83,14 +85,15 @@ class SalesAndPurchaseSaleSummaryMultiCurrencyTest extends TestCase
         ]);
         Bill::create([
             'company_id' => $company->id, 'supplier_id' => $supplier->id, 'bill_number' => 'BILL-EUR-1',
-            'status' => 'posted', 'bill_date' => now(), 'currency' => 'EUR', 'exchange_rate' => 1,
+            'status' => 'posted', 'bill_date' => now(), 'currency' => 'EUR', 'exchange_rate' => 4,
             'subtotal' => 300, 'vat_total' => 0, 'total' => 300,
         ]);
 
         $response = $this->actingAs($owner)->get(route('app.reports.purchase-sale-summary'));
 
         $response->assertOk();
-        $response->assertViewHas('salesTotal', 1000.0);
-        $response->assertViewHas('purchasesTotal', 400.0);
+        // 1000 SAR + 500 USD at 3.75 = 2875; 400 SAR + 300 EUR at 4 = 1600.
+        $response->assertViewHas('salesTotal', 2875.0);
+        $response->assertViewHas('purchasesTotal', 1600.0);
     }
 }

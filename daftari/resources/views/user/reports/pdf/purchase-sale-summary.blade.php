@@ -20,6 +20,10 @@
     ['label_en' => __('Net'), 'label_ar' => 'صافي', 'value' => \App\Support\Money::format($net), 'variant' => $net >= 0 ? 'good' : 'bad'],
 ]])
 
+@if (($foreignCount ?? 0) > 0)
+<p style="margin-top: 12px; font-size: 11px; color: #475569;">{{ __('Includes :count foreign-currency documents converted to :currency at their booking rate.', ['count' => $foreignCount, 'currency' => $company->currency]) }}</p>
+@endif
+
 <table class="data-table" style="margin-top: 16px;">
     <thead>
         <tr>
