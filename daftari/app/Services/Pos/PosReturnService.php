@@ -139,6 +139,19 @@ class PosReturnService
                         ['item_id' => $line->item_id, 'warehouse_id' => $sale->warehouse_id],
                         ['quantity' => 0]
                     )->increment('quantity', (float) $line->return_quantity);
+
+                    // On FIFO, returned units re-enter as a fresh layer at the
+                    // cost the sale took them out at, like an invoice credit note.
+                    if (\App\Services\Inventory\FifoCosting::enabled($company)) {
+                        $fifo = app(\App\Services\Inventory\FifoCosting::class);
+                        $baseQty = $line->item->baseQuantityFor((float) $line->return_quantity, $line->unit_id);
+                        \App\Models\InventoryCostLayer::withoutGlobalScopes()->create([
+                            'company_id' => $company->id, 'item_id' => $line->item_id, 'credit_note_id' => $creditNote->id,
+                            'received_at' => now()->toDateString(),
+                            'unit_cost' => round($fifo->unitCostOf('pos_sale', $sale->id, $line->item_id) ?? (float) ($line->item->purchase_price ?? 0), 4),
+                            'quantity_received' => $baseQty, 'quantity_remaining' => $baseQty,
+                        ]);
+                    }
                 }
             }
 

@@ -1899,9 +1899,21 @@ class LedgerPostingService
         // deducted (track_inventory and a warehouse on the sale).
         if ($sale->warehouse_id) {
             $sale->loadMissing('items.item');
-            $cogsAmount = round((float) $sale->items
-                ->filter(fn ($line) => $line->item?->track_inventory)
-                ->sum(fn ($line) => $line->item->baseQuantityFor((float) $line->quantity, $line->unit_id) * (float) ($line->item->purchase_price ?? 0)), 2);
+            $trackedLines = $sale->items->filter(fn ($line) => $line->item?->track_inventory);
+
+            // FIFO companies cost the sale from the oldest cost layers, as an
+            // invoice does — otherwise the layers never shrink and cost of
+            // goods sold and Inventory drift away from the stock.
+            if (\App\Services\Inventory\FifoCosting::enabled($company) && $trackedLines->isNotEmpty()) {
+                $needs = [];
+                foreach ($trackedLines as $line) {
+                    $needs[$line->item_id] = ($needs[$line->item_id] ?? 0.0) + $line->item->baseQuantityFor((float) $line->quantity, $line->unit_id);
+                }
+                $cogsAmount = app(\App\Services\Inventory\FifoCosting::class)->consumeUnits($company->id, 'pos_sale', $sale->id, $needs);
+            } else {
+                $cogsAmount = round((float) $trackedLines
+                    ->sum(fn ($line) => $line->item->baseQuantityFor((float) $line->quantity, $line->unit_id) * (float) ($line->item->purchase_price ?? 0)), 2);
+            }
 
             if ($cogsAmount > 0) {
                 $cogs = $this->account($company, 'COGS_DEFAULT');
@@ -1950,9 +1962,14 @@ class LedgerPostingService
         ];
 
         if ($sale->warehouse_id) {
+            // Returned units go back in at what they cost when the sale took
+            // them out; on FIFO that is also the cost of the fresh layer they
+            // re-enter as (see PosReturnService).
+            $fifo = app(\App\Services\Inventory\FifoCosting::class);
             $cogsAmount = round((float) collect($returnedLines)
                 ->filter(fn ($line) => $line->item?->track_inventory)
-                ->sum(fn ($line) => $line->item->baseQuantityFor((float) $line->return_quantity, $line->unit_id) * (float) ($line->item->purchase_price ?? 0)), 2);
+                ->sum(fn ($line) => $line->item->baseQuantityFor((float) $line->return_quantity, $line->unit_id)
+                    * (\App\Services\Inventory\FifoCosting::enabled($company) ? ($fifo->unitCostOf('pos_sale', $sale->id, $line->item_id) ?? (float) ($line->item->purchase_price ?? 0)) : (float) ($line->item->purchase_price ?? 0))), 2);
 
             if ($cogsAmount > 0) {
                 $cogs = $this->account($company, 'COGS_DEFAULT');
@@ -2181,6 +2198,12 @@ class LedgerPostingService
         // the same standard-cost figure the Valuation report and every
         // other inventory-costing posting in this file already use.
         $value = round((float) $adjustment->quantity * (float) ($adjustment->item->purchase_price ?? 0), 2);
+
+        // A write-down on a FIFO company uses up the oldest cost layers.
+        if ($adjustment->type === 'decrease' && \App\Services\Inventory\FifoCosting::enabled($company)) {
+            $value = app(\App\Services\Inventory\FifoCosting::class)
+                ->consumeUnits($company->id, 'stock_adjustment', $adjustment->id, [$adjustment->item_id => (float) $adjustment->quantity]);
+        }
 
         if ($value <= 0) {
             return null;

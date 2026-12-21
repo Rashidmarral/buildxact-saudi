@@ -106,6 +106,82 @@ class FifoCosting
         return round($total, 2);
     }
 
+    /**
+     * Cost of units taken out of stock by something other than an invoice —
+     * a POS sale or a stock write-down — using up the oldest layers first.
+     * Safe to call twice for the same source. Units with no layer left are
+     * costed at the item's purchase price, as invoices do.
+     *
+     * @param  array<int, float>  $needs  base quantity per item id
+     */
+    public function consumeUnits(int $companyId, string $sourceType, int $sourceId, array $needs): float
+    {
+        $existing = InventoryCostConsumption::withoutGlobalScopes()->where('source_type', $sourceType)->where('source_id', $sourceId)->get();
+
+        $total = (float) $existing->sum(fn ($c) => (float) $c->quantity * (float) $c->unit_cost);
+
+        foreach ($needs as $itemId => $needed) {
+            if ($existing->isNotEmpty()) {
+                $covered = (float) $existing->where('item_id', $itemId)->sum('quantity');
+                if ($needed > $covered) {
+                    $total += ($needed - $covered) * (float) (Item::withoutGlobalScopes()->find($itemId)?->purchase_price ?? 0);
+                }
+
+                continue;
+            }
+
+            $layers = InventoryCostLayer::withoutGlobalScopes()
+                ->where('company_id', $companyId)->where('item_id', $itemId)->where('quantity_remaining', '>', 0)
+                ->orderBy('received_at')->orderBy('id')->lockForUpdate()->get();
+
+            foreach ($layers as $layer) {
+                if ($needed <= 0) {
+                    break;
+                }
+                $take = min($needed, (float) $layer->quantity_remaining);
+                $layer->update(['quantity_remaining' => round((float) $layer->quantity_remaining - $take, 4)]);
+                InventoryCostConsumption::withoutGlobalScopes()->create([
+                    'company_id' => $companyId, 'source_type' => $sourceType, 'source_id' => $sourceId, 'layer_id' => $layer->id,
+                    'item_id' => $itemId, 'quantity' => $take, 'unit_cost' => $layer->unit_cost,
+                ]);
+                $total += $take * (float) $layer->unit_cost;
+                $needed -= $take;
+            }
+
+            if ($needed > 0) {
+                $total += $needed * (float) (Item::withoutGlobalScopes()->find($itemId)?->purchase_price ?? 0);
+            }
+            $this->syncItemCost($itemId);
+        }
+
+        return round($total, 2);
+    }
+
+    /** Voiding the POS sale or revoking the write-down gives its units back to the layers they came from. */
+    public function restoreUnits(string $sourceType, int $sourceId): void
+    {
+        $consumptions = InventoryCostConsumption::withoutGlobalScopes()->where('source_type', $sourceType)->where('source_id', $sourceId)->get();
+
+        foreach ($consumptions as $c) {
+            InventoryCostLayer::withoutGlobalScopes()->where('id', $c->layer_id)->increment('quantity_remaining', $c->quantity);
+        }
+
+        InventoryCostConsumption::withoutGlobalScopes()->where('source_type', $sourceType)->where('source_id', $sourceId)->delete();
+
+        foreach ($consumptions->pluck('item_id')->unique() as $itemId) {
+            $this->syncItemCost($itemId);
+        }
+    }
+
+    /** What one unit of an item cost when a POS sale took it out, or null when it used no layer. */
+    public function unitCostOf(string $sourceType, int $sourceId, int $itemId): ?float
+    {
+        $rows = InventoryCostConsumption::withoutGlobalScopes()->where('source_type', $sourceType)->where('source_id', $sourceId)->where('item_id', $itemId)->get();
+        $qty = (float) $rows->sum('quantity');
+
+        return $qty > 0 ? round($rows->sum(fn ($r) => (float) $r->quantity * (float) $r->unit_cost) / $qty, 4) : null;
+    }
+
     /** Cancelling an invoice gives its units back to the layers they came from. */
     public function restore(Invoice $invoice): void
     {

@@ -258,6 +258,7 @@ class PosSaleService
             }
 
             $ledger->reverse($sale->company, 'pos_sale', $sale->id, __('POS sale :number voided', ['number' => $sale->sale_number]));
+            app(\App\Services\Inventory\FifoCosting::class)->restoreUnits('pos_sale', $sale->id);
             app(GiftCardService::class)->restoreForSale($sale);
 
             $sale->update(['status' => 'void', 'voided_at' => now(), 'void_reason' => $reason]);

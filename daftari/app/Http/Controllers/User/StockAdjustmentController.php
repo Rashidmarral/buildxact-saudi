@@ -64,6 +64,7 @@ class StockAdjustmentController extends Controller
         DB::transaction(function () use ($stockAdjustment, $ledger) {
             $this->applyToStock($stockAdjustment, -1);
             $stockAdjustment->update(['status' => 'revoked']);
+            app(\App\Services\Inventory\FifoCosting::class)->restoreUnits('stock_adjustment', $stockAdjustment->id);
             $ledger->reverse($stockAdjustment->company, 'stock_adjustment', $stockAdjustment->id, __('Stock adjustment revoked: :item', ['item' => $stockAdjustment->item->name]));
         });
 
