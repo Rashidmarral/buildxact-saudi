@@ -229,6 +229,10 @@ class ExpenseController extends Controller
         $data = $this->validated($request);
         $data = $this->withComputedAmounts($data);
 
+        if (\App\Support\ReconciledGuard::changed($expense, $data, ['gross_amount', 'expense_date', 'bank_account_id']) && ($reconciled = \App\Support\ReconciledGuard::error('expense', $expense->id))) {
+            return back()->withErrors(['expense' => $reconciled])->withInput();
+        }
+
         // A backfilled expense (see ManualJournalEntryExpenseBackfillSeeder)
         // has no posting of its own under source_type 'expense' at all —
         // its real entry is the manual journal entry it mirrors, keyed
@@ -371,6 +375,12 @@ class ExpenseController extends Controller
 
         $amount = $expense->gross_amount;
         $currency = $expense->company->currency;
+
+        if ($reconciled = \App\Support\ReconciledGuard::error('expense', $expense->id)) {
+            return back()->withErrors(['expense' => $reconciled]);
+        }
+
+        \App\Support\ReconciledGuard::release('expense', $expense->id);
 
         DB::transaction(function () use ($expense, $ledger, $wasPosted) {
             if ($wasPosted) {

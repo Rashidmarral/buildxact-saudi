@@ -1210,6 +1210,10 @@ class InvoiceController extends Controller
             return back()->withInput()->withErrors(['fee_amount' => __('The fee must be less than the payment amount.')]);
         }
 
+        if (\App\Support\ReconciledGuard::changed($payment, $data, ['amount', 'paid_at', 'bank_account_id']) && ($reconciled = \App\Support\ReconciledGuard::error('invoice_payment', $payment->id))) {
+            return back()->withErrors(['payment' => $reconciled])->withInput();
+        }
+
         DB::transaction(function () use ($invoice, $payment, $data, $ledger) {
             $ledger->deletePosting($invoice->company, 'invoice_payment', $payment->id);
             $payment->update($data);
@@ -1246,6 +1250,12 @@ class InvoiceController extends Controller
         if ($payment->payment_transaction_id) {
             return back()->withErrors(['payment' => __('This payment was confirmed by an online payment gateway and cannot be deleted here — it reflects a real, provider-confirmed transaction.')]);
         }
+
+        if ($reconciled = \App\Support\ReconciledGuard::error('invoice_payment', $payment->id)) {
+            return back()->withErrors(['payment' => $reconciled]);
+        }
+
+        \App\Support\ReconciledGuard::release('invoice_payment', $payment->id);
 
         DB::transaction(function () use ($invoice, $payment, $ledger) {
             $ledger->deletePosting($invoice->company, 'invoice_payment', $payment->id);

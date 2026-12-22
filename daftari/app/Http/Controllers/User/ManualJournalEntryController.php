@@ -272,6 +272,12 @@ class ManualJournalEntryController extends Controller
             ? __('Reversal of :number — :reason', ['number' => $journalEntry->entry_number, 'reason' => $reason])
             : __('Reversal of :number', ['number' => $journalEntry->entry_number]);
 
+        $lineIds = $journalEntry->lines()->pluck('id')->all();
+        if ($reconciled = \App\Support\ReconciledGuard::error('journal_entry_line', $lineIds)) {
+            return back()->withErrors(['reverse' => $reconciled]);
+        }
+        \App\Support\ReconciledGuard::release('journal_entry_line', $lineIds);
+
         $reversal = $ledger->reverse(
             Auth::user()->company,
             'manual',

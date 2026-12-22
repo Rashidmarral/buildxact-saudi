@@ -557,6 +557,10 @@ class PaymentVoucherController extends Controller
 
         $data = $this->validated($request);
 
+        if (\App\Support\ReconciledGuard::changed($paymentVoucher, $data, ['amount', 'date', 'bank_account_id']) && ($reconciled = \App\Support\ReconciledGuard::error('payment_voucher', $paymentVoucher->id))) {
+            return back()->withErrors(['voucher' => $reconciled])->withInput();
+        }
+
         DB::transaction(function () use ($data, $paymentVoucher, $ledger) {
             // Undo the previous bill linkage's side effects, mirroring
             // void() — the bill's amount_paid/wht_withheld must reflect
@@ -678,6 +682,12 @@ class PaymentVoucherController extends Controller
         if ($paymentVoucher->cheque_cleared_at) {
             return back()->with('status', __('This cheque has already cleared and moved real money out of the holding account — voiding it now would leave that reclass entry orphaned. Post a manual journal entry for a correction instead.'));
         }
+
+        if ($reconciled = \App\Support\ReconciledGuard::error('payment_voucher', $paymentVoucher->id)) {
+            return back()->withErrors(['voucher' => $reconciled]);
+        }
+
+        \App\Support\ReconciledGuard::release('payment_voucher', $paymentVoucher->id);
 
         DB::transaction(function () use ($paymentVoucher, $ledger) {
             if ($paymentVoucher->bill_payment_id && $paymentVoucher->bill) {

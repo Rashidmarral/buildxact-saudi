@@ -129,6 +129,10 @@ class BankTransferController extends Controller
         }
 
         $data = $this->validated($request);
+
+        if (\App\Support\ReconciledGuard::changed($bankTransfer, $data, ['amount', 'date', 'from_bank_account_id', 'to_bank_account_id']) && ($reconciled = \App\Support\ReconciledGuard::error('bank_transfer', $bankTransfer->id))) {
+            return back()->withErrors(['transfer' => $reconciled])->withInput();
+        }
         $old = $bankTransfer->only(['from_bank_account_id', 'to_bank_account_id', 'amount', 'date']);
 
         DB::transaction(function () use ($data, $bankTransfer, $ledger) {
@@ -164,6 +168,12 @@ class BankTransferController extends Controller
         if ($bankTransfer->status !== 'issued') {
             return back()->with('status', __('Only an issued transfer can be voided — reject a transfer that is awaiting approval instead.'));
         }
+
+        if ($reconciled = \App\Support\ReconciledGuard::error('bank_transfer', $bankTransfer->id)) {
+            return back()->withErrors(['transfer' => $reconciled]);
+        }
+
+        \App\Support\ReconciledGuard::release('bank_transfer', $bankTransfer->id);
 
         DB::transaction(function () use ($bankTransfer, $ledger) {
             $bankTransfer->update(['status' => 'void']);

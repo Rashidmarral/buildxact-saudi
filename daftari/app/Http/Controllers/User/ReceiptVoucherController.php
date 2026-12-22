@@ -540,6 +540,10 @@ class ReceiptVoucherController extends Controller
         }
 
         $data = $this->validated($request);
+
+        if (\App\Support\ReconciledGuard::changed($receiptVoucher, $data, ['amount', 'date', 'bank_account_id']) && ($reconciled = \App\Support\ReconciledGuard::error('receipt_voucher', $receiptVoucher->id))) {
+            return back()->withErrors(['voucher' => $reconciled])->withInput();
+        }
         $allocations = $this->cleanAllocations($request);
 
         if ($allocations) {
@@ -685,6 +689,12 @@ class ReceiptVoucherController extends Controller
         if ($receiptVoucher->is_customer_deposit && $receiptVoucher->depositApplications()->exists()) {
             return back()->with('status', __('Part of this deposit has already been applied to an invoice — remove those applications first.'));
         }
+
+        if ($reconciled = \App\Support\ReconciledGuard::error('receipt_voucher', $receiptVoucher->id)) {
+            return back()->withErrors(['voucher' => $reconciled]);
+        }
+
+        \App\Support\ReconciledGuard::release('receipt_voucher', $receiptVoucher->id);
 
         DB::transaction(function () use ($receiptVoucher, $ledger) {
             if ($receiptVoucher->invoice_payment_id && $receiptVoucher->invoice) {

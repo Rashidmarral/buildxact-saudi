@@ -111,6 +111,10 @@ class IncomeController extends Controller
     {
         $data = $this->validated($request);
         $data = $this->withComputedAmounts($data);
+
+        if (\App\Support\ReconciledGuard::changed($income, $data, ['gross_amount', 'income_date', 'bank_account_id']) && ($reconciled = \App\Support\ReconciledGuard::error('income', $income->id))) {
+            return back()->withErrors(['income' => $reconciled])->withInput();
+        }
         $old = ['gross_amount' => $income->gross_amount, 'tax_category' => $income->tax_category, 'income_date' => $income->income_date?->toDateString()];
 
         DB::transaction(function () use ($income, $data, $ledger) {
@@ -147,6 +151,12 @@ class IncomeController extends Controller
 
         $amount = $income->gross_amount;
         $currency = $income->company->currency;
+
+        if ($reconciled = \App\Support\ReconciledGuard::error('income', $income->id)) {
+            return back()->withErrors(['income' => $reconciled]);
+        }
+
+        \App\Support\ReconciledGuard::release('income', $income->id);
 
         DB::transaction(function () use ($income, $ledger) {
             $ledger->reverse($income->company, 'income', $income->id, __('Income deleted'));
