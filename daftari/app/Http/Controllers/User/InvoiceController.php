@@ -660,7 +660,12 @@ class InvoiceController extends Controller
 
         $data = $this->validated($request, $invoice);
 
-        DB::transaction(function () use ($invoice, $data) {
+        $matched = $this->matchOldLines($invoice, $data['items']);
+        if ($overrun = $this->salesOrderOverrun($invoice, $data['items'], $matched)) {
+            return back()->withErrors(['items' => $overrun])->withInput();
+        }
+
+        DB::transaction(function () use ($invoice, $data, $matched) {
             $company = $invoice->company;
             $subtotal = collect($data['items'])->sum(fn ($row) => $row['quantity'] * $row['unit_price']);
             $retentionAmount = round($subtotal * (($data['retention_rate'] ?? 0) / 100), 2);
@@ -687,8 +692,19 @@ class InvoiceController extends Controller
                 'early_discount_days' => $invoice->company->early_payment_discount_enabled ? ($data['early_discount_days'] ?? null) : $invoice->early_discount_days,
             ]);
 
-            $invoice->items()->delete();
-            $this->syncItems($invoice, $data['items']);
+            $oldIds = $invoice->items()->pluck('id')->all();
+            $saved = $this->syncItems($invoice, $data['items']);
+            foreach ($saved as $i => $line) {
+                $old = $matched[$i] ?? null;
+                if (! $old) {
+                    continue;
+                }
+                if ($old->sales_order_item_id) {
+                    $line->update(['sales_order_item_id' => $old->sales_order_item_id]);
+                }
+                \App\Models\DeliveryNoteItem::where('invoice_item_id', $old->id)->update(['invoice_item_id' => $line->id]);
+            }
+            $invoice->items()->whereIn('id', $oldIds)->delete();
             $invoice->recalculateTotals();
 
             if (array_key_exists('cost_center_id', $data)) {
@@ -1513,8 +1529,11 @@ class InvoiceController extends Controller
         $stock->increment('quantity', $delta);
     }
 
-    private function syncItems(Invoice $invoice, array $items): void
+    /** @return array<int, InvoiceItem> the saved lines, in the order the rows were submitted */
+    private function syncItems(Invoice $invoice, array $items): array
     {
+        $saved = [];
+
         // array_values() re-ranks by submission order rather than the
         // original items[N] index — the line-item table supports drag
         // reordering, which moves a row's DOM position without renaming
@@ -1551,7 +1570,64 @@ class InvoiceController extends Controller
             ]);
             $line->recalculate();
             $line->save();
+            $saved[] = $line;
         }
+
+        return $saved;
+    }
+
+    /**
+     * An edited draft is rewritten line by line (every old line is deleted and
+     * recreated), and the form never carries the hidden sales-order link, so
+     * the link — and any delivery note lines hung on the old line — must be
+     * carried over by hand or the order forgets it was ever invoiced.
+     * Each submitted row takes over the first unused old line for the same
+     * item (or, for a free-text line, the same description).
+     *
+     * @return array<int, InvoiceItem|null> old line per submitted row, same order
+     */
+    private function matchOldLines(Invoice $invoice, array $rows): array
+    {
+        $key = fn ($itemId, $description) => $itemId ? 'i'.$itemId : 'd'.mb_strtolower(trim((string) $description));
+        $pool = $invoice->items()->orderBy('sort_order')->orderBy('id')->get()->groupBy(fn ($l) => $key($l->item_id, $l->description));
+
+        $matched = [];
+        foreach (array_values($rows) as $row) {
+            $bucket = $pool->get($key($row['item_id'] ?? null, $row['description'] ?? ''));
+            $matched[] = $bucket && $bucket->isNotEmpty() ? $bucket->shift() : null;
+        }
+
+        return $matched;
+    }
+
+    /** Refuses an edit that would raise a linked line above what its sales order still allows. */
+    private function salesOrderOverrun(Invoice $invoice, array $rows, array $matched): ?string
+    {
+        $newQty = [];
+        $oldQty = [];
+        foreach (array_values($rows) as $i => $row) {
+            $old = $matched[$i] ?? null;
+            if ($old?->sales_order_item_id) {
+                $newQty[$old->sales_order_item_id] = ($newQty[$old->sales_order_item_id] ?? 0) + (float) $row['quantity'];
+            }
+        }
+        foreach ($invoice->items()->whereNotNull('sales_order_item_id')->get() as $line) {
+            $oldQty[$line->sales_order_item_id] = ($oldQty[$line->sales_order_item_id] ?? 0) + (float) $line->quantity;
+        }
+
+        foreach ($newQty as $orderItemId => $qty) {
+            $orderItem = \App\Models\SalesOrderItem::find($orderItemId);
+            if (! $orderItem) {
+                continue;
+            }
+            $others = $orderItem->invoicedQuantity() - ($oldQty[$orderItemId] ?? 0);
+            $allowed = round((float) $orderItem->quantity - $others, 3);
+            if ($qty > $allowed + 0.0005) {
+                return __('":item": only :left left to invoice on its sales order.', ['item' => $orderItem->description, 'left' => rtrim(rtrim(number_format(max($allowed, 0), 3, '.', ''), '0'), '.')]);
+            }
+        }
+
+        return null;
     }
 
     private function validated(Request $request, ?Invoice $existing = null): array

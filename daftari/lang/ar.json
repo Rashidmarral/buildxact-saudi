@@ -10132,5 +10132,6 @@
     "This payment of :total is more than the :balance still due on expense :ref. Lower the amount, or pick the expense it really belongs to.": "هذه الدفعة :total أكبر من الرصيد المتبقي :balance على المصروف :ref. خفّض المبلغ أو اختر المصروف الذي تعود إليه فعلًا.",
     "This invoice has payments recorded against it. Remove or void them first, then cancel the invoice.": "هذه الفاتورة عليها دفعات مسجّلة. احذف الدفعات أو ألغِها أولًا، ثم ألغِ الفاتورة.",
     "This bill has payments recorded against it. Void the payment vouchers first, then void the bill.": "هذه الفاتورة الشرائية عليها دفعات مسجّلة. ألغِ سندات الدفع أولًا، ثم ألغِ الفاتورة.",
-    "This is matched on the bank reconciliation for statement date :date, which is already completed. Reopen that reconciliation first, then try again.": "هذا مطابَق في تسوية البنك بتاريخ كشف الحساب :date وهي مكتملة بالفعل. أعد فتح تلك التسوية أولًا ثم حاول مرة أخرى."
+    "This is matched on the bank reconciliation for statement date :date, which is already completed. Reopen that reconciliation first, then try again.": "هذا مطابَق في تسوية البنك بتاريخ كشف الحساب :date وهي مكتملة بالفعل. أعد فتح تلك التسوية أولًا ثم حاول مرة أخرى.",
+    "\":item\": only :left left to invoice on its sales order.": "\":item\": المتبقي للفوترة على أمر البيع :left فقط."
 }
