@@ -7233,7 +7233,6 @@
     "Thank you.": "شكراً لكم.",
     "The full order is attached as a PDF. Please quote the order number on your delivery note and invoice.": "الأمر كاملاً مرفق بصيغة PDF. يرجى ذكر رقم الأمر في إشعار التسليم والفاتورة.",
     "There is no email address for this payee. Add one on the supplier record or the voucher first.": "لا يوجد عنوان بريد إلكتروني لهذا المستفيد. أضف واحداً في سجل المورد أو السند أولاً.",
-    "This bill is in a foreign currency (:currency) — payment vouchers can only settle bills in your base currency. Record this payment directly against the bill instead.": "هذه الفاتورة بعملة أجنبية (:currency) — لا تسدد سندات الصرف إلا فواتير بعملتك الأساسية. سجّل هذه الدفعة مباشرة على الفاتورة بدلاً من ذلك.",
     "This payment is :amount, at or above your approval threshold — it has been submitted for approval instead of posted.": "مبلغ هذه الدفعة :amount، وهو يساوي حد الموافقة أو يتجاوزه — تم تقديمها للموافقة بدلاً من ترحيلها.",
     "This payment voucher is within the :years-year record retention period required by Saudi VAT law — its attachments cannot be removed.": "سند الصرف هذا ضمن فترة حفظ السجلات البالغة :years سنوات التي يشترطها نظام ضريبة القيمة المضافة السعودي — لا يمكن إزالة مرفقاته.",
     "This purchase order cannot be voided — a bill has already been raised against it.": "لا يمكن إلغاء أمر الشراء هذا — صدرت عليه فاتورة بالفعل.",
@@ -10134,5 +10133,18 @@
     "This bill has payments recorded against it. Void the payment vouchers first, then void the bill.": "هذه الفاتورة الشرائية عليها دفعات مسجّلة. ألغِ سندات الدفع أولًا، ثم ألغِ الفاتورة.",
     "This is matched on the bank reconciliation for statement date :date, which is already completed. Reopen that reconciliation first, then try again.": "هذا مطابَق في تسوية البنك بتاريخ كشف الحساب :date وهي مكتملة بالفعل. أعد فتح تلك التسوية أولًا ثم حاول مرة أخرى.",
     "\":item\": only :left left to invoice on its sales order.": "\":item\": المتبقي للفوترة على أمر البيع :left فقط.",
-    "Not voided: :numbers. A bill with payments or purchase returns recorded against it has to be voided on its own page, after those are voided.": "لم يتم إلغاء: :numbers. الفاتورة التي عليها دفعات أو مرتجعات مشتريات يجب إلغاؤها من صفحتها بعد إلغاء تلك الدفعات والمرتجعات."
+    "Not voided: :numbers. A bill with payments or purchase returns recorded against it has to be voided on its own page, after those are voided.": "لم يتم إلغاء: :numbers. الفاتورة التي عليها دفعات أو مرتجعات مشتريات يجب إلغاؤها من صفحتها بعد إلغاء تلك الدفعات والمرتجعات.",
+    "(paid at rate :rate)": "(بسعر صرف :rate)",
+    "Amount (:currency)": "المبلغ (:currency)",
+    "Delete this payment?": "حذف هذه الدفعة؟",
+    "This bill is in :currency. Enter the amount in :currency and the exchange rate the payment was made at — the difference from the rate the bill was booked at (:booked) is posted as an exchange gain or loss.": "هذه الفاتورة بعملة :currency. أدخل المبلغ بعملة :currency وسعر الصرف الذي تمت به الدفعة — يُسجَّل الفرق عن السعر الذي سُجلت به الفاتورة (:booked) كربح أو خسارة صرف.",
+    "This bill is in :currency, so a payment voucher cannot be linked to it. Use Record payment on the bill instead, which takes the exchange rate the payment was made at.": "هذه الفاتورة بعملة :currency، لذا لا يمكن ربط سند صرف بها. استخدم «تسجيل دفعة» من الفاتورة، فهو يأخذ سعر الصرف الذي تمت به الدفعة.",
+    "This bill is in your base currency — record its payment with a payment voucher.": "هذه الفاتورة بعملتك الأساسية — سجّل دفعتها بسند صرف.",
+    "A payment can only be recorded against a posted bill.": "لا يمكن تسجيل دفعة إلا على فاتورة مشتريات مرحَّلة.",
+    "A payment of :amount is at or above your approval threshold. Ask someone with approval rights to record it.": "دفعة بمبلغ :amount تبلغ حد الاعتماد لديك أو تتجاوزه. اطلب من شخص يملك صلاحية الاعتماد تسجيلها.",
+    "This amount is more than the bill's current balance due — another payment may have just been recorded against it. Check the balance and try again.": "هذا المبلغ أكبر من الرصيد المستحق الحالي للفاتورة — قد تكون دفعة أخرى سُجلت للتو عليها. راجع الرصيد وحاول مرة أخرى.",
+    "Recorded a payment of :amount :currency on bill :number (rate :rate)": "تسجيل دفعة بمبلغ :amount :currency على فاتورة المشتريات :number (السعر :rate)",
+    "Deleted a payment of :amount :currency on bill :number": "حذف دفعة بمبلغ :amount :currency من فاتورة المشتريات :number",
+    "This payment came from a payment voucher — void the voucher to undo it.": "جاءت هذه الدفعة من سند صرف — ألغِ السند للتراجع عنها.",
+    "This bill is in a foreign currency (:currency) — payment vouchers can only settle bills in your base currency. Open the bill and use Record payment there, where you can enter the rate it was paid at.": "هذه الفاتورة بعملة أجنبية (:currency) — لا تسدّد سندات الصرف إلا فواتير عملتك الأساسية. افتح الفاتورة واستخدم «تسجيل دفعة» هناك لإدخال سعر الصرف الذي تمت به الدفعة."
 }

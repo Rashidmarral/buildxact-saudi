@@ -11,6 +11,7 @@ use App\Models\Account;
 use App\Models\AccountMapping;
 use App\Models\Attachment;
 use App\Models\AuditLog;
+use App\Models\BankAccount;
 use App\Models\Bill;
 use App\Models\BillItem;
 use App\Models\CostCenterLink;
@@ -322,7 +323,11 @@ class BillController extends Controller
             ->filter(fn (PaymentVoucher $voucher) => $voucher->remaining_amount > 0.004)
             ->values();
 
-        return view('user.bills.show', compact('bill', 'template', 'linkableVouchers'));
+        $bankAccounts = $this->isForeign($bill) && $bill->status === 'posted'
+            ? BankAccount::where('is_active', true)->orderBy('name')->get()
+            : collect();
+
+        return view('user.bills.show', compact('bill', 'template', 'linkableVouchers', 'bankAccounts'));
     }
 
     public function downloadPdf(Bill $bill, MpdfRenderer $renderer)
@@ -578,6 +583,104 @@ class BillController extends Controller
         return back()->with('status', __('Bill voided.'));
     }
 
+    private function isForeign(Bill $bill): bool
+    {
+        return $bill->currency !== $bill->company->currency;
+    }
+
+    /**
+     * Pays a bill that is in a foreign currency. A payment voucher can't do
+     * it — its amount is in the company currency — so the amount here is in
+     * the bill's own currency and the rate is the one the money actually
+     * moved at. Payables is relieved at the bill's booked rate, the bank is
+     * credited at the payment rate, and the difference is the realized
+     * exchange gain or loss (LedgerPostingService::postBillPayment()).
+     */
+    public function storePayment(Request $request, Bill $bill, LedgerPostingService $ledger)
+    {
+        $company = $bill->company;
+
+        if (! $this->isForeign($bill)) {
+            return back()->withErrors(['payment' => __('This bill is in your base currency — record its payment with a payment voucher.')]);
+        }
+
+        if ($bill->status !== 'posted') {
+            return back()->withErrors(['payment' => __('A payment can only be recorded against a posted bill.')]);
+        }
+
+        $data = $request->validate([
+            'amount' => ['required', 'numeric', 'min:0.01', 'max:'.max($bill->balanceDue(), 0.01)],
+            'exchange_rate' => ['required', 'numeric', 'min:0.000001'],
+            'paid_at' => ['required', 'date'],
+            'method' => ['nullable', 'string', 'max:30'],
+            'reference' => ['nullable', 'string', 'max:255'],
+            'bank_account_id' => ['required', Rule::exists('bank_accounts', 'id')->where('company_id', $bill->company_id)],
+        ]);
+
+        // Money leaving the company is held to the same approval threshold a
+        // payment voucher is; this route has no approval step of its own, so
+        // only someone who could approve it may record it.
+        $baseAmount = round((float) $data['amount'] * (float) $data['exchange_rate'], 2);
+        if ($company->paymentVoucherRequiresApproval($baseAmount) && ! Auth::user()->hasPermission('approvals')) {
+            return back()->withInput()->withErrors(['amount' => __('A payment of :amount is at or above your approval threshold. Ask someone with approval rights to record it.', ['amount' => Money::format($baseAmount)])]);
+        }
+
+        $overdrawn = false;
+
+        DB::transaction(function () use ($bill, $data, $ledger, &$overdrawn) {
+            // Re-read under a lock so two payments submitted together can't
+            // both pass the balance check above and overpay the bill.
+            $locked = Bill::whereKey($bill->id)->lockForUpdate()->first();
+
+            if ((float) $data['amount'] > max($locked->balanceDue(), 0.0) + 0.01) {
+                $overdrawn = true;
+
+                return;
+            }
+
+            $payment = $locked->billPayments()->create($data);
+            $locked->amount_paid = $locked->billPayments()->sum('amount');
+            $locked->save();
+            $ledger->postBillPayment($payment);
+
+            $bill->setRawAttributes($locked->getAttributes());
+        });
+
+        if ($overdrawn) {
+            return back()->withInput()->withErrors(['amount' => __('This amount is more than the bill\'s current balance due — another payment may have just been recorded against it. Check the balance and try again.')]);
+        }
+
+        AuditLog::record('bill.payment_record', $bill, __('Recorded a payment of :amount :currency on bill :number (rate :rate)', [
+            'amount' => number_format((float) $data['amount'], 2), 'currency' => $bill->currency, 'number' => $bill->bill_number, 'rate' => $data['exchange_rate'],
+        ]));
+
+        return back()->with('status', __('Payment recorded.'));
+    }
+
+    /** Removes a payment made straight against a foreign-currency bill, reversing its entry. */
+    public function destroyPayment(Bill $bill, \App\Models\BillPayment $payment, LedgerPostingService $ledger)
+    {
+        abort_unless($payment->bill_id === $bill->id, 404);
+
+        // A payment that came from a payment voucher is undone by voiding that voucher.
+        if ($payment->paymentVoucher()->exists() || \App\Models\BillPaymentAllocation::where('bill_payment_id', $payment->id)->exists()) {
+            return back()->withErrors(['payment' => __('This payment came from a payment voucher — void the voucher to undo it.')]);
+        }
+
+        DB::transaction(function () use ($bill, $payment, $ledger) {
+            $ledger->deletePosting($bill->company, 'bill_payment', $payment->id);
+            $payment->delete();
+            $bill->amount_paid = $bill->billPayments()->sum('amount');
+            $bill->save();
+        });
+
+        AuditLog::record('bill.payment_delete', $bill, __('Deleted a payment of :amount :currency on bill :number', [
+            'amount' => number_format((float) $payment->amount, 2), 'currency' => $bill->currency, 'number' => $bill->bill_number,
+        ]));
+
+        return back()->with('status', __('Payment deleted.'));
+    }
+
     /**
      * "Add a 'Link Existing Payment' button on the Bill page. This must
      * allow selecting unallocated Payment Vouchers and linking them to
@@ -600,6 +703,14 @@ class BillController extends Controller
      */
     public function linkPayment(Request $request, Bill $bill, LedgerPostingService $ledger)
     {
+        // A voucher's amount is in the company currency while a foreign
+        // bill's balance is in its own, so linking one would settle the bill
+        // by the wrong value (100 SAR clearing a 100 USD bill). Those bills
+        // are paid with Record payment, which takes the rate it was paid at.
+        if ($this->isForeign($bill)) {
+            return back()->withErrors(['payments' => __('This bill is in :currency, so a payment voucher cannot be linked to it. Use Record payment on the bill instead, which takes the exchange rate the payment was made at.', ['currency' => $bill->currency])]);
+        }
+
         $data = $request->validate([
             'payments' => ['required', 'array', 'min:1'],
             'payments.*.amount' => ['required', 'numeric', 'min:0.01'],

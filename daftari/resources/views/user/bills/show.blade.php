@@ -32,7 +32,11 @@
                 <button type="submit" class="rounded-lg border border-red-200 text-red-600 px-4 py-2 text-sm font-semibold hover:bg-red-50">{{ __('Void') }}</button>
             </form>
         @endif
-        <a href="{{ route('app.payment-vouchers.create') }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Record payment') }}</a>
+        @if ($bankAccounts->isNotEmpty() && ! $bill->isFullyPaid())
+            <button type="button" onclick="document.getElementById('foreign-payment-panel').classList.toggle('hidden')" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Record payment') }}</button>
+        @else
+            <a href="{{ route('app.payment-vouchers.create') }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Record payment') }}</a>
+        @endif
         @if (! $bill->isFullyPaid() && $linkableVouchers->isNotEmpty())
             <button type="button" onclick="document.getElementById('link-payment-panel').classList.toggle('hidden')" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Link Existing Payment') }}</button>
         @endif
@@ -88,10 +92,21 @@
         <h3 class="text-sm font-semibold text-slate-900 mb-2">{{ __('Payments') }}</h3>
         <ul class="text-sm text-slate-600 space-y-1">
             @foreach ($bill->billPayments as $payment)
-                <li>
-                    {{ $payment->paid_at->format('Y-m-d') }} — {{ \App\Support\Money::format($payment->amount) }}
-                    @if ($linkedVoucherNumbers->has($payment->id))
-                        <span class="ml-1 text-xs text-slate-400">{{ __('(linked from voucher :number)', ['number' => $linkedVoucherNumbers->get($payment->id)]) }}</span>
+                <li class="flex items-center gap-3">
+                    <span>
+                        {{ $payment->paid_at->format('Y-m-d') }} — {{ \App\Support\Money::format($payment->amount) }}
+                        @if ($linkedVoucherNumbers->has($payment->id))
+                            <span class="ml-1 text-xs text-slate-400">{{ __('(linked from voucher :number)', ['number' => $linkedVoucherNumbers->get($payment->id)]) }}</span>
+                        @elseif ($payment->exchange_rate && $bill->currency !== $bill->company->currency)
+                            <span class="ml-1 text-xs text-slate-400">{{ __('(paid at rate :rate)', ['rate' => rtrim(rtrim(number_format((float) $payment->exchange_rate, 6, '.', ''), '0'), '.')]) }}</span>
+                        @endif
+                    </span>
+                    @if ($bill->currency !== $bill->company->currency && ! $linkedVoucherNumbers->has($payment->id))
+                        <form method="POST" action="{{ route('app.bills.payments.destroy', [$bill, $payment]) }}" data-confirm="{{ __('Delete this payment?') }}">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="text-xs font-semibold text-red-600 hover:underline">{{ __('Delete') }}</button>
+                        </form>
                     @endif
                 </li>
             @endforeach
@@ -116,6 +131,46 @@
                 </li>
             @endforeach
         </ul>
+    </div>
+@endif
+
+@if ($bankAccounts->isNotEmpty() && ! $bill->isFullyPaid())
+    <div id="foreign-payment-panel" class="@if (! $errors->hasAny(['amount', 'exchange_rate', 'bank_account_id', 'payment'])) hidden @endif bg-white rounded-xl border border-slate-100 p-6 mt-6 print:hidden">
+        <h3 class="text-sm font-semibold text-slate-900 mb-1">{{ __('Record payment') }}</h3>
+        <p class="text-xs text-slate-400 mb-4">{{ __('This bill is in :currency. Enter the amount in :currency and the exchange rate the payment was made at — the difference from the rate the bill was booked at (:booked) is posted as an exchange gain or loss.', ['currency' => $bill->currency, 'booked' => rtrim(rtrim(number_format((float) $bill->exchange_rate, 6, '.', ''), '0'), '.')]) }}</p>
+        <form method="POST" action="{{ route('app.bills.payments.store', $bill) }}" class="grid gap-3 sm:grid-cols-3">
+            @csrf
+            <label class="text-xs font-semibold text-slate-600">{{ __('Amount (:currency)', ['currency' => $bill->currency]) }}
+                <input type="number" step="0.01" min="0.01" max="{{ $bill->balanceDue() }}" name="amount" value="{{ old('amount', $bill->balanceDue()) }}" required class="mt-1 w-full rounded-lg border border-slate-200 text-sm">
+            </label>
+            <label class="text-xs font-semibold text-slate-600">{{ __('Exchange rate') }}
+                <input type="number" step="0.000001" min="0.000001" name="exchange_rate" value="{{ old('exchange_rate', rtrim(rtrim(number_format((float) $bill->exchange_rate, 6, '.', ''), '0'), '.')) }}" required class="mt-1 w-full rounded-lg border border-slate-200 text-sm">
+            </label>
+            <label class="text-xs font-semibold text-slate-600">{{ __('Date') }}
+                <input type="date" name="paid_at" value="{{ old('paid_at', now()->toDateString()) }}" required class="mt-1 w-full rounded-lg border border-slate-200 text-sm">
+            </label>
+            <label class="text-xs font-semibold text-slate-600">{{ __('Paid from') }}
+                <select name="bank_account_id" required class="mt-1 w-full rounded-lg border border-slate-200 text-sm">
+                    @foreach ($bankAccounts as $account)
+                        <option value="{{ $account->id }}" @selected((int) old('bank_account_id') === $account->id)>{{ $account->name }}</option>
+                    @endforeach
+                </select>
+            </label>
+            <label class="text-xs font-semibold text-slate-600">{{ __('Method') }}
+                <select name="method" class="mt-1 w-full rounded-lg border border-slate-200 text-sm">
+                    <option value="bank_transfer">{{ __('Bank transfer') }}</option>
+                    <option value="cash">{{ __('Cash') }}</option>
+                    <option value="cheque">{{ __('Cheque') }}</option>
+                    <option value="card">{{ __('Card') }}</option>
+                </select>
+            </label>
+            <label class="text-xs font-semibold text-slate-600">{{ __('Reference') }}
+                <input type="text" name="reference" maxlength="255" value="{{ old('reference') }}" class="mt-1 w-full rounded-lg border border-slate-200 text-sm">
+            </label>
+            <div class="sm:col-span-3">
+                <button type="submit" class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Record payment') }}</button>
+            </div>
+        </form>
     </div>
 @endif
 

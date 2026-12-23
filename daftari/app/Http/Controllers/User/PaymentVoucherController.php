@@ -805,7 +805,7 @@ class PaymentVoucherController extends Controller
                 }
                 $bill = Bill::where('company_id', $companyId)->find($value);
                 if ($bill && $bill->currency !== Auth::user()->company->currency) {
-                    $fail(__('This bill is in a foreign currency (:currency) — payment vouchers can only settle bills in your base currency. Record this payment directly against the bill instead.', ['currency' => $bill->currency]));
+                    $fail(__('This bill is in a foreign currency (:currency) — payment vouchers can only settle bills in your base currency. Open the bill and use Record payment there, where you can enter the rate it was paid at.', ['currency' => $bill->currency]));
                 }
             }],
             'project_id' => ['nullable', Rule::exists('projects', 'id')->where('company_id', $companyId)],

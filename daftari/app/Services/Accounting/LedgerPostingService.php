@@ -1301,7 +1301,9 @@ class LedgerPostingService
         $bill = $payment->bill;
         $company = $bill->company;
         $ap = $this->payableAccount($company, $bill->supplier);
-        $cashOrBank = $this->account($company, $payment->method === 'cash' ? 'DEFAULT_CASH' : 'DEFAULT_BANK');
+        $cashOrBank = $payment->bankAccount
+            ? $this->bankOrCashAccount($company, $payment->bankAccount)
+            : $this->account($company, $payment->method === 'cash' ? 'DEFAULT_CASH' : 'DEFAULT_BANK');
 
         $this->requireAccounts(['ACCOUNTS_PAYABLE' => $ap, 'DEFAULT_CASH/DEFAULT_BANK' => $cashOrBank], 'bill payment');
 

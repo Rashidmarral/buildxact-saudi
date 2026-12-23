@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class BillPayment extends Model
 {
-    protected $fillable = ['bill_id', 'amount', 'exchange_rate', 'paid_at', 'method', 'reference'];
+    protected $fillable = ['bill_id', 'bank_account_id', 'amount', 'exchange_rate', 'paid_at', 'method', 'reference'];
 
     protected function casts(): array
     {
@@ -18,6 +18,11 @@ class BillPayment extends Model
     public function bill(): BelongsTo
     {
         return $this->belongsTo(Bill::class);
+    }
+
+    public function bankAccount(): BelongsTo
+    {
+        return $this->belongsTo(BankAccount::class);
     }
 
     /**

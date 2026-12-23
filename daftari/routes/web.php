@@ -875,6 +875,8 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::post('bills/{bill}/reject', [BillController::class, 'rejectPending'])->name('bills.reject');
         Route::post('bills/{bill}/void', [BillController::class, 'void'])->name('bills.void');
         Route::post('bills/{bill}/link-payment', [BillController::class, 'linkPayment'])->name('bills.link-payment');
+        Route::post('bills/{bill}/payments', [BillController::class, 'storePayment'])->name('bills.payments.store');
+        Route::delete('bills/{bill}/payments/{payment}', [BillController::class, 'destroyPayment'])->name('bills.payments.destroy');
         Route::post('bills/{bill}/attachments', [BillController::class, 'storeAttachment'])->name('bills.attachments.store');
         Route::delete('bills/{bill}/attachments/{attachment}', [BillController::class, 'destroyAttachment'])->name('bills.attachments.destroy');
         Route::get('bills/{bill}/pdf', [BillController::class, 'downloadPdf'])->middleware('throttle:pdf')->name('bills.pdf');
