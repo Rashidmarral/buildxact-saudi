@@ -316,7 +316,8 @@ class BillController extends Controller
             ->get()
             ->map(function (PaymentVoucher $voucher) {
                 $voucher->allocated_amount = round((float) ($voucher->allocated_amount ?? 0), 2);
-                $voucher->remaining_amount = round((float) $voucher->amount - $voucher->allocated_amount, 2);
+                // An advance the supplier paid back is no longer there to be linked.
+                $voucher->remaining_amount = round((float) $voucher->amount - $voucher->allocated_amount - $voucher->advanceRefunded(), 2);
 
                 return $voucher;
             })
@@ -737,7 +738,7 @@ class BillController extends Controller
                     return null;
                 }
 
-                $remaining = round((float) $voucher->amount - (float) ($voucher->allocated_amount ?? 0), 2);
+                $remaining = round((float) $voucher->amount - (float) ($voucher->allocated_amount ?? 0) - $voucher->advanceRefunded(), 2);
                 if ($remaining <= 0.004) {
                     return null;
                 }

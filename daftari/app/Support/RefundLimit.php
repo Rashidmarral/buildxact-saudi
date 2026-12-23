@@ -53,7 +53,14 @@ class RefundLimit
             ->sum(fn (ReceiptVoucher $d) => (float) $d->amount - (float) $d->depositApplications()->sum('amount') - $d->depositRefunded(null, true)), 2);
     }
 
-    /** Debit a supplier holds on their ledger account (they owe us), net of refunds waiting for approval. */
+    /**
+     * What a supplier owes us besides their advances, which a plain refund may
+     * hand back. Advances are held separately: the refund has to name the
+     * advance it returns, so the same money can't be linked to a bill and paid
+     * back as well. The ledger carries everything together (an advance debits
+     * the supplier's account just as an overpayment does), so unlinked advances
+     * come out of it, and so do plain refunds still waiting for approval.
+     */
     public static function supplierDebit(Supplier $supplier, ?int $ignoreVoucherId = null): float
     {
         $account = $supplier->glAccount();
@@ -62,11 +69,33 @@ class RefundLimit
 
         $pending = (float) ReceiptVoucher::where('supplier_id', $supplier->id)
             ->where('is_supplier_refund', true)
+            ->whereNull('refunded_advance_id')
             ->where('status', 'pending_approval')
             ->when($ignoreVoucherId, fn ($q) => $q->where('id', '!=', $ignoreVoucherId))
             ->sum('amount');
 
-        return round($net - $pending, 2);
+        return round($net - self::unappliedAdvances($supplier) - $pending, 2);
+    }
+
+    /** Advances paid and posted, less what bills claimed or the supplier paid back and posted. */
+    public static function unappliedAdvances(Supplier $supplier): float
+    {
+        return round(PaymentVoucher::where('supplier_id', $supplier->id)->where('is_supplier_advance', true)->where('status', 'issued')->get()
+            ->sum(fn (PaymentVoucher $a) => (float) $a->amount - (float) $a->billPaymentAllocations()->sum('amount') - $a->advanceRefunded(null, true)), 2);
+    }
+
+    /** A refund that returns one particular advance can't exceed what is still available on it. */
+    public static function assertAdvanceRefund(PaymentVoucher $advance, float $amount, ?int $ignoreRefundId = null): void
+    {
+        $remaining = $advance->advanceRemaining($ignoreRefundId);
+
+        if ($amount > max(0.0, $remaining) + 0.01) {
+            throw ValidationException::withMessages(['amount' => __('This refund of :amount is more than the :remaining still available on advance :number. Lower the amount, or link the advance to a bill instead.', [
+                'amount' => Money::format($amount),
+                'remaining' => Money::format(max(0.0, $remaining)),
+                'number' => $advance->voucher_number,
+            ])]);
+        }
     }
 
     public static function assertCustomerRefund(?Client $client, float $amount, ?int $ignoreVoucherId = null): void
@@ -109,7 +138,7 @@ class RefundLimit
         $debit = self::supplierDebit($supplier, $ignoreVoucherId);
 
         if ($amount > max(0.0, $debit) + 0.01) {
-            throw ValidationException::withMessages(['amount' => __('This refund of :amount is more than the :debit :party owes you. A refund can only return money the supplier owes you — record a purchase return or a supplier advance first.', [
+            throw ValidationException::withMessages(['amount' => __('This refund of :amount is more than the :debit :party owes you. A refund can only return money the supplier owes you — to return an advance, choose it on the refund; otherwise record a purchase return first.', [
                 'amount' => Money::format($amount),
                 'debit' => Money::format(max(0.0, $debit)),
                 'party' => $supplier->name,

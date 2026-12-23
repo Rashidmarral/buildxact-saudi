@@ -237,11 +237,14 @@ class ReceiptVoucherController extends Controller
 
         $this->assertWithinInvoiceBalances($this->requestedInvoiceAmounts($data['invoice_id'] ?? null, (float) $data['amount'], $allocations), ! empty($allocations) ? 'allocations' : 'amount');
 
+        $refundedAdvance = $this->refundedAdvance($data, $isSupplierRefund);
         if ($isSupplierRefund) {
-            \App\Support\RefundLimit::assertSupplierRefund(\App\Models\Supplier::find($data['supplier_id']), (float) $data['amount']);
+            $refundedAdvance
+                ? \App\Support\RefundLimit::assertAdvanceRefund($refundedAdvance, (float) $data['amount'])
+                : \App\Support\RefundLimit::assertSupplierRefund(\App\Models\Supplier::find($data['supplier_id']), (float) $data['amount']);
         }
 
-        $voucher = DB::transaction(function () use ($data, $allocations, $ledger, $company, $requiresApproval, $settlesOpening, $isDeposit, $isSupplierRefund) {
+        $voucher = DB::transaction(function () use ($data, $allocations, $ledger, $company, $requiresApproval, $settlesOpening, $isDeposit, $isSupplierRefund, $refundedAdvance) {
             $voucher = ReceiptVoucher::create([
                 'bank_account_id' => $data['bank_account_id'],
                 'project_id' => $data['project_id'] ?? null,
@@ -255,6 +258,7 @@ class ReceiptVoucherController extends Controller
                 'settles_opening_balance' => $settlesOpening,
                 'is_customer_deposit' => $isDeposit,
                 'is_supplier_refund' => $isSupplierRefund,
+                'refunded_advance_id' => $isSupplierRefund ? $refundedAdvance?->id : null,
                 'created_by' => Auth::id(),
                 'voucher_number' => $company->nextReceiptNumber(),
                 'date' => $data['date'],
@@ -337,6 +341,29 @@ class ReceiptVoucherController extends Controller
      *
      * @throws ValidationException
      */
+    /**
+     * The supplier advance a refund returns, when one was chosen. It has to be
+     * the refund's own supplier's, a live advance, and only a supplier refund
+     * can name one.
+     */
+    private function refundedAdvance(array $data, bool $isSupplierRefund): ?\App\Models\PaymentVoucher
+    {
+        if (empty($data['refunded_advance_id'])) {
+            return null;
+        }
+
+        $advance = $isSupplierRefund && ! empty($data['supplier_id'])
+            ? \App\Models\PaymentVoucher::where('id', $data['refunded_advance_id'])
+                ->where('supplier_id', $data['supplier_id'])->where('is_supplier_advance', true)->where('status', 'issued')->first()
+            : null;
+
+        if (! $advance) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['refunded_advance_id' => __('That advance does not belong to this supplier, or is not available.')]);
+        }
+
+        return $advance;
+    }
+
     private function assertWithinInvoiceBalances(array $wanted, string $field): void
     {
         foreach ($wanted as $invoiceId => $amount) {
@@ -360,7 +387,9 @@ class ReceiptVoucherController extends Controller
     private function settleInvoiceAndPost(ReceiptVoucher $voucher, LedgerPostingService $ledger): void
     {
         if ($voucher->is_supplier_refund && $voucher->supplier_id) {
-            \App\Support\RefundLimit::assertSupplierRefund(\App\Models\Supplier::find($voucher->supplier_id), (float) $voucher->amount, $voucher->id);
+            $voucher->refunded_advance_id
+                ? \App\Support\RefundLimit::assertAdvanceRefund(\App\Models\PaymentVoucher::findOrFail($voucher->refunded_advance_id), (float) $voucher->amount, $voucher->id)
+                : \App\Support\RefundLimit::assertSupplierRefund(\App\Models\Supplier::find($voucher->supplier_id), (float) $voucher->amount, $voucher->id);
         }
 
         $pending = $this->requestedInvoiceAmounts(
@@ -607,8 +636,11 @@ class ReceiptVoucherController extends Controller
             // is the only way to avoid double-posting or stale amounts.
             $ledger->deletePosting($receiptVoucher->company, 'receipt_voucher', $receiptVoucher->id);
 
+            $refundedAdvance = $this->refundedAdvance($data, (bool) $receiptVoucher->is_supplier_refund);
             if ($receiptVoucher->is_supplier_refund && ! empty($data['supplier_id'])) {
-                \App\Support\RefundLimit::assertSupplierRefund(\App\Models\Supplier::find($data['supplier_id']), (float) $data['amount'], $receiptVoucher->id);
+                $refundedAdvance
+                    ? \App\Support\RefundLimit::assertAdvanceRefund($refundedAdvance, (float) $data['amount'], $receiptVoucher->id)
+                    : \App\Support\RefundLimit::assertSupplierRefund(\App\Models\Supplier::find($data['supplier_id']), (float) $data['amount'], $receiptVoucher->id);
             }
 
             $invoicePaymentId = null;
@@ -655,6 +687,7 @@ class ReceiptVoucherController extends Controller
                 'party_type' => $data['party_type'],
                 'client_id' => $data['party_type'] === 'customer' ? $data['client_id'] : null,
                 'supplier_id' => $data['party_type'] === 'supplier' ? $data['supplier_id'] : null,
+                'refunded_advance_id' => $receiptVoucher->is_supplier_refund ? $refundedAdvance?->id : null,
                 'employee_id' => $data['party_type'] === 'employee' ? $data['employee_id'] : null,
                 'counter_account_id' => $data['counter_account_id'] ?? null,
                 'invoice_id' => $data['invoice_id'] ?? null,
@@ -876,6 +909,7 @@ class ReceiptVoucherController extends Controller
             'party_type' => ['required', 'in:manual,customer,supplier,employee'],
             'client_id' => ['nullable', 'required_if:party_type,customer', Rule::exists('clients', 'id')->where('company_id', $companyId)],
             'supplier_id' => ['nullable', 'required_if:party_type,supplier', Rule::exists('suppliers', 'id')->where('company_id', $companyId)],
+            'refunded_advance_id' => ['nullable', Rule::exists('payment_vouchers', 'id')->where('company_id', $companyId)],
             'employee_id' => ['nullable', 'required_if:party_type,employee', Rule::exists('employees', 'id')->where('company_id', $companyId)],
             'counter_account_id' => ['nullable', Rule::exists('accounts', 'id')->where('company_id', $companyId)->where('is_active', true)],
             // "1 document(s) are marked posted but have no matching

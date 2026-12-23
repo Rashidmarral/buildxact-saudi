@@ -120,6 +120,27 @@ class PaymentVoucher extends Model
      * voucher once linked is linked for its full amount, the same as
      * subcontractPayments() above.
      */
+    /**
+     * What is still available on a supplier advance: its amount less what bills
+     * have claimed and less what the supplier paid back. A refund waiting for
+     * approval already counts, so two of them can't both claim the same money.
+     *
+     * @param  int|null  $ignoreRefundId  a refund receipt to leave out — the one being edited or approved.
+     */
+    public function advanceRemaining(?int $ignoreRefundId = null): float
+    {
+        return round((float) $this->amount - (float) $this->billPaymentAllocations()->sum('amount') - $this->advanceRefunded($ignoreRefundId), 2);
+    }
+
+    /** Refunds the supplier paid back against this advance. $postedOnly leaves out those still awaiting approval. */
+    public function advanceRefunded(?int $ignoreRefundId = null, bool $postedOnly = false): float
+    {
+        return (float) ReceiptVoucher::withoutGlobalScopes()->where('refunded_advance_id', $this->id)
+            ->whereIn('status', $postedOnly ? ['issued'] : ['issued', 'pending_approval'])
+            ->when($ignoreRefundId, fn ($q) => $q->where('id', '!=', $ignoreRefundId))
+            ->sum('amount');
+    }
+
     public function billPaymentAllocations(): HasMany
     {
         return $this->hasMany(BillPaymentAllocation::class);

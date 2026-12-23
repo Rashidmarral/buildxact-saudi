@@ -598,6 +598,15 @@ class PaymentVoucherController extends Controller
             return back()->withErrors(['voucher' => $reconciled])->withInput();
         }
 
+        // An advance can't be edited down below what bills have already claimed
+        // or the supplier has paid back — that money is no longer there to hold.
+        if ($paymentVoucher->is_supplier_advance) {
+            $used = (float) $paymentVoucher->billPaymentAllocations()->sum('amount') + $paymentVoucher->advanceRefunded();
+            if ((float) $data['amount'] + 0.004 < $used) {
+                return back()->withErrors(['amount' => __('This advance has already been linked to bills or paid back, :used in all, so it cannot be lowered below that.', ['used' => \App\Support\Money::format($used)])])->withInput();
+            }
+        }
+
         DB::transaction(function () use ($data, $paymentVoucher, $ledger) {
             // Undo the previous bill linkage's side effects, mirroring
             // void() — the bill's amount_paid/wht_withheld must reflect
@@ -728,6 +737,10 @@ class PaymentVoucherController extends Controller
 
         if ($paymentVoucher->cheque_cleared_at) {
             return back()->with('status', __('This cheque has already cleared and moved real money out of the holding account — voiding it now would leave that reclass entry orphaned. Post a manual journal entry for a correction instead.'));
+        }
+
+        if ($paymentVoucher->is_supplier_advance && $paymentVoucher->advanceRefunded() > 0) {
+            return back()->with('status', __('Part of this advance has already been paid back by the supplier — void those refunds first.'));
         }
 
         if ($reconciled = \App\Support\ReconciledGuard::error('payment_voucher', $paymentVoucher->id)) {

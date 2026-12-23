@@ -175,6 +175,38 @@
                         <span>{{ __('Supplier refund (money received back from a supplier)') }}<span class="block text-xs text-slate-400">{{ __('Suppliers only. Credits the supplier\'s payable — offsetting a purchase return or overpayment — instead of being booked as Other Income.') }}</span></span>
                     </label>
                 </div>
+                @php
+                    $refundAdvances = \App\Models\PaymentVoucher::where('is_supplier_advance', true)->where('status', 'issued')->whereNotNull('supplier_id')
+                        ->with('supplier:id,name')->get()
+                        ->filter(fn ($a) => $a->advanceRemaining($voucher->id ?? null) > 0.004 || (int) ($voucher->refunded_advance_id ?? 0) === $a->id);
+                @endphp
+                @if ($refundAdvances->isNotEmpty())
+                    <div class="sm:col-span-2" id="refund-advance-row">
+                        <label for="refunded_advance_id" class="block text-xs font-semibold uppercase text-slate-500">{{ __('Return a supplier advance (optional)') }}</label>
+                        <select name="refunded_advance_id" id="refunded_advance_id" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+                            <option value="">{{ __('Not an advance — refund other money owed') }}</option>
+                            @foreach ($refundAdvances as $a)
+                                <option value="{{ $a->id }}" data-supplier="{{ $a->supplier_id }}" @selected((int) old('refunded_advance_id', $voucher->refunded_advance_id ?? 0) === $a->id)>{{ $a->supplier?->name }} · {{ $a->voucher_number }} — {{ number_format($a->advanceRemaining($voucher->id ?? null), 2) }} {{ __('available') }}</option>
+                            @endforeach
+                        </select>
+                        @error('refunded_advance_id')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                        <p class="mt-1 text-xs text-slate-400">{{ __('Pick the advance this refund returns, so it can no longer be linked to a bill. Leave it empty to receive back money from a purchase return or an overpayment.') }}</p>
+                    </div>
+                    <script>
+                        (function () {
+                            const supplier = document.getElementById('supplier_id'), advance = document.getElementById('refunded_advance_id');
+                            if (!supplier || !advance) return;
+                            const filter = () => {
+                                [...advance.options].forEach(o => {
+                                    o.hidden = !!o.dataset.supplier && o.dataset.supplier !== supplier.value;
+                                    if (o.hidden && o.selected) advance.value = '';
+                                });
+                            };
+                            supplier.addEventListener('change', filter);
+                            filter();
+                        })();
+                    </script>
+                @endif
                 <div class="sm:col-span-2">
                     <label class="flex items-start gap-2 text-sm text-slate-700">
                         <input type="checkbox" name="is_customer_deposit" value="1" @checked(old('is_customer_deposit')) class="mt-0.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500">

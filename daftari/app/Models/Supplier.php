@@ -109,8 +109,8 @@ class Supplier extends Model
     {
         return round((float) PaymentVoucher::withoutGlobalScopes()->where('supplier_id', $this->id)
             ->where('is_supplier_advance', true)->whereIn('status', ['issued', 'pending_approval'])
-            ->withSum('billPaymentAllocations as allocated_amount', 'amount')->get()
-            ->sum(fn (PaymentVoucher $v) => max(0.0, (float) $v->amount - (float) ($v->allocated_amount ?? 0))), 2);
+            ->get()
+            ->sum(fn (PaymentVoucher $v) => max(0.0, $v->advanceRemaining())), 2);
     }
 
     /** What we currently owe this supplier in base currency: posted bills' unpaid balances plus any unsettled opening balance. */
