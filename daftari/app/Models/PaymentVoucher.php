@@ -23,7 +23,7 @@ class PaymentVoucher extends Model
         'company_id', 'bank_account_id', 'project_id', 'party_type', 'client_id', 'supplier_id', 'employee_id', 'counter_account_id',
         'expense_id', 'bill_id', 'bill_payment_id', 'advice_emailed_at', 'advice_emailed_to', 'created_by', 'voucher_number', 'date', 'payee_name',
         'party_name_ar', 'party_vat_number', 'party_phone', 'party_email', 'party_address',
-        'settles_opening_balance', 'is_supplier_advance', 'is_customer_refund', 'amount', 'wht_amount', 'method', 'reference', 'notes', 'notes_ar', 'status',
+        'settles_opening_balance', 'is_supplier_advance', 'is_customer_refund', 'refunded_deposit_id', 'amount', 'wht_amount', 'method', 'reference', 'notes', 'notes_ar', 'status',
         'approved_by', 'approved_at', 'rejection_reason',
         'cheque_number', 'cheque_date', 'cheque_cleared_at', 'cheque_bounced_at',
     ];

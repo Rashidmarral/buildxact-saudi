@@ -125,8 +125,25 @@ class ReceiptVoucher extends Model
     }
 
     /** What is still unapplied on a customer deposit. */
-    public function depositRemaining(): float
+    /**
+     * What is still unapplied on this deposit: its amount less what was applied
+     * to invoices and less what was handed back to the customer. A refund that
+     * is waiting for approval already counts, so two of them can't both claim
+     * the same money.
+     *
+     * @param  int|null  $ignoreRefundId  a refund voucher to leave out — the one being edited or approved.
+     */
+    public function depositRemaining(?int $ignoreRefundId = null): float
     {
-        return round((float) $this->amount - (float) $this->depositApplications()->sum('amount'), 2);
+        return round((float) $this->amount - (float) $this->depositApplications()->sum('amount') - $this->depositRefunded($ignoreRefundId), 2);
+    }
+
+    /** Refunds paid back against this deposit. $postedOnly leaves out those still awaiting approval. */
+    public function depositRefunded(?int $ignoreRefundId = null, bool $postedOnly = false): float
+    {
+        return (float) PaymentVoucher::withoutGlobalScopes()->where('refunded_deposit_id', $this->id)
+            ->whereIn('status', $postedOnly ? ['issued'] : ['issued', 'pending_approval'])
+            ->when($ignoreRefundId, fn ($q) => $q->where('id', '!=', $ignoreRefundId))
+            ->sum('amount');
     }
 }

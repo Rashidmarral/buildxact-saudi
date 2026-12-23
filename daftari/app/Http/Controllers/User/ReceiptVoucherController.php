@@ -552,6 +552,15 @@ class ReceiptVoucherController extends Controller
         if (\App\Support\ReconciledGuard::changed($receiptVoucher, $data, ['amount', 'date', 'bank_account_id']) && ($reconciled = \App\Support\ReconciledGuard::error('receipt_voucher', $receiptVoucher->id))) {
             return back()->withErrors(['voucher' => $reconciled])->withInput();
         }
+        // A deposit can't be edited down below what has already been applied to
+        // invoices or handed back — that money no longer exists to be held.
+        if ($receiptVoucher->is_customer_deposit) {
+            $used = (float) $receiptVoucher->depositApplications()->sum('amount') + $receiptVoucher->depositRefunded();
+            if ((float) $data['amount'] + 0.004 < $used) {
+                return back()->withErrors(['amount' => __('This deposit has already had :used applied to invoices or refunded, so it cannot be lowered below that.', ['used' => \App\Support\Money::format($used)])])->withInput();
+            }
+        }
+
         $allocations = $this->cleanAllocations($request);
 
         if ($allocations) {
@@ -700,6 +709,10 @@ class ReceiptVoucherController extends Controller
 
         if ($receiptVoucher->is_customer_deposit && $receiptVoucher->depositApplications()->exists()) {
             return back()->with('status', __('Part of this deposit has already been applied to an invoice — remove those applications first.'));
+        }
+
+        if ($receiptVoucher->is_customer_deposit && $receiptVoucher->depositRefunded() > 0) {
+            return back()->with('status', __('Part of this deposit has already been refunded — void those refunds first.'));
         }
 
         if ($reconciled = \App\Support\ReconciledGuard::error('receipt_voucher', $receiptVoucher->id)) {

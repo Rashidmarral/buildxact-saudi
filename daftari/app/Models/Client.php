@@ -184,8 +184,11 @@ class Client extends Model
             ->where('is_customer_deposit', true)->whereIn('status', ['issued', 'pending_approval']);
         $applied = CustomerDepositApplication::withoutGlobalScopes()
             ->whereIn('receipt_voucher_id', (clone $vouchers)->select('id'))->sum('amount');
+        $refunded = PaymentVoucher::withoutGlobalScopes()
+            ->whereIn('refunded_deposit_id', (clone $vouchers)->select('id'))
+            ->whereIn('status', ['issued', 'pending_approval'])->sum('amount');
 
-        return round((float) $vouchers->sum('amount') - (float) $applied, 2);
+        return round((float) $vouchers->sum('amount') - (float) $applied - (float) $refunded, 2);
     }
 
     public function openingBalanceSettled(): float

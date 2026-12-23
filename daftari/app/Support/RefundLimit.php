@@ -20,7 +20,16 @@ use Illuminate\Validation\ValidationException;
  */
 class RefundLimit
 {
-    /** Credit a customer holds on their ledger account, net of refunds waiting for approval. */
+    /**
+     * Credit a customer holds besides their deposits — an overpayment, a credit
+     * note — which a plain refund may hand back. Deposits are held separately:
+     * the refund has to name the deposit it returns, so the same money can't be
+     * applied to an invoice and paid back as well.
+     *
+     * The ledger account carries everything together (a deposit credits it just
+     * as a credit note does), so the unapplied deposits are taken out of it, and
+     * so are plain refunds still waiting for approval, which haven't posted.
+     */
     public static function customerCredit(Client $client, ?int $ignoreVoucherId = null): float
     {
         $account = $client->glAccount();
@@ -29,11 +38,19 @@ class RefundLimit
 
         $pending = (float) PaymentVoucher::where('client_id', $client->id)
             ->where('is_customer_refund', true)
+            ->whereNull('refunded_deposit_id')
             ->where('status', 'pending_approval')
             ->when($ignoreVoucherId, fn ($q) => $q->where('id', '!=', $ignoreVoucherId))
             ->sum('amount');
 
-        return round($net - $pending, 2);
+        return round($net - self::unappliedDeposits($client) - $pending, 2);
+    }
+
+    /** Deposits received and posted, less what was applied to invoices or refunded and posted. */
+    public static function unappliedDeposits(Client $client): float
+    {
+        return round(ReceiptVoucher::where('client_id', $client->id)->where('is_customer_deposit', true)->where('status', 'issued')->get()
+            ->sum(fn (ReceiptVoucher $d) => (float) $d->amount - (float) $d->depositApplications()->sum('amount') - $d->depositRefunded(null, true)), 2);
     }
 
     /** Debit a supplier holds on their ledger account (they owe us), net of refunds waiting for approval. */
@@ -61,10 +78,24 @@ class RefundLimit
         $credit = self::customerCredit($client, $ignoreVoucherId);
 
         if ($amount > max(0.0, $credit) + 0.01) {
-            throw ValidationException::withMessages(['amount' => __('This refund of :amount is more than the :credit :party holds as credit with you. A refund can only return money you owe the customer — raise a credit note or record a deposit first.', [
+            throw ValidationException::withMessages(['amount' => __('This refund of :amount is more than the :credit :party holds as credit with you. A refund can only return money you owe the customer — to hand back a deposit, choose it on the refund; otherwise raise a credit note first.', [
                 'amount' => Money::format($amount),
                 'credit' => Money::format(max(0.0, $credit)),
                 'party' => $client->name,
+            ])]);
+        }
+    }
+
+    /** A refund that hands back one particular deposit can't exceed what is still unapplied on it. */
+    public static function assertDepositRefund(ReceiptVoucher $deposit, float $amount, ?int $ignoreRefundId = null): void
+    {
+        $remaining = $deposit->depositRemaining($ignoreRefundId);
+
+        if ($amount > max(0.0, $remaining) + 0.01) {
+            throw ValidationException::withMessages(['amount' => __('This refund of :amount is more than the :remaining still unapplied on deposit :number. Lower the amount, or apply the deposit to an invoice instead.', [
+                'amount' => Money::format($amount),
+                'remaining' => Money::format(max(0.0, $remaining)),
+                'number' => $deposit->voucher_number,
             ])]);
         }
     }

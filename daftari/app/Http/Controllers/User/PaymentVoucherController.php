@@ -245,15 +245,18 @@ class PaymentVoucherController extends Controller
             $this->assertWithinBillBalance(Bill::findOrFail($data['bill_id']), (float) $data['amount']);
         }
 
+        $refundedDeposit = $this->refundedDeposit($data, $isRefund);
         if ($isRefund) {
-            \App\Support\RefundLimit::assertCustomerRefund(\App\Models\Client::find($data['client_id']), (float) $data['amount']);
+            $refundedDeposit
+                ? \App\Support\RefundLimit::assertDepositRefund($refundedDeposit, (float) $data['amount'])
+                : \App\Support\RefundLimit::assertCustomerRefund(\App\Models\Client::find($data['client_id']), (float) $data['amount']);
         }
 
         if (! empty($data['expense_id'])) {
             $this->assertWithinExpenseBalance(Expense::findOrFail($data['expense_id']), (float) $data['amount']);
         }
 
-        $voucher = DB::transaction(function () use ($data, $ledger, $company, $requiresApproval, $settlesOpening, $isAdvance, $isRefund) {
+        $voucher = DB::transaction(function () use ($data, $ledger, $company, $requiresApproval, $settlesOpening, $isAdvance, $isRefund, $refundedDeposit) {
             $voucher = PaymentVoucher::create([
                 'bank_account_id' => $data['bank_account_id'],
                 'project_id' => $data['project_id'] ?? null,
@@ -268,6 +271,7 @@ class PaymentVoucherController extends Controller
                 'settles_opening_balance' => $settlesOpening,
                 'is_supplier_advance' => $isAdvance,
                 'is_customer_refund' => $isRefund,
+                'refunded_deposit_id' => $isRefund ? ($refundedDeposit?->id) : null,
                 'created_by' => Auth::id(),
                 'voucher_number' => $company->nextPaymentVoucherNumber(),
                 'date' => $data['date'],
@@ -318,6 +322,29 @@ class PaymentVoucherController extends Controller
      *
      * @throws ValidationException
      */
+    /**
+     * The customer deposit a refund hands back, when one was chosen. It has to
+     * belong to the refund's own customer and still be live; a deposit can only
+     * be named on a customer refund.
+     */
+    private function refundedDeposit(array $data, bool $isRefund): ?\App\Models\ReceiptVoucher
+    {
+        if (empty($data['refunded_deposit_id'])) {
+            return null;
+        }
+
+        $deposit = $isRefund && ! empty($data['client_id'])
+            ? \App\Models\ReceiptVoucher::where('id', $data['refunded_deposit_id'])
+                ->where('client_id', $data['client_id'])->where('is_customer_deposit', true)->where('status', 'issued')->first()
+            : null;
+
+        if (! $deposit) {
+            throw ValidationException::withMessages(['refunded_deposit_id' => __('That deposit does not belong to this customer, or is not available.')]);
+        }
+
+        return $deposit;
+    }
+
     private function assertWithinBillBalance(Bill $bill, float $amount): void
     {
         $whtNow = (float) $bill->wht_amount > 0 && ! $bill->wht_withheld ? (float) $bill->wht_amount : 0.0;
@@ -367,7 +394,9 @@ class PaymentVoucherController extends Controller
         }
 
         if ($voucher->is_customer_refund && $voucher->client_id) {
-            \App\Support\RefundLimit::assertCustomerRefund(\App\Models\Client::find($voucher->client_id), (float) $voucher->amount, $voucher->id);
+            $voucher->refunded_deposit_id
+                ? \App\Support\RefundLimit::assertDepositRefund(\App\Models\ReceiptVoucher::findOrFail($voucher->refunded_deposit_id), (float) $voucher->amount, $voucher->id)
+                : \App\Support\RefundLimit::assertCustomerRefund(\App\Models\Client::find($voucher->client_id), (float) $voucher->amount, $voucher->id);
         }
 
         if ($voucher->bill_id && ! $voucher->bill_payment_id) {
@@ -594,8 +623,11 @@ class PaymentVoucherController extends Controller
 
             // The old entry is gone, so the ledger now shows the credit as it
             // stood before this voucher — the edited amount is checked against it.
+            $refundedDeposit = $this->refundedDeposit($data, (bool) $paymentVoucher->is_customer_refund);
             if ($paymentVoucher->is_customer_refund && ! empty($data['client_id'])) {
-                \App\Support\RefundLimit::assertCustomerRefund(\App\Models\Client::find($data['client_id']), (float) $data['amount'], $paymentVoucher->id);
+                $refundedDeposit
+                    ? \App\Support\RefundLimit::assertDepositRefund($refundedDeposit, (float) $data['amount'], $paymentVoucher->id)
+                    : \App\Support\RefundLimit::assertCustomerRefund(\App\Models\Client::find($data['client_id']), (float) $data['amount'], $paymentVoucher->id);
             }
 
             $billPaymentId = null;
@@ -636,6 +668,7 @@ class PaymentVoucherController extends Controller
                 'counter_account_id' => $data['counter_account_id'] ?? null,
                 'expense_id' => $data['expense_id'] ?? null,
                 'bill_id' => $data['bill_id'] ?? null,
+                'refunded_deposit_id' => $paymentVoucher->is_customer_refund ? $refundedDeposit?->id : null,
                 'bill_payment_id' => $billPaymentId,
                 'date' => $data['date'],
                 'payee_name' => $data['payee_name'],
@@ -799,6 +832,7 @@ class PaymentVoucherController extends Controller
             'supplier_id' => ['nullable', 'required_if:party_type,supplier', Rule::exists('suppliers', 'id')->where('company_id', $companyId)],
             'employee_id' => ['nullable', 'required_if:party_type,employee', Rule::exists('employees', 'id')->where('company_id', $companyId)],
             'counter_account_id' => ['nullable', Rule::exists('accounts', 'id')->where('company_id', $companyId)->where('is_active', true)],
+            'refunded_deposit_id' => ['nullable', Rule::exists('receipt_vouchers', 'id')->where('company_id', $companyId)],
             'expense_id' => ['nullable', Rule::exists('expenses', 'id')->where('company_id', $companyId), function ($attribute, $value, $fail) use ($companyId, $request) {
                 // Only an accrued expense is still owed. One recorded against a
                 // bank or cash account, or against an employee's advance, was

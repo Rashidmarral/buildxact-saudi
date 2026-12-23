@@ -166,6 +166,38 @@
                         <span>{{ __('Customer refund (money paid back to a customer)') }}<span class="block text-xs text-slate-400">{{ __('Customers only. Debits the customer\'s receivable — clearing the credit left by a credit note or overpayment — instead of being booked as an expense.') }}</span></span>
                     </label>
                 </div>
+                @php
+                    $refundDeposits = \App\Models\ReceiptVoucher::where('is_customer_deposit', true)->where('status', 'issued')->whereNotNull('client_id')
+                        ->with('client:id,name')->get()
+                        ->filter(fn ($d) => $d->depositRemaining($voucher->id ?? null) > 0.004 || (int) ($voucher->refunded_deposit_id ?? 0) === $d->id);
+                @endphp
+                @if ($refundDeposits->isNotEmpty())
+                    <div class="sm:col-span-2" id="refund-deposit-row">
+                        <label for="refunded_deposit_id" class="block text-xs font-semibold uppercase text-slate-500">{{ __('Return a customer deposit (optional)') }}</label>
+                        <select name="refunded_deposit_id" id="refunded_deposit_id" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+                            <option value="">{{ __('Not a deposit — refund other credit') }}</option>
+                            @foreach ($refundDeposits as $d)
+                                <option value="{{ $d->id }}" data-client="{{ $d->client_id }}" @selected((int) old('refunded_deposit_id', $voucher->refunded_deposit_id ?? 0) === $d->id)>{{ $d->client?->name }} · {{ $d->voucher_number }} — {{ number_format($d->depositRemaining($voucher->id ?? null), 2) }} {{ __('available') }}</option>
+                            @endforeach
+                        </select>
+                        @error('refunded_deposit_id')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                        <p class="mt-1 text-xs text-slate-400">{{ __('Pick the deposit this refund hands back, so it can no longer be applied to an invoice. Leave it empty to refund credit from a credit note or an overpayment.') }}</p>
+                    </div>
+                    <script>
+                        (function () {
+                            const client = document.getElementById('client_id'), deposit = document.getElementById('refunded_deposit_id');
+                            if (!client || !deposit) return;
+                            const filter = () => {
+                                [...deposit.options].forEach(o => {
+                                    o.hidden = !!o.dataset.client && o.dataset.client !== client.value;
+                                    if (o.hidden && o.selected) deposit.value = '';
+                                });
+                            };
+                            client.addEventListener('change', filter);
+                            filter();
+                        })();
+                    </script>
+                @endif
                 <div class="sm:col-span-2">
                     <label class="flex items-start gap-2 text-sm text-slate-700">
                         <input type="checkbox" name="is_supplier_advance" value="1" @checked(old('is_supplier_advance')) class="mt-0.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500">

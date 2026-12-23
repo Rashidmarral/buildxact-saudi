@@ -128,8 +128,17 @@ class RefundLimitTest extends TestCase
             'date' => now()->toDateString(), 'amount' => '400', 'method' => 'cash', 'is_customer_deposit' => '1',
         ])->assertSessionHasNoErrors();
 
-        $this->refund($owner, $bank, $client, 401)->assertSessionHasErrors('amount');
-        $this->refund($owner, $bank, $client, 400)->assertSessionHasNoErrors();
+        // A deposit is handed back by naming it on the refund, not by drawing on credit.
+        $this->refund($owner, $bank, $client, 400)->assertSessionHasErrors('amount');
+        $deposit = ReceiptVoucher::where('is_customer_deposit', true)->firstOrFail();
+        $this->actingAs($owner)->post(route('app.payment-vouchers.store'), [
+            'bank_account_id' => $bank->id, 'party_type' => 'customer', 'client_id' => $client->id, 'payee_name' => $client->name,
+            'date' => now()->toDateString(), 'amount' => 401, 'method' => 'cash', 'is_customer_refund' => '1', 'refunded_deposit_id' => $deposit->id,
+        ])->assertSessionHasErrors('amount');
+        $this->actingAs($owner)->post(route('app.payment-vouchers.store'), [
+            'bank_account_id' => $bank->id, 'party_type' => 'customer', 'client_id' => $client->id, 'payee_name' => $client->name,
+            'date' => now()->toDateString(), 'amount' => 400, 'method' => 'cash', 'is_customer_refund' => '1', 'refunded_deposit_id' => $deposit->id,
+        ])->assertSessionHasNoErrors();
     }
 
     public function test_a_refund_waiting_for_approval_already_uses_up_the_credit(): void
