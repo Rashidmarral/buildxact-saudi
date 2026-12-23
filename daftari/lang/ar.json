@@ -10146,5 +10146,6 @@
     "Recorded a payment of :amount :currency on bill :number (rate :rate)": "تسجيل دفعة بمبلغ :amount :currency على فاتورة المشتريات :number (السعر :rate)",
     "Deleted a payment of :amount :currency on bill :number": "حذف دفعة بمبلغ :amount :currency من فاتورة المشتريات :number",
     "This payment came from a payment voucher — void the voucher to undo it.": "جاءت هذه الدفعة من سند صرف — ألغِ السند للتراجع عنها.",
-    "This bill is in a foreign currency (:currency) — payment vouchers can only settle bills in your base currency. Open the bill and use Record payment there, where you can enter the rate it was paid at.": "هذه الفاتورة بعملة أجنبية (:currency) — لا تسدّد سندات الصرف إلا فواتير عملتك الأساسية. افتح الفاتورة واستخدم «تسجيل دفعة» هناك لإدخال سعر الصرف الذي تمت به الدفعة."
+    "This bill is in a foreign currency (:currency) — payment vouchers can only settle bills in your base currency. Open the bill and use Record payment there, where you can enter the rate it was paid at.": "هذه الفاتورة بعملة أجنبية (:currency) — لا تسدّد سندات الصرف إلا فواتير عملتك الأساسية. افتح الفاتورة واستخدم «تسجيل دفعة» هناك لإدخال سعر الصرف الذي تمت به الدفعة.",
+    "This expense was already paid when it was recorded (from a bank or cash account, or an employee advance), so a payment voucher cannot settle it again.": "سُدّد هذا المصروف عند تسجيله (من حساب بنكي أو نقدي، أو من سلفة موظف)، لذا لا يمكن لسند صرف تسديده مرة أخرى."
 }

@@ -173,13 +173,13 @@ class PaymentVoucherController extends Controller
         // persisted voucher's route key), so a prefill has to ride in its
         // own variable instead.
         $prefillExpense = $request->filled('expense_id')
-            ? Expense::whereNull('bank_account_id')->find($request->integer('expense_id'))
+            ? Expense::whereNull('bank_account_id')->whereNull('employee_id')->find($request->integer('expense_id'))
             : null;
 
         return view('user.payment-vouchers.form', [
             'prefillExpense' => $prefillExpense,
             'accounts' => BankAccount::where('is_active', true)->orderBy('name')->get(),
-            'expenses' => Expense::whereNull('bank_account_id')->latest('expense_date')->take(100)->get(),
+            'expenses' => Expense::whereNull('bank_account_id')->whereNull('employee_id')->latest('expense_date')->take(100)->get(),
             'suppliers' => $suppliers,
             'clients' => $clients,
             'employees' => $employees,
@@ -495,7 +495,7 @@ class PaymentVoucherController extends Controller
             $employees->push($paymentVoucher->employee);
         }
 
-        $expenses = Expense::whereNull('bank_account_id')->latest('expense_date')->take(100)->get();
+        $expenses = Expense::whereNull('bank_account_id')->whereNull('employee_id')->latest('expense_date')->take(100)->get();
         if ($paymentVoucher->expense && ! $expenses->contains('id', $paymentVoucher->expense_id)) {
             $expenses->push($paymentVoucher->expense);
         }
@@ -785,7 +785,22 @@ class PaymentVoucherController extends Controller
             'supplier_id' => ['nullable', 'required_if:party_type,supplier', Rule::exists('suppliers', 'id')->where('company_id', $companyId)],
             'employee_id' => ['nullable', 'required_if:party_type,employee', Rule::exists('employees', 'id')->where('company_id', $companyId)],
             'counter_account_id' => ['nullable', Rule::exists('accounts', 'id')->where('company_id', $companyId)->where('is_active', true)],
-            'expense_id' => ['nullable', Rule::exists('expenses', 'id')->where('company_id', $companyId)],
+            'expense_id' => ['nullable', Rule::exists('expenses', 'id')->where('company_id', $companyId), function ($attribute, $value, $fail) use ($companyId, $request) {
+                // Only an accrued expense is still owed. One recorded against a
+                // bank or cash account, or against an employee's advance, was
+                // paid the moment it was posted — a voucher on top would pay
+                // it a second time.
+                // A voucher already raised against such an expense (before this
+                // check existed) can still be edited without touching that link.
+                $editing = $request->route('paymentVoucher');
+                if ($editing instanceof PaymentVoucher && (int) $editing->expense_id === (int) $value) {
+                    return;
+                }
+
+                if ($value && Expense::where('company_id', $companyId)->whereKey($value)->where(fn ($q) => $q->whereNotNull('bank_account_id')->orWhereNotNull('employee_id'))->exists()) {
+                    $fail(__('This expense was already paid when it was recorded (from a bank or cash account, or an employee advance), so a payment voucher cannot settle it again.'));
+                }
+            }],
             // Audit finding GL-05: a PaymentVoucher has no currency of its
             // own — ->amount is always a base-currency figure, matching
             // exactly what postPaymentVoucher() posts to the GL with no

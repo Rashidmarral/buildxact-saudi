@@ -148,4 +148,48 @@ class ExpensePaymentCapTest extends TestCase
 
         $this->assertSame(0, PaymentVoucher::count());
     }
+
+    private function paidFromBank(Company $company, BankAccount $bank, array $extra = []): Expense
+    {
+        $expense = Expense::create($extra + [
+            'company_id' => $company->id, 'bank_account_id' => $bank->id, 'vendor_name' => 'Shop', 'description' => 'Paid from bank',
+            'amount' => 100, 'gross_amount' => 115, 'vat_amount' => 15, 'tax_category' => 'standard_15', 'expense_date' => now()->toDateString(), 'status' => 'approved',
+        ]);
+        app(LedgerPostingService::class)->postExpense($expense);
+
+        return $expense;
+    }
+
+    public function test_an_expense_paid_from_a_bank_account_cannot_be_paid_again_by_voucher(): void
+    {
+        [$company, $owner, $bank] = $this->setUpAll();
+        $paid = $this->paidFromBank($company, $bank);
+
+        $this->pay($owner, $bank, $paid, 115)->assertSessionHasErrors('expense_id');
+
+        $this->assertSame(0, \App\Models\PaymentVoucher::count());
+    }
+
+    public function test_an_expense_taken_from_an_employee_advance_cannot_be_paid_again_by_voucher(): void
+    {
+        [$company, $owner, $bank] = $this->setUpAll();
+        $employee = \App\Models\Employee::create(['company_id' => $company->id, 'employee_number' => 'EMP-001', 'full_name' => 'Sami', 'hire_date' => now()->toDateString(), 'status' => 'active']);
+        $advance = Expense::create([
+            'company_id' => $company->id, 'employee_id' => $employee->id, 'vendor_name' => 'Shop', 'description' => 'From advance',
+            'amount' => 100, 'gross_amount' => 115, 'vat_amount' => 15, 'tax_category' => 'standard_15', 'expense_date' => now()->toDateString(), 'status' => 'approved',
+        ]);
+
+        $this->pay($owner, $bank, $advance, 115)->assertSessionHasErrors('expense_id');
+
+        $this->assertSame(0, \App\Models\PaymentVoucher::count());
+    }
+
+    public function test_an_accrued_expense_is_still_payable_by_voucher(): void
+    {
+        [, $owner, $bank, $expense] = $this->setUpAll();
+
+        $this->pay($owner, $bank, $expense, 115)->assertSessionDoesntHaveErrors();
+
+        $this->assertSame(1, \App\Models\PaymentVoucher::count());
+    }
 }
