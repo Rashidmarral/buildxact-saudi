@@ -245,6 +245,10 @@ class PaymentVoucherController extends Controller
             $this->assertWithinBillBalance(Bill::findOrFail($data['bill_id']), (float) $data['amount']);
         }
 
+        if ($isRefund) {
+            \App\Support\RefundLimit::assertCustomerRefund(\App\Models\Client::find($data['client_id']), (float) $data['amount']);
+        }
+
         if (! empty($data['expense_id'])) {
             $this->assertWithinExpenseBalance(Expense::findOrFail($data['expense_id']), (float) $data['amount']);
         }
@@ -360,6 +364,10 @@ class PaymentVoucherController extends Controller
     {
         if ($voucher->expense_id) {
             $this->assertWithinExpenseBalance(Expense::findOrFail($voucher->expense_id), (float) $voucher->amount, $voucher->id);
+        }
+
+        if ($voucher->is_customer_refund && $voucher->client_id) {
+            \App\Support\RefundLimit::assertCustomerRefund(\App\Models\Client::find($voucher->client_id), (float) $voucher->amount, $voucher->id);
         }
 
         if ($voucher->bill_id && ! $voucher->bill_payment_id) {
@@ -583,6 +591,12 @@ class PaymentVoucherController extends Controller
             // the voucher's current state, so deleting the old entry first
             // is the only way to avoid double-posting or stale amounts.
             $ledger->deletePosting($paymentVoucher->company, 'payment_voucher', $paymentVoucher->id);
+
+            // The old entry is gone, so the ledger now shows the credit as it
+            // stood before this voucher — the edited amount is checked against it.
+            if ($paymentVoucher->is_customer_refund && ! empty($data['client_id'])) {
+                \App\Support\RefundLimit::assertCustomerRefund(\App\Models\Client::find($data['client_id']), (float) $data['amount'], $paymentVoucher->id);
+            }
 
             $billPaymentId = null;
             $whtAmount = 0.0;

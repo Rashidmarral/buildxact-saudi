@@ -237,6 +237,10 @@ class ReceiptVoucherController extends Controller
 
         $this->assertWithinInvoiceBalances($this->requestedInvoiceAmounts($data['invoice_id'] ?? null, (float) $data['amount'], $allocations), ! empty($allocations) ? 'allocations' : 'amount');
 
+        if ($isSupplierRefund) {
+            \App\Support\RefundLimit::assertSupplierRefund(\App\Models\Supplier::find($data['supplier_id']), (float) $data['amount']);
+        }
+
         $voucher = DB::transaction(function () use ($data, $allocations, $ledger, $company, $requiresApproval, $settlesOpening, $isDeposit, $isSupplierRefund) {
             $voucher = ReceiptVoucher::create([
                 'bank_account_id' => $data['bank_account_id'],
@@ -355,6 +359,10 @@ class ReceiptVoucherController extends Controller
     /** Mirrors PaymentVoucherController::settleBillAndPost() for the receipt side. */
     private function settleInvoiceAndPost(ReceiptVoucher $voucher, LedgerPostingService $ledger): void
     {
+        if ($voucher->is_supplier_refund && $voucher->supplier_id) {
+            \App\Support\RefundLimit::assertSupplierRefund(\App\Models\Supplier::find($voucher->supplier_id), (float) $voucher->amount, $voucher->id);
+        }
+
         $pending = $this->requestedInvoiceAmounts(
             $voucher->invoice_id && ! $voucher->invoice_payment_id ? $voucher->invoice_id : null,
             (float) $voucher->amount,
@@ -589,6 +597,10 @@ class ReceiptVoucherController extends Controller
             // the voucher's current state, so deleting the old entry first
             // is the only way to avoid double-posting or stale amounts.
             $ledger->deletePosting($receiptVoucher->company, 'receipt_voucher', $receiptVoucher->id);
+
+            if ($receiptVoucher->is_supplier_refund && ! empty($data['supplier_id'])) {
+                \App\Support\RefundLimit::assertSupplierRefund(\App\Models\Supplier::find($data['supplier_id']), (float) $data['amount'], $receiptVoucher->id);
+            }
 
             $invoicePaymentId = null;
 

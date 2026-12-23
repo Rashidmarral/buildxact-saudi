@@ -8,6 +8,7 @@ use App\Models\BankAccount;
 use App\Models\Client;
 use App\Models\Company;
 use App\Models\JournalEntry;
+use App\Services\Accounting\LedgerPostingService;
 use App\Models\PaymentVoucher;
 use App\Models\ReceiptVoucher;
 use App\Models\Supplier;
@@ -32,9 +33,20 @@ class PartyRefundTest extends TestCase
         return [$company, $owner, $bank, $client, $supplier];
     }
 
+    /** A refund hands back money owed to the other side, so the party has to hold some first. */
+    private function seedBalance(Company $company, BankAccount $bank, $party, string $side, float $amount): void
+    {
+        $bankGl = $bank->glAccount()->id;
+        $partyGl = $party->glAccount()->id;
+        app(LedgerPostingService::class)->post($company, 'test_seed_'.$side, $party->id, 'Seed', now(), $side === 'credit'
+            ? [['account_id' => $bankGl, 'debit' => $amount], ['account_id' => $partyGl, 'credit' => $amount]]
+            : [['account_id' => $partyGl, 'debit' => $amount], ['account_id' => $bankGl, 'credit' => $amount]]);
+    }
+
     public function test_customer_refund_debits_the_customer_receivable_not_expense(): void
     {
         [$company, $owner, $bank, $client] = $this->setUpAll();
+        $this->seedBalance($company, $bank, $client, 'credit', 400);
 
         $this->actingAs($owner)->post(route('app.payment-vouchers.store'), [
             'bank_account_id' => $bank->id, 'party_type' => 'customer', 'client_id' => $client->id, 'payee_name' => 'Cli Co',
@@ -61,6 +73,7 @@ class PartyRefundTest extends TestCase
     public function test_supplier_refund_credits_the_supplier_payable_not_income(): void
     {
         [$company, $owner, $bank, $client, $supplier] = $this->setUpAll();
+        $this->seedBalance($company, $bank, $supplier, 'debit', 250);
 
         $this->actingAs($owner)->post(route('app.receipt-vouchers.store'), [
             'bank_account_id' => $bank->id, 'party_type' => 'supplier', 'supplier_id' => $supplier->id, 'payer_name' => 'Sup Co',
@@ -86,6 +99,8 @@ class PartyRefundTest extends TestCase
     public function test_refunds_show_on_the_statements(): void
     {
         [$company, $owner, $bank, $client, $supplier] = $this->setUpAll();
+        $this->seedBalance($company, $bank, $client, 'credit', 400);
+        $this->seedBalance($company, $bank, $supplier, 'debit', 250);
         $this->actingAs($owner);
         $this->post(route('app.payment-vouchers.store'), ['bank_account_id' => $bank->id, 'party_type' => 'customer', 'client_id' => $client->id, 'payee_name' => 'Cli Co', 'date' => now()->toDateString(), 'amount' => '400', 'method' => 'cash', 'is_customer_refund' => '1']);
         $this->post(route('app.receipt-vouchers.store'), ['bank_account_id' => $bank->id, 'party_type' => 'supplier', 'supplier_id' => $supplier->id, 'payer_name' => 'Sup Co', 'date' => now()->toDateString(), 'amount' => '250', 'method' => 'cash', 'is_supplier_refund' => '1']);
