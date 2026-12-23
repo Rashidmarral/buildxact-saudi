@@ -115,21 +115,39 @@ class BillController extends Controller
         $bills = Bill::whereIn('id', $ids)->get();
 
         $voided = 0;
+        $refused = [];
 
         foreach ($bills as $bill) {
             if ($bill->status !== 'posted') {
                 continue;
             }
 
-            $this->void($bill, $ledger, $request);
-            $voided++;
+            // void() refuses a bill that has payments or purchase returns
+            // against it and says so by redirecting back with an error,
+            // so what it returned can't be counted as a success — look at
+            // whether the bill actually ended up void.
+            $response = $this->void($bill, $ledger, $request);
+
+            if ($bill->fresh()->status === 'void') {
+                $voided++;
+            } else {
+                $refused[] = $bill->bill_number;
+                // void()'s own error would otherwise sit next to a "voided" total.
+                $response->getSession()?->forget('errors');
+            }
         }
 
         $skipped = $bills->count() - $voided;
 
-        return back()->with('status', $skipped > 0
+        $redirect = back()->with('status', $skipped > 0
             ? __(':voided voided, :skipped skipped — only posted bills can be bulk voided.', ['voided' => $voided, 'skipped' => $skipped])
             : __(':voided bill(s) voided.', ['voided' => $voided]));
+
+        if ($refused) {
+            $redirect->withErrors(['bills' => __('Not voided: :numbers. A bill with payments or purchase returns recorded against it has to be voided on its own page, after those are voided.', ['numbers' => implode(', ', $refused)])]);
+        }
+
+        return $redirect;
     }
 
     private function validatedBulkIds(Request $request): array

@@ -10133,5 +10133,6 @@
     "This invoice has payments recorded against it. Remove or void them first, then cancel the invoice.": "هذه الفاتورة عليها دفعات مسجّلة. احذف الدفعات أو ألغِها أولًا، ثم ألغِ الفاتورة.",
     "This bill has payments recorded against it. Void the payment vouchers first, then void the bill.": "هذه الفاتورة الشرائية عليها دفعات مسجّلة. ألغِ سندات الدفع أولًا، ثم ألغِ الفاتورة.",
     "This is matched on the bank reconciliation for statement date :date, which is already completed. Reopen that reconciliation first, then try again.": "هذا مطابَق في تسوية البنك بتاريخ كشف الحساب :date وهي مكتملة بالفعل. أعد فتح تلك التسوية أولًا ثم حاول مرة أخرى.",
-    "\":item\": only :left left to invoice on its sales order.": "\":item\": المتبقي للفوترة على أمر البيع :left فقط."
+    "\":item\": only :left left to invoice on its sales order.": "\":item\": المتبقي للفوترة على أمر البيع :left فقط.",
+    "Not voided: :numbers. A bill with payments or purchase returns recorded against it has to be voided on its own page, after those are voided.": "لم يتم إلغاء: :numbers. الفاتورة التي عليها دفعات أو مرتجعات مشتريات يجب إلغاؤها من صفحتها بعد إلغاء تلك الدفعات والمرتجعات."
 }

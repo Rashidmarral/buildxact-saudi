@@ -176,7 +176,9 @@ class InvoiceController extends Controller
                 continue;
             }
 
+            $number = $invoice->invoice_number;
             $invoice->delete();
+            AuditLog::record('invoice.delete', null, __('Deleted draft invoice :number', ['number' => $number]), companyId: $invoice->company_id);
             $deleted++;
         }
 
