@@ -184,6 +184,7 @@ class PurchaseReturnController extends Controller
             // supplier left ItemStock exactly as if they were still on
             // hand, so recorded stock silently drifted above what was
             // actually in the warehouse every time one was issued.
+            $this->guardStockOut($purchaseReturn, $bill);
             $this->applyStock($purchaseReturn, $bill, -1);
 
             // Audit finding GL-03: posting used to commit outside this
@@ -274,6 +275,25 @@ class PurchaseReturnController extends Controller
      * item to resolve and is silently skipped, same as BillController's
      * own applyStock() skips a non-tracked item.
      */
+    /** Goods going back to the supplier leave the warehouse, so the company's stock-control mode applies. */
+    private function guardStockOut(PurchaseReturn $purchaseReturn, Bill $bill): void
+    {
+        if (! $bill->warehouse_id || ! $bill->stock_received) {
+            return;
+        }
+
+        $purchaseReturn->loadMissing('items.billItem.item');
+        $needs = [];
+        foreach ($purchaseReturn->items as $line) {
+            $item = $line->billItem?->item;
+            if ($item && $item->track_inventory) {
+                $needs[$item->id] = ($needs[$item->id] ?? 0) + $item->baseQuantityFor((float) $line->quantity, $line->unit_id);
+            }
+        }
+
+        app(\App\Services\StockAvailability::class)->guardOut($bill->company, $needs, (int) $bill->warehouse_id);
+    }
+
     private function applyStock(PurchaseReturn $purchaseReturn, Bill $bill, int $direction): void
     {
         if (! $bill->warehouse_id || ! $bill->stock_received) {

@@ -32,6 +32,10 @@ class StockAdjustmentController extends Controller
     {
         $data = $this->validated($request);
 
+        if ($data['type'] === 'decrease') {
+            $this->guardStockOut((int) $data['item_id'], (float) $data['quantity'], (int) $data['warehouse_id']);
+        }
+
         $adjustment = DB::transaction(function () use ($data, $ledger) {
             $adjustment = StockAdjustment::create([
                 'item_id' => $data['item_id'],
@@ -61,6 +65,11 @@ class StockAdjustmentController extends Controller
             return back();
         }
 
+        // Revoking an increase takes those units back out again.
+        if ($stockAdjustment->type === 'increase') {
+            $this->guardStockOut((int) $stockAdjustment->item_id, (float) $stockAdjustment->quantity, (int) $stockAdjustment->warehouse_id);
+        }
+
         DB::transaction(function () use ($stockAdjustment, $ledger) {
             $this->applyToStock($stockAdjustment, -1);
             $stockAdjustment->update(['status' => 'revoked']);
@@ -71,6 +80,17 @@ class StockAdjustmentController extends Controller
         AuditLog::record('stock_adjustment.revoke', $stockAdjustment, __('Revoked a stock :type of :qty for :item', ['type' => $stockAdjustment->type, 'qty' => $stockAdjustment->quantity, 'item' => $stockAdjustment->item->name]));
 
         return back()->with('status', __('Stock adjustment revoked.'));
+    }
+
+    /** Applies the company's stock-control mode to units about to leave a warehouse. */
+    private function guardStockOut(int $itemId, float $quantity, int $warehouseId): void
+    {
+        $item = \App\Models\Item::find($itemId);
+        if (! $item || ! $item->track_inventory) {
+            return;
+        }
+
+        app(\App\Services\StockAvailability::class)->guardOut(Auth::user()->company, [$itemId => $quantity], $warehouseId);
     }
 
     private function applyToStock(StockAdjustment $adjustment, int $direction): void

@@ -38,6 +38,13 @@ class ProjectMaterialIssueController extends Controller
             'issued_at' => ['required', 'date'],
         ]);
 
+        if (! empty($data['warehouse_id'])) {
+            $issued = Item::find($data['item_id']);
+            if ($issued?->track_inventory) {
+                app(\App\Services\StockAvailability::class)->guardOut(Auth::user()->company, [$issued->id => (float) $data['quantity']], (int) $data['warehouse_id']);
+            }
+        }
+
         DB::transaction(function () use ($data, $project, $ledger) {
             $item = Item::findOrFail($data['item_id']);
             $unitCost = (float) ($item->purchase_price ?? 0);

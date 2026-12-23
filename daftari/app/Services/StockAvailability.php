@@ -113,6 +113,43 @@ class StockAvailability
         session()->flash('warning', $message);
     }
 
+    /**
+     * The same overselling control for stock that leaves by any route other
+     * than an invoice or a POS sale — a write-down, goods issued to a project,
+     * a purchase return, a bill voided after its goods arrived. Without it a
+     * company on "block" still saw stock go negative through those screens.
+     * Off does nothing; warn lets it through with a warning; block refuses.
+     *
+     * @param  array<int, float>  $needs  item_id => quantity in the item's base unit
+     */
+    public function guardOut(Company $company, array $needs, ?int $warehouseId): void
+    {
+        $mode = $this->mode($company);
+        if ($mode === 'off' || ! $warehouseId || ! $needs) {
+            return;
+        }
+
+        $short = [];
+        foreach ($needs as $itemId => $needed) {
+            $available = $this->onHand($itemId, $warehouseId) - $this->reserved($itemId);
+            if ($needed > $available + 0.0005) {
+                $short[] = ['item' => Item::find($itemId), 'needed' => $needed, 'available' => $available];
+            }
+        }
+        if (! $short) {
+            return;
+        }
+
+        $message = __('Not enough stock: :items.', ['items' => collect($short)->map(fn ($s) => __(':name (need :need, available :have)', [
+            'name' => $s['item']?->name, 'need' => $this->fmt($s['needed']), 'have' => $this->fmt(max(0, $s['available'])),
+        ]))->implode('; ')]);
+
+        if ($mode === 'block') {
+            throw new InsufficientStockException($message);
+        }
+        session()->flash('warning', $message);
+    }
+
     /** POS: one line at a time against the register's warehouse (no order reservations are held back for walk-in sales? they are — same rule). */
     public function guardSale(Company $company, Item $item, int $warehouseId, float $quantity): void
     {

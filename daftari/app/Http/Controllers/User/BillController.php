@@ -548,6 +548,19 @@ class BillController extends Controller
 
         $reason = \App\Support\VoidReason::resolve($request, $bill->company);
 
+        // Voiding takes the received goods back out; if some were already sold
+        // or used, that would drive stock below zero.
+        if ($bill->stock_received && $bill->warehouse_id) {
+            $bill->loadMissing('items.item');
+            $needs = [];
+            foreach ($bill->items as $line) {
+                if ($line->item && $line->item->track_inventory) {
+                    $needs[$line->item_id] = ($needs[$line->item_id] ?? 0) + $line->item->baseQuantityFor((float) $line->quantity, $line->unit_id);
+                }
+            }
+            app(\App\Services\StockAvailability::class)->guardOut($bill->company, $needs, (int) $bill->warehouse_id);
+        }
+
         DB::transaction(function () use ($bill, $ledger) {
             if ($bill->stock_received) {
                 $this->applyStock($bill, -1);
