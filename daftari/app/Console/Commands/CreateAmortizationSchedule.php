@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\DB;
 class CreateAmortizationSchedule extends Command
 {
     protected $signature = 'amortization:create
-        {company : Company id or slug}
+        {company : Company id, slug or exact name}
         {balance_account : Code of the prepaid asset account (or the deferred revenue liability account)}
         {target_account : Code of the expense account (or the revenue account) that receives each share}
         {total : Total amount to spread}
@@ -38,11 +38,19 @@ class CreateAmortizationSchedule extends Command
 
     public function handle(): int
     {
-        $company = Company::query()->where('slug', $this->argument('company'))->orWhere('id', ctype_digit((string) $this->argument('company')) ? (int) $this->argument('company') : 0)->first();
+        $reference = trim((string) $this->argument('company'));
+        $matches = Company::query()
+            ->where(fn ($q) => $q->where('slug', $reference)->orWhereRaw('lower(name) = ?', [mb_strtolower($reference)])
+                ->when(ctype_digit($reference), fn ($q) => $q->orWhere('id', (int) $reference)))
+            ->get();
 
-        if (! $company) {
-            return $this->refuse("No company found for \"{$this->argument('company')}\".");
+        if ($matches->isEmpty()) {
+            return $this->refuse("No company found for \"{$reference}\".");
         }
+        if ($matches->count() > 1) {
+            return $this->refuse("More than one company matches \"{$reference}\" ({$matches->map(fn ($c) => "#{$c->id} {$c->name}")->implode(', ')}). Use the company id instead.");
+        }
+        $company = $matches->first();
 
         $type = (string) $this->option('type');
         if (! in_array($type, [AmortizationSchedule::TYPE_PREPAID, AmortizationSchedule::TYPE_DEFERRED], true)) {

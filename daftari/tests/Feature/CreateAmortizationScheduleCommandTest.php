@@ -117,6 +117,25 @@ class CreateAmortizationScheduleCommandTest extends TestCase
         $this->assertSame(1, AmortizationSchedule::withoutGlobalScopes()->where('company_id', $company->id)->count());
     }
 
+    public function test_the_company_can_be_named_by_its_exact_name_in_any_case(): void
+    {
+        [$company] = $this->company();
+
+        $this->run9000(['company' => 'rent co.', '--apply' => true])->assertSuccessful();
+
+        $this->assertSame(1, AmortizationSchedule::withoutGlobalScopes()->where('company_id', $company->id)->count());
+    }
+
+    public function test_a_name_shared_by_two_companies_is_refused_rather_than_guessed(): void
+    {
+        $this->company();
+        Company::create(['name' => 'Rent Co.', 'slug' => 'rent-co-2', 'currency' => 'SAR']);
+
+        $this->run9000(['company' => 'Rent Co.', '--apply' => true])->expectsOutputToContain('More than one company matches')->assertFailed();
+
+        $this->assertSame(0, AmortizationSchedule::withoutGlobalScopes()->count());
+    }
+
     public function test_bad_input_is_refused_and_writes_nothing(): void
     {
         [$company, $prepaid, $rent] = $this->company();
