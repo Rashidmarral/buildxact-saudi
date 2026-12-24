@@ -60,14 +60,9 @@ class RecurringPaymentVoucher extends Model
 
     public function nextRunDateAfter(\DateTimeInterface $from): Carbon
     {
-        $date = Carbon::instance($from);
-
-        return match ($this->frequency) {
-            'weekly' => $date->copy()->addWeek(),
-            'quarterly' => $date->copy()->addMonthsNoOverflow(3),
-            'yearly' => $date->copy()->addYear(),
-            default => $date->copy()->addMonthNoOverflow(),
-        };
+        // Anchored to the start date's day so a schedule starting on the 29th-31st
+        // keeps landing on the month's last day instead of skipping or drifting.
+        return \App\Support\RecurrenceDate::next($from, (string) $this->frequency, $this->start_date);
     }
 
     /**
