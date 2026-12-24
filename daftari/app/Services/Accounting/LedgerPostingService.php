@@ -229,6 +229,8 @@ class LedgerPostingService
             return null;
         }
 
+        $this->guardAgainstReconciled($original);
+
         $lines = $original->lines->map(fn ($line) => [
             'account_id' => $line->account_id,
             'debit' => $line->credit,
@@ -248,15 +250,48 @@ class LedgerPostingService
      */
     public function deletePosting(Company $company, string $sourceType, int $sourceId): void
     {
-        JournalEntry::where('company_id', $company->id)
+        $entries = JournalEntry::where('company_id', $company->id)
             ->where('source_type', $sourceType)
             ->where('source_id', $sourceId)
-            ->get()
-            ->each(function (JournalEntry $entry) {
-                $this->auditDeletedEntry($entry);
-                $entry->lines()->delete();
-                $entry->delete();
-            });
+            ->get();
+
+        // Every entry is checked before the first is touched, so a refusal
+        // never leaves a source half deleted.
+        $entries->each(fn (JournalEntry $entry) => $this->guardAgainstReconciled($entry));
+
+        $entries->each(function (JournalEntry $entry) {
+            $this->auditDeletedEntry($entry);
+            $entry->lines()->delete();
+            $entry->delete();
+        });
+    }
+
+    /**
+     * An entry with a line matched to a COMPLETED bank reconciliation has been
+     * agreed with the bank statement: reversing or rebuilding it would leave a
+     * reconciliation that still says "done" over books that no longer agree with
+     * it. Those changes wait until the reconciliation is reopened. A match in a
+     * reconciliation still being worked on is simply released, so it no longer
+     * points at a line that is about to go.
+     *
+     * This is the one choke point every reversal and rebuild passes through, so
+     * it covers every caller at once — loans, VAT payments, card settlements,
+     * customs, gift cards, asset disposals, contra settlements — not only the
+     * documents whose controllers check for a match themselves.
+     */
+    private function guardAgainstReconciled(JournalEntry $entry): void
+    {
+        $lineIds = $entry->relationLoaded('lines') ? $entry->lines->pluck('id')->all() : $entry->lines()->pluck('id')->all();
+
+        if ($lineIds === []) {
+            return;
+        }
+
+        if ($message = \App\Support\ReconciledGuard::error('journal_entry_line', $lineIds)) {
+            throw new \App\Exceptions\ReconciliationLockedException($message);
+        }
+
+        \App\Support\ReconciledGuard::release('journal_entry_line', $lineIds);
     }
 
     /**
