@@ -230,6 +230,7 @@ class LedgerPostingService
         }
 
         $this->guardAgainstReconciled($original);
+        $this->guardAgainstAppliedToBills($original);
 
         $lines = $original->lines->map(fn ($line) => [
             'account_id' => $line->account_id,
@@ -258,6 +259,7 @@ class LedgerPostingService
         // Every entry is checked before the first is touched, so a refusal
         // never leaves a source half deleted.
         $entries->each(fn (JournalEntry $entry) => $this->guardAgainstReconciled($entry));
+        $entries->each(fn (JournalEntry $entry) => $this->guardAgainstAppliedToBills($entry));
 
         $entries->each(function (JournalEntry $entry) {
             $this->auditDeletedEntry($entry);
@@ -279,6 +281,30 @@ class LedgerPostingService
      * customs, gift cards, asset disposals, contra settlements — not only the
      * documents whose controllers check for a match themselves.
      */
+    /**
+     * A bill that was settled against a debit on this entry ("Apply supplier
+     * balance") relies on that debit being there. Reversing or rebuilding the
+     * entry underneath it would leave the bill showing as paid by money that is
+     * no longer on the supplier's account, so it is refused until the bill's
+     * payment is removed.
+     */
+    private function guardAgainstAppliedToBills(JournalEntry $entry): void
+    {
+        $lineIds = $entry->relationLoaded('lines') ? $entry->lines->pluck('id')->all() : $entry->lines()->pluck('id')->all();
+
+        if ($lineIds === []) {
+            return;
+        }
+
+        $application = \App\Models\BillJournalApplication::withoutGlobalScopes()->whereIn('journal_entry_line_id', $lineIds)->with('bill')->first();
+
+        if ($application) {
+            throw new \App\Exceptions\JournalAppliedToBillException(__('Journal entry :entry cannot be reversed or changed: a debit on it has been applied to bill :bill. Remove that payment from the bill first.', [
+                'entry' => $entry->entry_number, 'bill' => $application->bill?->bill_number ?? '#'.$application->bill_id,
+            ]));
+        }
+    }
+
     private function guardAgainstReconciled(JournalEntry $entry): void
     {
         $lineIds = $entry->relationLoaded('lines') ? $entry->lines->pluck('id')->all() : $entry->lines()->pluck('id')->all();

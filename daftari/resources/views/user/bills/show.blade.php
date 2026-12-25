@@ -40,6 +40,9 @@
         @if (! $bill->isFullyPaid() && $linkableVouchers->isNotEmpty())
             <button type="button" onclick="document.getElementById('link-payment-panel').classList.toggle('hidden')" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Link Existing Payment') }}</button>
         @endif
+        @if (! $bill->isFullyPaid() && $supplierDebits->isNotEmpty())
+            <button type="button" onclick="document.getElementById('apply-balance-panel').classList.toggle('hidden')" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Apply supplier balance') }}</button>
+        @endif
         @if ($bill->status === 'posted' && $bill->remainingReturnableTotal() > 0.01)
             <a href="{{ route('app.purchase-returns.create') }}?bill_id={{ $bill->id }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:border-slate-300">{{ __('Issue purchase return') }}</a>
         @endif
@@ -97,11 +100,13 @@
                         {{ $payment->paid_at->format('Y-m-d') }} — {{ \App\Support\Money::format($payment->amount) }}
                         @if ($linkedVoucherNumbers->has($payment->id))
                             <span class="ml-1 text-xs text-slate-400">{{ __('(linked from voucher :number)', ['number' => $linkedVoucherNumbers->get($payment->id)]) }}</span>
+                        @elseif ($payment->method === 'supplier_balance')
+                            <span class="ml-1 text-xs text-slate-400">{{ __('(supplier balance — journal entry :number)', ['number' => $payment->reference]) }}</span>
                         @elseif ($payment->exchange_rate && $bill->currency !== $bill->company->currency)
                             <span class="ml-1 text-xs text-slate-400">{{ __('(paid at rate :rate)', ['rate' => rtrim(rtrim(number_format((float) $payment->exchange_rate, 6, '.', ''), '0'), '.')]) }}</span>
                         @endif
                     </span>
-                    @if ($bill->currency !== $bill->company->currency && ! $linkedVoucherNumbers->has($payment->id))
+                    @if (($bill->currency !== $bill->company->currency || $payment->method === 'supplier_balance') && ! $linkedVoucherNumbers->has($payment->id))
                         <form method="POST" action="{{ route('app.bills.payments.destroy', [$bill, $payment]) }}" data-confirm="{{ __('Delete this payment?') }}">
                             @csrf
                             @method('DELETE')
@@ -172,6 +177,101 @@
             </div>
         </form>
     </div>
+@endif
+
+@if (! $bill->isFullyPaid() && $supplierDebits->isNotEmpty())
+    <div id="apply-balance-panel" class="@if (! $errors->has('journal_lines')) hidden @endif bg-white rounded-xl border border-slate-100 p-6 mt-6 print:hidden">
+        <h3 class="text-sm font-semibold text-slate-900 mb-1">{{ __('Apply supplier balance') }}</h3>
+        <p class="text-xs text-slate-400 mb-4">{{ __('Debits on :supplier\'s account from manual journal entries — for example a prepayment booked before this bill arrived. Applying one marks this bill as paid by it without posting a second ledger entry: the debit is already on the supplier\'s account, so it nets against this bill there. A debit that came from a payment voucher is applied with "Link Existing Payment" instead.', ['supplier' => $bill->supplier->name]) }}</p>
+
+        <form method="POST" action="{{ route('app.bills.apply-supplier-balance', $bill) }}">
+            @csrf
+            <div class="overflow-x-auto border border-slate-100 rounded-lg">
+                <table class="w-full text-sm" id="apply-balance-table">
+                    <thead>
+                        <tr class="text-left text-slate-500 border-b border-slate-100 bg-slate-50">
+                            <th class="px-3 py-2 w-8"></th>
+                            <th class="px-3 py-2 font-medium">{{ __('Date') }}</th>
+                            <th class="px-3 py-2 font-medium">{{ __('Journal entry') }}</th>
+                            <th class="px-3 py-2 font-medium">{{ __('Description') }}</th>
+                            <th class="px-3 py-2 font-medium text-end">{{ __('Debit') }}</th>
+                            <th class="px-3 py-2 font-medium text-end">{{ __('Already applied') }}</th>
+                            <th class="px-3 py-2 font-medium text-end">{{ __('Remaining') }}</th>
+                            <th class="px-3 py-2 font-medium text-end w-36">{{ __('Apply amount') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($supplierDebits as $row)
+                            @php $suggest = min($row->remaining, $bill->balanceDue()); @endphp
+                            <tr class="border-b border-slate-50 last:border-0 hover:bg-slate-50">
+                                <td class="px-3 py-2">
+                                    <input type="checkbox" class="apply-balance-checkbox" data-amount-input="apply-balance-amount-{{ $row->line->id }}" data-remaining="{{ number_format($suggest, 2, '.', '') }}">
+                                </td>
+                                <td class="px-3 py-2 text-slate-600">{{ $row->entry->entry_date->format('Y-m-d') }}</td>
+                                <td class="px-3 py-2 font-medium text-slate-900">
+                                    <a href="{{ route('app.journals.show', $row->entry) }}" class="text-brand-700 hover:underline">{{ $row->entry->entry_number }}</a>
+                                </td>
+                                <td class="px-3 py-2 text-slate-600">{{ $row->entry->description }}</td>
+                                <td class="px-3 py-2 text-end">{{ \App\Support\Money::format($row->line->debit) }}</td>
+                                <td class="px-3 py-2 text-end text-slate-400">{{ $row->applied > 0.004 ? \App\Support\Money::format($row->applied) : '—' }}</td>
+                                <td class="px-3 py-2 text-end font-semibold text-slate-900">{{ \App\Support\Money::format($row->remaining) }}</td>
+                                <td class="px-3 py-2">
+                                    <input type="number" step="0.01" min="0.01" max="{{ $row->remaining }}"
+                                        id="apply-balance-amount-{{ $row->line->id }}" name="journal_lines[{{ $row->line->id }}][amount]"
+                                        value="{{ number_format($suggest, 2, '.', '') }}" disabled
+                                        class="apply-balance-amount w-32 rounded-lg border border-slate-200 text-end text-sm focus:border-brand-500 focus:ring-brand-500 disabled:bg-slate-50 disabled:text-slate-400">
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="mt-4 flex flex-wrap items-center justify-between gap-3 bg-slate-50 border border-slate-100 rounded-lg px-4 py-3 text-sm">
+                <span class="text-slate-600">{{ __('Balance due on this bill') }}: <span class="font-semibold text-slate-900">{{ \App\Support\Money::format($bill->balanceDue()) }}</span></span>
+                <span class="text-slate-600">{{ __('Total selected') }}: <span id="apply-balance-selected-total" class="font-semibold text-slate-900">{{ \App\Support\Money::format(0) }}</span></span>
+                <span class="text-slate-600">{{ __('Left to pay') }}: <span id="apply-balance-left" class="font-semibold text-slate-900">{{ \App\Support\Money::format($bill->balanceDue()) }}</span></span>
+            </div>
+
+            @error('journal_lines')<p class="text-xs text-red-600 mt-2">{{ $message }}</p>@enderror
+
+            <button type="submit" class="mt-4 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">{{ __('Apply selected debit(s)') }}</button>
+        </form>
+    </div>
+
+    <script>
+    (function () {
+        const table = document.getElementById('apply-balance-table');
+        const balanceDue = {{ (float) $bill->balanceDue() }};
+        const currencySymbol = '{{ \App\Support\Money::symbol() }}';
+
+        function fmt(n) {
+            return currencySymbol + ' ' + (Math.round(n * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function recalc() {
+            let total = 0;
+            table.querySelectorAll('.apply-balance-checkbox:checked').forEach((cb) => {
+                total += parseFloat(document.getElementById(cb.dataset.amountInput).value) || 0;
+            });
+            document.getElementById('apply-balance-selected-total').textContent = fmt(total);
+            document.getElementById('apply-balance-left').textContent = fmt(Math.max(balanceDue - total, 0));
+        }
+
+        table.querySelectorAll('.apply-balance-checkbox').forEach((checkbox) => {
+            checkbox.addEventListener('change', () => {
+                const input = document.getElementById(checkbox.dataset.amountInput);
+                input.disabled = ! checkbox.checked;
+                if (checkbox.checked && (! input.value || parseFloat(input.value) <= 0)) {
+                    input.value = checkbox.dataset.remaining;
+                }
+                recalc();
+            });
+        });
+
+        table.querySelectorAll('.apply-balance-amount').forEach((input) => input.addEventListener('input', recalc));
+    })();
+    </script>
 @endif
 
 @if (! $bill->isFullyPaid() && $linkableVouchers->isNotEmpty())

@@ -25,6 +25,7 @@ use App\Models\Unit;
 use App\Models\Warehouse;
 use App\Models\WhtRate;
 use App\Services\Accounting\LedgerPostingService;
+use App\Services\Purchases\SupplierBalanceService;
 use App\Services\MpdfRenderer;
 use App\Support\Currencies;
 use App\Support\Money;
@@ -328,7 +329,15 @@ class BillController extends Controller
             ? BankAccount::where('is_active', true)->orderBy('name')->get()
             : collect();
 
-        return view('user.bills.show', compact('bill', 'template', 'linkableVouchers', 'bankAccounts'));
+        // Debits already sitting on this supplier's own ledger account from manual journal entries
+        // (a prepayment booked before the bill arrived) — settled here without a second entry.
+        $balanceService = app(SupplierBalanceService::class);
+        $supplierDebits = ! $this->isForeign($bill) && $bill->status === 'posted' && ! $bill->isFullyPaid()
+            ? $balanceService->candidates($bill->supplier)
+            : collect();
+        $supplierLedgerBalance = $balanceService->ledgerBalance($bill->supplier);
+
+        return view('user.bills.show', compact('bill', 'template', 'linkableVouchers', 'bankAccounts', 'supplierDebits', 'supplierLedgerBalance'));
     }
 
     public function downloadPdf(Bill $bill, MpdfRenderer $renderer)
@@ -680,6 +689,43 @@ class BillController extends Controller
         ]));
 
         return back()->with('status', __('Payment deleted.'));
+    }
+
+    /**
+     * "Apply supplier balance": settles this bill against a debit that is already
+     * on the supplier's own ledger account — a prepayment recorded as a manual
+     * journal entry before the bill arrived. Posts nothing: that debit and this
+     * bill's credit are on the same account, so they already net in the ledger.
+     * It records a payment on the bill that points back at the journal line, so
+     * the bill stops showing as unpaid and the same debit cannot be used twice.
+     *
+     * Each row of $request->journal_lines is keyed by journal line id, e.g.
+     * journal_lines[123][amount]; presence in the array is the selection signal.
+     */
+    public function applySupplierBalance(Request $request, Bill $bill, SupplierBalanceService $service)
+    {
+        $request->validate([
+            'journal_lines' => ['required', 'array', 'min:1'],
+            'journal_lines.*.amount' => ['required', 'numeric', 'min:0.01', 'max:999999999'],
+        ], [
+            'journal_lines.required' => __('Select at least one journal debit to apply.'),
+        ]);
+
+        $amounts = collect($request->input('journal_lines'))->map(fn ($row) => $row['amount'] ?? 0)->all();
+
+        try {
+            $result = $service->apply($bill, $amounts, $request->user()->id);
+        } catch (\DomainException $e) {
+            return back()->withErrors(['journal_lines' => $e->getMessage()]);
+        }
+
+        AuditLog::record('bill.apply_supplier_balance', $bill, __('Applied :amount of the supplier balance to bill :number', [
+            'amount' => number_format($result['total'], 2), 'number' => $bill->bill_number,
+        ]));
+
+        return back()->with('status', __('Applied :amount of :supplier\'s balance to this bill — no ledger entry was posted, because the debit is already on the supplier\'s account.', [
+            'amount' => Money::format($result['total']), 'supplier' => $bill->supplier->name,
+        ]));
     }
 
     /**
