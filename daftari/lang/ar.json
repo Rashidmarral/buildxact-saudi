@@ -1195,7 +1195,6 @@
     "Copy your new API token": "انسخ رمز API الجديد",
     "Core credit": "رصيد الاستبدال",
     "Correct counted stock quantities": "تصحيح كميات المخزون المجرودة",
-    "Correcting these facts rebuilds the acquisition journal entry from scratch. Only available before any depreciation has been posted against this asset.": "تصحيح هذه البيانات يعيد بناء قيد الاستحواذ من جديد. يتوفر هذا فقط قبل تسجيل أي إهلاك على هذا الأصل.",
     "Cost": "التكلفة",
     "Cost Center Links": "ربط مراكز التكلفة",
     "Cost Centers": "مراكز التكلفة",
@@ -10165,5 +10164,6 @@
     "Part of this advance has already been paid back by the supplier — void those refunds first.": "جزء من هذه الدفعة المقدمة أعاده المورد بالفعل — ألغِ تلك المبالغ المستردة أولاً.",
     "This advance has already been linked to bills or paid back, :used in all, so it cannot be lowered below that.": "رُبطت هذه الدفعة المقدمة بفواتير مشتريات أو أعادها المورد، بإجمالي :used، لذا لا يمكن خفضها دون ذلك.",
     "shortfall credited to": "الفرق يُقيَّد على",
-    ":prepaid from :prepaid_account, :accrued to :accrued_account": ":prepaid من :prepaid_account، و:accrued إلى :accrued_account"
+    ":prepaid from :prepaid_account, :accrued to :accrued_account": ":prepaid من :prepaid_account، و:accrued إلى :accrued_account",
+    "Correcting these facts rebuilds the acquisition journal entry from scratch. Once depreciation has been posted, a correction posts one adjusting entry instead.": "تصحيح هذه البيانات يعيد بناء قيد اقتناء الأصل من جديد. وبعد ترحيل الإهلاك، يُرحَّل التصحيح كقيد تسوية واحد بدلاً من ذلك."
 }

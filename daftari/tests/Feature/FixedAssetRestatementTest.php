@@ -86,6 +86,34 @@ class FixedAssetRestatementTest extends TestCase
         $this->assertSame(0, JournalEntry::where('source_type', 'fixed_asset_restatement')->count());
     }
 
+    public function test_the_edit_page_no_longer_claims_correction_is_unavailable_after_depreciation(): void
+    {
+        [$company, $owner, $asset] = $this->setUpAsset();
+
+        $page = $this->get(route('app.fixed-assets.edit', $asset))->assertOk();
+
+        $page->assertDontSee('Only available before any depreciation has been posted');
+        $page->assertDontSee('Registering an asset posts its acquisition cost');   // the create-page text must not leak onto an edit page
+        $page->assertSee('ONE correcting journal');
+    }
+
+    public function test_before_any_depreciation_the_edit_page_explains_what_changes_once_it_runs(): void
+    {
+        $company = Company::create(['name' => 'Fresh Co.', 'slug' => 'fresh-'.uniqid()]);
+        Account::seedSystemAccounts($company->id);
+        AccountMapping::seedDefaults($company->id);
+        $owner = User::factory()->create(['role' => 'owner', 'company_id' => $company->id, 'status' => 'active']);
+        $asset = FixedAsset::create([
+            'company_id' => $company->id, 'asset_code' => 'FA-9', 'name' => 'Press', 'account_id' => AccountMapping::resolve($company->id, 'FIXED_ASSETS_DEFAULT')->id,
+            'acquisition_date' => now()->toDateString(), 'acquisition_cost' => 5000, 'salvage_value' => 0, 'useful_life_years' => 5, 'status' => 'active',
+        ]);
+
+        $this->actingAs($owner)->get(route('app.fixed-assets.edit', $asset))->assertOk()
+            ->assertSee('rebuilds the acquisition journal entry from scratch')
+            ->assertSee('Once depreciation has been posted, a correction posts one adjusting entry instead')
+            ->assertDontSee('ONE correcting journal');
+    }
+
     public function test_edit_page_is_reachable_after_depreciation(): void
     {
         [$company, $owner, $asset] = $this->setUpAsset();

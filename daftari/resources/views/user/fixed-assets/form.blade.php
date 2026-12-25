@@ -13,7 +13,10 @@
     @if ($editing && $asset->linked_bill_item_id)
         <p class="text-sm text-slate-500 mb-6">{{ __('This asset is linked to a Bill, which already posted its acquisition cost — its facts can only be corrected by editing that Bill.') }}</p>
     @elseif ($editing)
-        <p class="text-sm text-slate-500 mb-6">{{ __('Correcting these facts rebuilds the acquisition journal entry from scratch. Only available before any depreciation has been posted against this asset.') }}</p>
+        {{-- With depreciation posted, the amber note inside the form explains the correcting entry instead. --}}
+        @if ((float) $asset->accumulated_depreciation <= 0)
+            <p class="text-sm text-slate-500 mb-6">{{ __('Correcting these facts rebuilds the acquisition journal entry from scratch. Once depreciation has been posted, a correction posts one adjusting entry instead.') }}</p>
+        @endif
     @elseif ($asset->linked_bill_item_id)
         <p class="text-sm text-slate-500 mb-6">{{ __('Prefilled from that Bill line — registering it here only adds the depreciation tracking record. It won\'t post a second acquisition entry, since the Bill already posted this cost.') }}</p>
     @else
