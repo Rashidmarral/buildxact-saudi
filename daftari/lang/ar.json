@@ -10163,5 +10163,7 @@
     "Pick the advance this refund returns, so it can no longer be linked to a bill. Leave it empty to receive back money from a purchase return or an overpayment.": "اختر الدفعة المقدمة التي يعيدها هذا الاسترداد حتى لا يمكن ربطها بفاتورة مشتريات بعد ذلك. اتركه فارغاً لاستلام مبلغ من مرتجع مشتريات أو دفعة زائدة.",
     "That advance does not belong to this supplier, or is not available.": "هذه الدفعة المقدمة لا تخص هذا المورد أو غير متاحة.",
     "Part of this advance has already been paid back by the supplier — void those refunds first.": "جزء من هذه الدفعة المقدمة أعاده المورد بالفعل — ألغِ تلك المبالغ المستردة أولاً.",
-    "This advance has already been linked to bills or paid back, :used in all, so it cannot be lowered below that.": "رُبطت هذه الدفعة المقدمة بفواتير مشتريات أو أعادها المورد، بإجمالي :used، لذا لا يمكن خفضها دون ذلك."
+    "This advance has already been linked to bills or paid back, :used in all, so it cannot be lowered below that.": "رُبطت هذه الدفعة المقدمة بفواتير مشتريات أو أعادها المورد، بإجمالي :used، لذا لا يمكن خفضها دون ذلك.",
+    "shortfall credited to": "الفرق يُقيَّد على",
+    ":prepaid from :prepaid_account, :accrued to :accrued_account": ":prepaid من :prepaid_account، و:accrued إلى :accrued_account"
 }

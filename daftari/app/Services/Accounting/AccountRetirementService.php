@@ -50,6 +50,7 @@ class AccountRetirementService
         ['recurring_journal_entry_lines', 'account_id'],
         ['amortization_schedules', 'balance_account_id'],
         ['amortization_schedules', 'target_account_id'],
+        ['amortization_schedules', 'overflow_account_id'],
     ];
 
     public function __construct(private LedgerPostingService $ledger) {}

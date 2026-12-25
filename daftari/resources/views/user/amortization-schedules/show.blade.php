@@ -8,7 +8,11 @@
         <h1 class="text-2xl font-bold text-slate-900">{{ $schedule->title }}</h1>
         <p class="text-sm text-slate-500 mt-1">
             {{ $schedule->isPrepaid() ? __('Prepaid expense') : __('Deferred revenue') }} ·
-            {{ $schedule->balanceAccount->code }} {{ $schedule->balanceAccount->name }} → {{ $schedule->targetAccount->code }} {{ $schedule->targetAccount->name }} ·
+            {{ $schedule->balanceAccount->code }} {{ $schedule->balanceAccount->name }} → {{ $schedule->targetAccount->code }} {{ $schedule->targetAccount->name }}
+            @if ($schedule->overflowAccount)
+                · {{ __('shortfall credited to') }} {{ $schedule->overflowAccount->code }} {{ $schedule->overflowAccount->name }}
+            @endif
+            ·
             {{ __(ucfirst($schedule->status)) }}
         </p>
     </div>
@@ -45,7 +49,15 @@
                 <tr class="border-b border-slate-50 last:border-0">
                     <td class="px-6 py-3">{{ $entry->period_no }}</td>
                     <td class="px-6 py-3">{{ $entry->period_date->format('Y-m-d') }}</td>
-                    <td class="px-6 py-3 text-end">{{ number_format((float) $entry->amount, 2) }}</td>
+                    <td class="px-6 py-3 text-end">
+                        {{ number_format((float) $entry->amount, 2) }}
+                        @if ((float) $entry->overflow_amount > 0 && $schedule->overflowAccount)
+                            <span class="block text-xs text-slate-400">{{ __(':prepaid from :prepaid_account, :accrued to :accrued_account', [
+                                'prepaid' => number_format((float) $entry->amount - (float) $entry->overflow_amount, 2), 'prepaid_account' => $schedule->balanceAccount->name,
+                                'accrued' => number_format((float) $entry->overflow_amount, 2), 'accrued_account' => $schedule->overflowAccount->name,
+                            ]) }}</span>
+                        @endif
+                    </td>
                     <td class="px-6 py-3">
                         @if ($entry->posted_at && $entry->journalEntry)
                             <a class="text-brand-700 hover:underline" href="{{ route('app.journals.show', $entry->journalEntry) }}">{{ __('Posted') }} · {{ $entry->journalEntry->entry_number }}</a>

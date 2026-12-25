@@ -18,6 +18,11 @@ use Illuminate\Support\Facades\DB;
  * period lock, the audit log and the description on every entry all behave
  * exactly as if the entries had been created in the app — which raw database
  * inserts would not do.
+ *
+ * With --prepaid-balance and --overflow-account it handles rent that was only
+ * partly paid in advance: each period draws on the prepaid balance, the period
+ * where it runs out is split between prepaid and the accrued account, and every
+ * later period is credited to the accrued account.
  */
 class CreateAmortizationSchedule extends Command
 {
@@ -31,6 +36,8 @@ class CreateAmortizationSchedule extends Command
         {--periods=12 : Number of equal monthly periods}
         {--type=prepaid_expense : prepaid_expense or deferred_revenue}
         {--notes= : Optional note kept on the schedule}
+        {--prepaid-balance= : Prepaid already available to draw on (e.g. 9000). Once it is used up the rest of each period goes to --overflow-account}
+        {--overflow-account= : Code of the accrued-liability account that takes whatever the prepaid balance can no longer cover}
         {--force : Create it even if an identical schedule already exists}
         {--apply : Create the schedule and post the periods already due (default is a preview)}';
 
@@ -98,7 +105,40 @@ class CreateAmortizationSchedule extends Command
             return $this->refuse($prepaid ? "{$target->code} {$target->name} is not an expense account — the target account must be an expense." : "{$target->code} {$target->name} is not a revenue account — the target account must be revenue.");
         }
 
-        $grid = AmortizationSchedule::buildGrid((float) $total, (int) $periods, $start);
+        $overflowAccount = null;
+        $pool = null;
+        $prepaidOption = $this->option('prepaid-balance');
+        $overflowOption = $this->option('overflow-account');
+
+        if ($prepaidOption !== null || $overflowOption !== null) {
+            if ($prepaidOption === null || $overflowOption === null) {
+                return $this->refuse('--prepaid-balance and --overflow-account go together: give both, or neither.');
+            }
+            if (! $prepaid) {
+                return $this->refuse('--prepaid-balance and --overflow-account only apply to a prepaid_expense schedule.');
+            }
+            if (! is_numeric($prepaidOption) || (float) $prepaidOption <= 0) {
+                return $this->refuse('--prepaid-balance must be a positive number.');
+            }
+            if ((float) $prepaidOption > (float) $total) {
+                return $this->refuse('--prepaid-balance cannot be more than the total being spread.');
+            }
+
+            $overflowAccount = $this->account($company, (string) $overflowOption);
+            if (! $overflowAccount) {
+                return self::FAILURE;
+            }
+            if ($overflowAccount->type !== 'liability') {
+                return $this->refuse("{$overflowAccount->code} {$overflowAccount->name} is not a liability account — the account that takes the shortfall must be an accrued liability.");
+            }
+            if (in_array($overflowAccount->id, [$balance->id, $target->id], true)) {
+                return $this->refuse('--overflow-account must be a different account from the other two.');
+            }
+
+            $pool = round((float) $prepaidOption, 2);
+        }
+
+        $grid = AmortizationSchedule::buildGrid((float) $total, (int) $periods, $start, $pool);
         $today = now()->toDateString();
 
         $this->info(sprintf('%s — %s %s over %d periods, from %s', $company->name, $title, number_format((float) $total, 2), $periods, $start->toDateString()));
@@ -106,14 +146,41 @@ class CreateAmortizationSchedule extends Command
         if (! $prepaid) {
             $this->line(sprintf('  Deferred revenue: debit %s %s / credit %s %s', $balance->code, $balance->name, $target->code, $target->name));
         }
-        $this->table(['#', 'Entry date', 'Amount', 'Description', ''], array_map(fn (array $row) => [
-            $row['period_no'], $row['period_date'], number_format($row['amount'], 2), "{$title} ({$row['period_no']}/{$periods})",
-            $row['period_date'] <= $today ? 'posts now' : 'posts automatically on its date',
-        ], $grid));
+        if ($overflowAccount) {
+            $this->line(sprintf('  Prepaid available %s, then credited to %s %s instead.', number_format((float) $pool, 2), $overflowAccount->code, $overflowAccount->name));
+            $this->line("  Each entry is described as \"{$title} (n/{$periods})\".");
+
+            $prepaidLeft = (float) $pool;
+            $accrued = 0.0;
+            $rows = [];
+            foreach ($grid as $row) {
+                $fromPrepaid = round($row['amount'] - $row['overflow_amount'], 2);
+                $prepaidLeft = round($prepaidLeft - $fromPrepaid, 2);
+                $accrued = round($accrued + $row['overflow_amount'], 2);
+                $rows[] = [
+                    $row['period_no'], $row['period_date'], number_format($row['amount'], 2), number_format($fromPrepaid, 2),
+                    number_format($row['overflow_amount'], 2), number_format($prepaidLeft, 2), number_format($accrued, 2),
+                    $row['period_date'] <= $today ? 'posts now' : 'posts on its date',
+                ];
+            }
+            $this->table(['#', 'Entry date', 'Expense', 'From prepaid', 'To accrued', 'Prepaid left', 'Accrued built up', ''], $rows);
+            $this->line('  "Accrued built up" is before any instalment you pay; each payment is a separate entry (debit the accrued account, credit bank or cash).');
+
+            $held = round((float) \App\Models\JournalEntryLine::where('account_id', $balance->id)->sum('debit') - (float) \App\Models\JournalEntryLine::where('account_id', $balance->id)->sum('credit'), 2);
+            if ($held + 0.005 < (float) $pool) {
+                $this->warn(sprintf('Check: %s %s currently holds %s, less than the %s you said is available — it would go negative. Is the advance payment recorded yet?', $balance->code, $balance->name, number_format($held, 2), number_format((float) $pool, 2)));
+            }
+        } else {
+            $this->table(['#', 'Entry date', 'Amount', 'Description', ''], array_map(fn (array $row) => [
+                $row['period_no'], $row['period_date'], number_format($row['amount'], 2), "{$title} ({$row['period_no']}/{$periods})",
+                $row['period_date'] <= $today ? 'posts now' : 'posts automatically on its date',
+            ], $grid));
+        }
 
         $duplicate = AmortizationSchedule::withoutGlobalScopes()
             ->where('company_id', $company->id)->where('balance_account_id', $balance->id)->where('target_account_id', $target->id)
             ->where('total_amount', round((float) $total, 2))->where('periods', (int) $periods)->whereDate('start_date', $start->toDateString())
+            ->when($overflowAccount, fn ($q) => $q->where('overflow_account_id', $overflowAccount->id)->where('prepaid_available', $pool), fn ($q) => $q->whereNull('overflow_account_id'))
             ->where('status', '!=', 'cancelled')->first();
 
         if ($duplicate && ! $this->option('force')) {
@@ -126,10 +193,11 @@ class CreateAmortizationSchedule extends Command
             return self::SUCCESS;
         }
 
-        $schedule = DB::transaction(function () use ($company, $type, $title, $total, $start, $periods, $balance, $target, $grid) {
+        $schedule = DB::transaction(function () use ($company, $type, $title, $total, $start, $periods, $balance, $target, $grid, $overflowAccount, $pool) {
             $schedule = AmortizationSchedule::create([
                 'company_id' => $company->id, 'type' => $type, 'title' => $title, 'total_amount' => $total, 'start_date' => $start->toDateString(),
                 'periods' => (int) $periods, 'balance_account_id' => $balance->id, 'target_account_id' => $target->id,
+                'overflow_account_id' => $overflowAccount?->id, 'prepaid_available' => $pool,
                 'status' => 'active', 'notes' => $this->option('notes') ?: null,
             ]);
             $schedule->entries()->createMany($grid);

@@ -7,11 +7,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class AmortizationScheduleEntry extends Model
 {
-    protected $fillable = ['amortization_schedule_id', 'period_no', 'period_date', 'amount', 'journal_entry_id', 'posted_at'];
+    protected $fillable = ['amortization_schedule_id', 'period_no', 'period_date', 'amount', 'overflow_amount', 'journal_entry_id', 'posted_at'];
 
     protected function casts(): array
     {
-        return ['period_date' => 'date', 'amount' => 'decimal:2', 'posted_at' => 'datetime'];
+        return ['period_date' => 'date', 'amount' => 'decimal:2', 'overflow_amount' => 'decimal:2', 'posted_at' => 'datetime'];
     }
 
     public function schedule(): BelongsTo
