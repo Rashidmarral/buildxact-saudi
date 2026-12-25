@@ -10165,5 +10165,6 @@
     "This advance has already been linked to bills or paid back, :used in all, so it cannot be lowered below that.": "رُبطت هذه الدفعة المقدمة بفواتير مشتريات أو أعادها المورد، بإجمالي :used، لذا لا يمكن خفضها دون ذلك.",
     "shortfall credited to": "الفرق يُقيَّد على",
     ":prepaid from :prepaid_account, :accrued to :accrued_account": ":prepaid من :prepaid_account، و:accrued إلى :accrued_account",
-    "Correcting these facts rebuilds the acquisition journal entry from scratch. Once depreciation has been posted, a correction posts one adjusting entry instead.": "تصحيح هذه البيانات يعيد بناء قيد اقتناء الأصل من جديد. وبعد ترحيل الإهلاك، يُرحَّل التصحيح كقيد تسوية واحد بدلاً من ذلك."
+    "Correcting these facts rebuilds the acquisition journal entry from scratch. Once depreciation has been posted, a correction posts one adjusting entry instead.": "تصحيح هذه البيانات يعيد بناء قيد اقتناء الأصل من جديد. وبعد ترحيل الإهلاك، يُرحَّل التصحيح كقيد تسوية واحد بدلاً من ذلك.",
+    "Recorded cash expense :number for :payee (:amount)": "تم تسجيل المصروف النقدي :number إلى :payee (:amount)"
 }
