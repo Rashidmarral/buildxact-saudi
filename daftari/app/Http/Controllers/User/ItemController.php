@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\User\Concerns\ResolvesPerPage;
 use App\Http\Controllers\User\Concerns\ExportsCsv;
 use App\Http\Controllers\User\Concerns\ImportsCsv;
+use App\Models\Account;
 use App\Models\AuditLog;
 use App\Models\BillItem;
 use App\Models\InvoiceItem;
@@ -329,7 +330,16 @@ class ItemController extends Controller
             'customFieldDefinitions' => Item::customFieldDefinitions(),
             'customFieldValues' => [],
             'kitCandidates' => Item::where('is_kit', false)->orderBy('name')->get(),
+            'expenseAccounts' => $this->expenseAccounts(),
         ]);
+    }
+
+    /** Active expense accounts for the "default expense account" choice, keeping the item's current one even if it was since deactivated. */
+    private function expenseAccounts(?Item $item = null)
+    {
+        return Account::where('type', 'expense')
+            ->where(fn ($q) => $q->where('is_active', true)->when($item?->expense_account_id, fn ($q2, $id) => $q2->orWhere('id', $id)))
+            ->orderBy('code')->get();
     }
 
     public function store(Request $request)
@@ -369,6 +379,7 @@ class ItemController extends Controller
             'customFieldDefinitions' => Item::customFieldDefinitions(),
             'customFieldValues' => $item->customFieldValuesMap(),
             'kitCandidates' => Item::where('is_kit', false)->where('id', '!=', $item->id)->orderBy('name')->get(),
+            'expenseAccounts' => $this->expenseAccounts($item),
         ]);
     }
 
@@ -672,6 +683,7 @@ class ItemController extends Controller
             'base_unit_id' => ['nullable', Rule::exists('units', 'id')->where('company_id', $companyId)],
             'unit_price' => ['required', 'numeric', 'min:0'],
             'purchase_price' => ['nullable', 'numeric', 'min:0'],
+            'expense_account_id' => ['nullable', Rule::exists('accounts', 'id')->where('company_id', $companyId)->where('type', 'expense')->where('is_active', true)],
             'vat_rate' => ['required', 'numeric', 'min:0', 'max:100'],
             'reorder_point' => ['nullable', 'numeric', 'min:0'],
             'tracking_type' => ['nullable', 'in:none,lot,serial'],
@@ -704,6 +716,11 @@ class ItemController extends Controller
         $data['is_kit'] = $request->boolean('is_kit');
         $data['track_inventory'] = ! $data['is_kit'] && $data['item_type'] === 'physical' && $request->boolean('track_inventory');
         $data['tracking_type'] = $data['track_inventory'] ? ($data['tracking_type'] ?? 'none') : 'none';
+
+        // A stocked item is bought into Inventory, not expensed, so a default expense account would never apply.
+        if ($data['track_inventory'] || $data['is_kit']) {
+            $data['expense_account_id'] = null;
+        }
 
         $baseUnit = ! empty($data['base_unit_id']) ? Unit::find($data['base_unit_id']) : null;
 

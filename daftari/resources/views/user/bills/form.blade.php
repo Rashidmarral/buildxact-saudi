@@ -208,6 +208,7 @@ $company = auth()->user()->company;
             'unit_price' => (float) ($i->purchase_price ?? 0),
             'vat_rate' => (float) $i->vat_rate,
             'barcode' => $i->barcode,
+            'expense_account_id' => $i->track_inventory ? null : $i->expense_account_id,
             'units' => collect($i->baseUnit ? [['id' => $i->baseUnit->id, 'label' => $i->baseUnit->label(), 'price' => (float) ($i->purchase_price ?? 0)]] : [])
                 ->merge($i->itemUnits->map(fn ($iu) => ['id' => $iu->unit_id, 'label' => $iu->unit?->label(), 'price' => (float) $i->purchasePriceForUnit($iu->unit_id)]))
                 ->values(),
@@ -412,7 +413,7 @@ document.getElementById('scan-line-barcode').addEventListener('click', () => {
             return;
         }
 
-        addRow({ item_id: item.id, description: item.name, quantity: 1, unit_price: item.unit_price, vat_rate: item.vat_rate });
+        addRow({ item_id: item.id, description: item.name, quantity: 1, unit_price: item.unit_price, vat_rate: item.vat_rate, account_id: item.expense_account_id || '' });
     }, @json(__('Scan barcode')), @json(__('Point the camera at the item\'s barcode to add it as a line.')));
 });
 

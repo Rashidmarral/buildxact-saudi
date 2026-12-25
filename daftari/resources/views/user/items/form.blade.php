@@ -76,6 +76,18 @@
         @endif
 
         <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Default expense account (purchases)') }}</label>
+            <select name="expense_account_id" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
+                <option value="">{{ __('None — use the default Operating Expenses') }}</option>
+                @foreach ($expenseAccounts as $account)
+                    <option value="{{ $account->id }}" @selected((string) old('expense_account_id', $item->expense_account_id) === (string) $account->id)>{{ $account->code }} — {{ $account->name }}</option>
+                @endforeach
+            </select>
+            <p class="mt-1 text-xs text-slate-400">{{ __('When this item is added to a purchase bill, the line is pre-filled with this account — you can still change it on the line. Not used for items tracked in inventory, which are bought into stock.') }}</p>
+            @error('expense_account_id')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+        </div>
+
+        <div class="sm:col-span-2">
             <label class="block text-xs font-semibold uppercase text-slate-500">{{ __('Base unit') }}</label>
             <select name="base_unit_id" id="base-unit-select" class="mt-1 w-full rounded-lg border border-slate-200 focus:border-brand-500 focus:ring-brand-500">
                 <option value="">{{ __('None (defaults to Piece / PCE)') }}</option>

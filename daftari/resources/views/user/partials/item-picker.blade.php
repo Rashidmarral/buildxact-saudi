@@ -152,6 +152,10 @@ function wireItemPicker(tr, data) {
         clearBtn.classList.toggle('hidden', ! hiddenId.value);
     }
 
+    // A hand-picked account is the user's call: stop treating it as an auto-fill.
+    const lineAccountSelect = tr.querySelector('[data-role="account_id"]');
+    if (lineAccountSelect) lineAccountSelect.addEventListener('change', () => { tr.dataset.accountAuto = '0'; });
+
     function selectItem(item) {
         hiddenId.value = item.id;
         input.value = item.name;
@@ -162,6 +166,15 @@ function wireItemPicker(tr, data) {
         applyBreakPrice(tr);
         tr.querySelector('[data-role="vat_rate"]').value = (typeof clientVatOverride === 'function' ? clientVatOverride(item.vat_rate) : item.vat_rate);
         populateUnitOptions(tr, item.id, null);
+        // Bills only: an item can carry its own expense account. It pre-fills the line, but never
+        // overrides an account the user chose by hand — only a blank one, or one this fill set earlier.
+        const accountSelect = tr.querySelector('[data-role="account_id"]');
+        if (accountSelect) {
+            if (accountSelect.value === '' || tr.dataset.accountAuto === '1') {
+                accountSelect.value = item.expense_account_id ? String(item.expense_account_id) : '';
+                tr.dataset.accountAuto = item.expense_account_id ? '1' : '0';
+            }
+        }
         updateClearVisibility();
         closeItemResults();
         recalc();
