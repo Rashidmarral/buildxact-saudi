@@ -208,7 +208,7 @@ $company = auth()->user()->company;
             'unit_price' => (float) ($i->purchase_price ?? 0),
             'vat_rate' => (float) $i->vat_rate,
             'barcode' => $i->barcode,
-            'expense_account_id' => $i->track_inventory ? null : $i->expense_account_id,
+            'expense_account_id' => (auth()->user()->company->item_expense_accounts_enabled && ! $i->track_inventory) ? $i->expense_account_id : null,
             'units' => collect($i->baseUnit ? [['id' => $i->baseUnit->id, 'label' => $i->baseUnit->label(), 'price' => (float) ($i->purchase_price ?? 0)]] : [])
                 ->merge($i->itemUnits->map(fn ($iu) => ['id' => $iu->unit_id, 'label' => $iu->unit?->label(), 'price' => (float) $i->purchasePriceForUnit($iu->unit_id)]))
                 ->values(),

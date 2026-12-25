@@ -340,6 +340,11 @@
                     <p class="text-xs text-slate-400">{{ __('When a bill pays more or less for stock than the item\'s standard cost, the stock goes into Inventory at standard cost and the difference is posted to the Purchase Price Variance account, so the Inventory account keeps agreeing with the stock valuation. It applies only to bills posted from now on, only with the standard cost method, and items with no standard cost set are booked at what was paid.') }}</p>
                 </div>
                 <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-2">
+                    <input type="hidden" name="item_expense_accounts_enabled" value="0">
+                    <label class="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" name="item_expense_accounts_enabled" value="1" class="rounded border-slate-300" @checked(old('item_expense_accounts_enabled', $company->item_expense_accounts_enabled))> {{ __('Use a default expense account on items') }}</label>
+                    <p class="text-xs text-slate-400">{{ __('Off by default. When on, an item can be given its own expense account (for example a subcontractor fee or transportation), and adding that item to a purchase bill pre-fills the line with it instead of the default Operating Expenses. You can still change the account on any line. Leave it off to choose the account on each bill line yourself.') }}</p>
+                </div>
+                <div class="sm:col-span-2 rounded-lg border border-slate-100 p-4 space-y-2">
                     <label class="block text-sm font-medium text-slate-700">{{ __('Documents dated in a filed VAT period') }}</label>
                     <select name="vat_filed_period_policy" class="rounded-lg border border-slate-200">
                         <option value="warn" @selected(old('vat_filed_period_policy', $company->vat_filed_period_policy ?? 'warn') === 'warn')>{{ __('Warn me, but allow it') }}</option>

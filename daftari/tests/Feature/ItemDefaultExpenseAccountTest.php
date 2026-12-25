@@ -21,7 +21,7 @@ class ItemDefaultExpenseAccountTest extends TestCase
 
     private function world(): array
     {
-        $company = Company::create(['name' => 'Co', 'slug' => 'co-'.uniqid(), 'status' => 'active', 'currency' => 'SAR']);
+        $company = Company::create(['name' => 'Co', 'slug' => 'co-'.uniqid(), 'status' => 'active', 'currency' => 'SAR', 'item_expense_accounts_enabled' => true]);
         Unit::seedDefaults($company->id);
         Account::seedSystemAccounts($company->id);
         AccountMapping::seedDefaults($company->id);
@@ -141,5 +141,57 @@ class ItemDefaultExpenseAccountTest extends TestCase
         $debit = fn (Account $acc) => round((float) \App\Models\JournalEntryLine::where('account_id', $acc->id)->sum('debit'), 2);
         $this->assertSame(44500.00, $debit($a));
         $this->assertSame(66000.00, $debit($b));
+    }
+
+    public function test_the_setting_is_off_by_default_and_the_settings_page_offers_it(): void
+    {
+        [$company, $owner] = $this->world();
+        $fresh = Company::create(['name' => 'Fresh', 'slug' => 'fr-'.uniqid(), 'status' => 'active', 'currency' => 'SAR']);
+        $this->assertFalse($fresh->fresh()->item_expense_accounts_enabled);
+
+        $this->actingAs($owner)->get(route('app.settings.index'))->assertOk()->assertSee('name="item_expense_accounts_enabled"', false);
+    }
+
+    public function test_the_setting_can_be_switched_on_and_off_from_the_settings_page(): void
+    {
+        [$company, $owner] = $this->world();
+        $base = ['name' => $company->name, 'invoice_prefix' => 'INV-', 'primary_customer_type' => 'mixed', 'negative_number_format' => 'minus', 'rounding_mode' => 'half_up'];
+
+        $this->actingAs($owner)->put(route('app.settings.update'), $base + ['item_expense_accounts_enabled' => 0])->assertSessionDoesntHaveErrors();
+        $this->assertFalse($company->fresh()->item_expense_accounts_enabled);
+
+        $this->actingAs($owner)->put(route('app.settings.update'), $base + ['item_expense_accounts_enabled' => 1])->assertSessionDoesntHaveErrors();
+        $this->assertTrue($company->fresh()->item_expense_accounts_enabled);
+    }
+
+    public function test_with_the_setting_off_the_item_form_hides_the_field_and_ignores_it(): void
+    {
+        [$company, $owner] = $this->world();
+        $company->update(['item_expense_accounts_enabled' => false]);
+        $account = $this->expense($company, '5120', 'Subcontractor Fee');
+
+        $this->actingAs($owner)->get(route('app.items.create'))->assertOk()->assertDontSee('name="expense_account_id"', false);
+
+        $this->actingAs($owner)->post(route('app.items.store'), $this->payload(['expense_account_id' => $account->id]))->assertSessionDoesntHaveErrors();
+        $this->assertNull(Item::where('name', 'Subcontractor fee')->first()->expense_account_id, 'a value sent while off is ignored');
+    }
+
+    public function test_switching_it_off_keeps_what_is_stored_but_stops_the_pre_fill(): void
+    {
+        [$company, $owner] = $this->world();
+        $account = $this->expense($company, '5120', 'Subcontractor Fee');
+        $item = Item::create(['company_id' => $company->id, 'name' => 'Subcontractor fee', 'item_type' => 'service', 'unit_price' => 1, 'vat_rate' => 15, 'expense_account_id' => $account->id]);
+        $company->update(['item_expense_accounts_enabled' => false]);
+
+        $this->actingAs($owner)->put(route('app.items.update', $item), $this->payload(['name' => 'Subcontractor fee renamed']))->assertSessionDoesntHaveErrors();
+        $this->assertSame($account->id, $item->fresh()->expense_account_id, 'an edit while off does not wipe it');
+
+        $html = str_replace('\\u0022', '"', $this->actingAs($owner)->get(route('app.bills.create'))->assertOk()->getContent());
+        $this->assertMatchesRegularExpression('/"id":'.$item->id.',"name":"Subcontractor fee renamed".*?"expense_account_id":null/s', $html);
+
+        $company->update(['item_expense_accounts_enabled' => true]);
+        $owner = $owner->fresh(); // the signed-in user carries the company it loaded earlier
+        $html = str_replace('\\u0022', '"', $this->actingAs($owner)->get(route('app.bills.create'))->assertOk()->getContent());
+        $this->assertMatchesRegularExpression('/"id":'.$item->id.',"name":"Subcontractor fee renamed".*?"expense_account_id":'.$account->id.'/s', $html);
     }
 }

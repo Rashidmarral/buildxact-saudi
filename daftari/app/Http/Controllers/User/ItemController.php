@@ -717,6 +717,11 @@ class ItemController extends Controller
         $data['track_inventory'] = ! $data['is_kit'] && $data['item_type'] === 'physical' && $request->boolean('track_inventory');
         $data['tracking_type'] = $data['track_inventory'] ? ($data['tracking_type'] ?? 'none') : 'none';
 
+        // Hidden while the company setting is off: the key is dropped so an edit keeps what is stored.
+        if (! Auth::user()->company->item_expense_accounts_enabled) {
+            unset($data['expense_account_id']);
+        }
+
         // A stocked item is bought into Inventory, not expensed, so a default expense account would never apply.
         if ($data['track_inventory'] || $data['is_kit']) {
             $data['expense_account_id'] = null;
