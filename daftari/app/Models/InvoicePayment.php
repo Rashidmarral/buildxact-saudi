@@ -77,6 +77,7 @@ class InvoicePayment extends Model
             'bank_transfer' => __('Bank transfer'),
             'card' => __('Card'),
             'contra' => __('Offset against supplier balance'),
+            'customer_balance' => __('Customer balance'),
             'other' => __('Other'),
             default => null,
         };

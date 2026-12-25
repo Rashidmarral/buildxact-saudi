@@ -303,6 +303,15 @@ class LedgerPostingService
                 'entry' => $entry->entry_number, 'bill' => $application->bill?->bill_number ?? '#'.$application->bill_id,
             ]));
         }
+
+        // The same for an invoice settled against a credit on this entry ("Apply customer balance").
+        $invoiceApplication = \App\Models\InvoiceJournalApplication::withoutGlobalScopes()->whereIn('journal_entry_line_id', $lineIds)->with('invoice')->first();
+
+        if ($invoiceApplication) {
+            throw new \App\Exceptions\JournalAppliedToInvoiceException(__('Journal entry :entry cannot be reversed or changed: a credit on it has been applied to invoice :invoice. Remove that payment from the invoice first.', [
+                'entry' => $entry->entry_number, 'invoice' => $invoiceApplication->invoice?->invoice_number ?? '#'.$invoiceApplication->invoice_id,
+            ]));
+        }
     }
 
     private function guardAgainstReconciled(JournalEntry $entry): void

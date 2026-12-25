@@ -32,6 +32,7 @@ use App\Models\WhatsappConfig;
 use App\Notifications\GenericNotification;
 use App\Rules\VatRateMatchesLinkedTaxRate;
 use App\Services\Accounting\LedgerPostingService;
+use App\Services\Sales\ClientBalanceService;
 use App\Services\ApprovalChainService;
 use App\Services\CompanyMailService;
 use App\Services\MpdfRenderer;
@@ -461,7 +462,14 @@ class InvoiceController extends Controller
             ->filter(fn (PrepaymentInvoice $prepayment) => $prepayment->remainingTotal() > 0.009)
             ->values();
 
-        return view('user.invoices.show', compact('invoice', 'template', 'whatsappEnabled', 'smsEnabled', 'paymentBankAccounts', 'availableAdvancePortions', 'availablePrepaymentInvoices'));
+        // Credits already on this customer's own ledger account from manual journal entries (a prepayment
+        // booked before the invoice was issued) — settled here without a second ledger entry.
+        $customerCredits = $invoice->currency === $invoice->company->currency
+            && in_array($invoice->status, ['sent', 'partially_paid', 'overdue'], true) && $invoice->balanceDue() > 0.004
+            ? app(ClientBalanceService::class)->candidates($invoice->client)
+            : collect();
+
+        return view('user.invoices.show', compact('invoice', 'template', 'whatsappEnabled', 'smsEnabled', 'paymentBankAccounts', 'availableAdvancePortions', 'availablePrepaymentInvoices', 'customerCredits'));
     }
 
     public function downloadPdf(Invoice $invoice, MpdfRenderer $renderer)
@@ -1214,6 +1222,12 @@ class InvoiceController extends Controller
     {
         abort_unless($payment->invoice_id === $invoice->id, 404);
 
+        // A payment that came from a customer balance has no entry of its own to rebuild — editing it
+        // would post a bank entry for money that never moved. Remove it and apply again instead.
+        if (in_array($payment->method, ['customer_balance', 'contra'], true)) {
+            return back()->withErrors(['payment' => __('This payment is an offset against an existing balance, so it cannot be edited — delete it and apply the balance again.')]);
+        }
+
         $data = $request->validate([
             'amount' => ['required', 'numeric', 'min:0.01', 'max:'.max($invoice->balanceDue() + (float) $payment->amount, 0.01)],
             'paid_at' => ['required', 'date'],
@@ -1246,6 +1260,43 @@ class InvoiceController extends Controller
         ]));
 
         return back()->with('status', __('Payment updated.'));
+    }
+
+    /**
+     * "Apply customer balance": settles this invoice against a credit that is already on the
+     * customer's own ledger account — a prepayment recorded as a manual journal entry before the
+     * invoice was issued. Posts nothing: that credit and this invoice's debit are on the same
+     * account, so they already net in the ledger. It records a payment on the invoice that points
+     * back at the journal line, so the invoice stops showing as unpaid and the same credit cannot
+     * be used twice.
+     *
+     * Each row of $request->journal_lines is keyed by journal line id, e.g.
+     * journal_lines[123][amount]; presence in the array is the selection signal.
+     */
+    public function applyCustomerBalance(Request $request, Invoice $invoice, ClientBalanceService $service)
+    {
+        $request->validate([
+            'journal_lines' => ['required', 'array', 'min:1'],
+            'journal_lines.*.amount' => ['required', 'numeric', 'min:0.01', 'max:999999999'],
+        ], [
+            'journal_lines.required' => __('Select at least one journal credit to apply.'),
+        ]);
+
+        $amounts = collect($request->input('journal_lines'))->map(fn ($row) => $row['amount'] ?? 0)->all();
+
+        try {
+            $result = $service->apply($invoice, $amounts, $request->user()->id);
+        } catch (\DomainException $e) {
+            return back()->withErrors(['journal_lines' => $e->getMessage()]);
+        }
+
+        AuditLog::record('invoice.apply_customer_balance', $invoice, __('Applied :amount of the customer balance to invoice :number', [
+            'amount' => number_format($result['total'], 2), 'number' => $invoice->invoice_number,
+        ]));
+
+        return back()->with('status', __('Applied :amount of :client\'s balance to this invoice — no ledger entry was posted, because the credit is already on the customer\'s account.', [
+            'amount' => \App\Support\Money::format($result['total']), 'client' => $invoice->client->name,
+        ]));
     }
 
     /**

@@ -441,6 +441,7 @@ Route::prefix('app')->name('app.')->middleware(['auth', 'company.member', 'ip.al
         Route::post('invoices/{invoice}/resolve-dispute', [InvoiceController::class, 'resolveDispute'])->name('invoices.resolve-dispute');
         Route::post('invoices/{invoice}/cancel', [InvoiceController::class, 'cancel'])->name('invoices.cancel');
         Route::post('invoices/{invoice}/deposits', [CustomerDepositApplicationController::class, 'store'])->name('invoices.deposits.store');
+        Route::post('invoices/{invoice}/apply-customer-balance', [InvoiceController::class, 'applyCustomerBalance'])->name('invoices.apply-customer-balance');
         Route::delete('invoices/{invoice}/deposits/{application}', [CustomerDepositApplicationController::class, 'destroy'])->name('invoices.deposits.destroy');
         Route::post('invoices/{invoice}/write-offs', [InvoiceWriteOffController::class, 'store'])->name('invoices.write-offs.store');
         Route::post('invoices/{invoice}/round-off', [InvoiceWriteOffController::class, 'roundOff'])->name('invoices.round-off');

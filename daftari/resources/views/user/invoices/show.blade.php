@@ -239,12 +239,14 @@
                 @foreach ($invoice->invoicePayments as $payment)
                     <tr class="border-b border-slate-50 last:border-0" x-show="editingPayment !== {{ $payment->id }}">
                         <td class="py-2">{{ $payment->paid_at->format('Y-m-d') }}</td>
-                        <td class="py-2">{{ $payment->method ?: '—' }}</td>
+                        <td class="py-2">{{ in_array($payment->method, ['customer_balance', 'contra'], true) ? \App\Models\InvoicePayment::methodLabel($payment->method) : ($payment->method ?: '—') }}</td>
                         <td class="py-2">{{ $payment->bankAccount?->name ?: '—' }}</td>
                         <td class="py-2">{{ $payment->reference ?: '—' }}</td>
                         <td class="py-2 text-end">{{ \App\Support\Money::format($payment->amount) }}</td>
                         <td class="py-2 text-end whitespace-nowrap">
-                            <button type="button" @click="editingPayment = {{ $payment->id }}" class="text-xs font-semibold text-brand-700 hover:underline">{{ __('Edit') }}</button>
+                            @unless (in_array($payment->method, ['customer_balance', 'contra'], true))
+                                <button type="button" @click="editingPayment = {{ $payment->id }}" class="text-xs font-semibold text-brand-700 hover:underline">{{ __('Edit') }}</button>
+                            @endunless
                             @unless ($payment->payment_transaction_id)
                                 <form method="POST" action="{{ route('app.invoices.payments.destroy', [$invoice, $payment]) }}" class="inline" data-confirm="{{ __('Delete this payment? This cannot be undone.') }}">
                                     @csrf
@@ -401,6 +403,7 @@
         </table>
     @endif
 
+    @include('user.invoices.partials.apply-customer-balance')
     @include('user.invoices.partials.apply-deposit')
     @include('user.invoices.partials.write-off')
 
