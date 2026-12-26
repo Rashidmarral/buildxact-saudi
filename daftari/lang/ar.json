@@ -10204,5 +10204,6 @@
     "Apply customer balance": "تطبيق رصيد العميل",
     "Credits on :client's account from manual journal entries — for example a prepayment booked before this invoice was issued. Applying one marks this invoice as paid by it without posting a second ledger entry: the credit is already on the customer's account, so it nets against this invoice there. A credit that came from a receipt voucher deposit is applied under \"Customer deposits\" instead.": "دائنات في حساب :client من قيود يومية يدوية — مثل دفعة مقدّمة سُجّلت قبل إصدار هذه الفاتورة. تطبيق أحدها يجعل الفاتورة مسدّدة به دون ترحيل قيد ثانٍ: فالدائن موجود أصلاً في حساب العميل ويُقاصّ هناك مع هذه الفاتورة. أما الدائن الناتج عن سند قبض كعربون فيُطبَّق ضمن «عربونات العملاء».",
     "Balance due on this invoice": "الرصيد المستحق على هذه الفاتورة",
-    "Apply selected credit(s)": "تطبيق الدائن المحدد"
+    "Apply selected credit(s)": "تطبيق الدائن المحدد",
+    "A customer deposit, advance credit or prepayment invoice has been applied to this invoice. Remove that application first (it returns to the customer), then cancel the invoice.": "تم تطبيق عربون عميل أو رصيد دفعة مقدّمة أو فاتورة دفعة مقدّمة على هذه الفاتورة. أزل ذلك التطبيق أولاً (يعود للعميل)، ثم ألغِ الفاتورة."
 }

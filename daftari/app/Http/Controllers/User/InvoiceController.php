@@ -1077,6 +1077,18 @@ class InvoiceController extends Controller
             return back()->withErrors(['invoice' => __('This invoice has payments recorded against it. Remove or void them first, then cancel the invoice.')]);
         }
 
+        // The same for money that settled this invoice without being a "payment": a customer deposit,
+        // an advance credit or a prepayment invoice applied to it. Cancelling reverses the sale and
+        // hands the customer their credit back on the ledger, but the application stays attached to
+        // a cancelled invoice — so the deposit/advance/prepayment still reads as used (and cannot be
+        // applied again) while the customer's ledger shows the full credit. Remove it first and the
+        // amount returns to where it came from.
+        if ($invoice->depositApplications()->exists()
+            || $invoice->advanceCreditApplications()->exists()
+            || $invoice->prepaymentInvoiceApplications()->exists()) {
+            return back()->withErrors(['invoice' => __('A customer deposit, advance credit or prepayment invoice has been applied to this invoice. Remove that application first (it returns to the customer), then cancel the invoice.')]);
+        }
+
         if ($blocked = $this->blockedByMissingSeniorApproval()) {
             return $blocked;
         }
